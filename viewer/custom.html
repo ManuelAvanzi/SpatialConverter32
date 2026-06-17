@@ -368,9 +368,11 @@ const keys = {};
 addEventListener('keydown', e=>{ keys[e.code]=true; });
 addEventListener('keyup', e=>{ keys[e.code]=false; });
 let dragging=false, lx=0, ly=0;
-renderer.domElement.addEventListener('pointerdown', e=>{ dragging=true; lx=e.clientX; ly=e.clientY; });
+// drag-look: ruota SOLO trascinando col tasto sinistro PARTENDO dal canvas (non dalla UI)
+renderer.domElement.addEventListener('pointerdown', e=>{ if(e.button!==0) return; dragging=true; lx=e.clientX; ly=e.clientY; });
 addEventListener('pointerup', ()=> dragging=false);
 addEventListener('pointermove', e=>{ if(!dragging) return;
+  if(!(e.buttons & 1)){ dragging=false; return; }   // tasto rilasciato → stop (niente rotazione passando sulla UI)
   playerRig.rotation.y -= (e.clientX-lx)*0.0026;
   pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY-ly)*0.0026)); camera.rotation.x = pitch; lx=e.clientX; ly=e.clientY; });
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
@@ -429,9 +431,11 @@ function updateNav(dt){
   if(!active||!followCam) return;
   camera.getWorldPosition(_tpHead);
   const dx=_tpHead.x-_tpPrev.x, dz=_tpHead.z-_tpPrev.z; const speed=Math.hypot(dx,dz)/Math.max(dt,1e-4); _tpPrev.copy(_tpHead);
-  avatar.root.position.set(_tpHead.x,_tpHead.y-EYE,_tpHead.z);
-  if(speed>0.5){ const t=Math.atan2(dx,dz); let d=t-_tpYaw; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; _tpYaw+=d*Math.min(1,dt*10); avatar.root.rotation.y=_tpYaw; }
-  setAvatarAnim(speed>6?'run':(speed>0.5?'walk':'idle')); if(avatar.mixer) avatar.mixer.update(dt);
+  if(avatar.root){   // l'avatar (Xbot ~3MB) può non essere ancora caricato: protezione
+    avatar.root.position.set(_tpHead.x,_tpHead.y-EYE,_tpHead.z);
+    if(speed>0.5){ const t=Math.atan2(dx,dz); let d=t-_tpYaw; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; _tpYaw+=d*Math.min(1,dt*10); avatar.root.rotation.y=_tpYaw; }
+    setAvatarAnim(speed>6?'run':(speed>0.5?'walk':'idle')); if(avatar.mixer) avatar.mixer.update(dt);
+  }
   camera.getWorldDirection(_tpFwd); let dist=3.6;
   if(colliders.length){ _ray.set(_tpHead,_tpFwd.clone().negate()); _ray.far=dist+0.3; const h=_ray.intersectObjects(colliders,true); if(h.length) dist=Math.max(0.7,h[0].distance-0.25); }
   _tpCam.copy(_tpHead).addScaledVector(_tpFwd,-dist); _tpCam.y=_tpHead.y+1.1;
@@ -639,13 +643,16 @@ function buildTopbar(){
 let _last=0,_frames=0,_acc=0,_fps=0;
 renderer.setAnimationLoop(ts=>{
   const dt=_last?Math.min((ts-_last)/1000,0.05):0; _last=ts;
-  moveAvatar(dt); vrLocomotion(dt); if(renderer.xr.isPresenting) updateTeleport();
-  if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
-    if(api.update){ try{ api.update(dt,_time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e);} }
-    updateInteractables(_time.elapsed); }
-  updateNav(dt);
-  _acc+=dt; _frames++; if(_acc>=0.5){ _fps=Math.round(_frames/_acc); _frames=0; _acc=0;
-    setStat(`${manifest?manifest.name:'—'}\nSDK ${SDK_VERSION} · ${_fps} FPS · ${EDIT?'editor':'play'}${_dirty?' · *non salvato':''}\nVR: ${renderer.xr.isPresenting?'reale':(_simVR?'sim':'no')}`); }
+  // tutto il pre-render in try/catch: un errore NON deve mai congelare la scena (render sempre eseguito)
+  try{
+    moveAvatar(dt); vrLocomotion(dt); if(renderer.xr.isPresenting) updateTeleport();
+    if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
+      if(api.update){ try{ api.update(dt,_time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e);} }
+      updateInteractables(_time.elapsed); }
+    updateNav(dt);
+    _acc+=dt; _frames++; if(_acc>=0.5){ _fps=Math.round(_frames/_acc); _frames=0; _acc=0;
+      setStat(`${manifest?manifest.name:'—'}\nSDK ${SDK_VERSION} · ${_fps} FPS · ${EDIT?'editor':'play'}${_dirty?' · *non salvato':''}\nVR: ${renderer.xr.isPresenting?'reale':(_simVR?'sim':'no')}`); }
+  }catch(e){ console.error('[custom] loop:', e); }
   renderer.render(scene, viewCam());
 });
 renderer.xr.addEventListener('sessionstart', ()=>{ try{ api&&api.onEnterVR&&api.onEnterVR(); }catch(e){console.error(e);} });
