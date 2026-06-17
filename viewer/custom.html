@@ -374,20 +374,28 @@ addEventListener('pointermove', e=>{ if(!dragging) return;
   playerRig.rotation.y -= (e.clientX-lx)*0.0026;
   pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY-ly)*0.0026)); camera.rotation.x = pitch; lx=e.clientX; ly=e.clientY; });
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
+const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
+let colliders=[], _vyD=0, _onGroundD=true;
+// salto desktop con BARRA SPAZIATRICE (+ gravità) — come l'editor standard
+addEventListener('keydown', e=>{ if(e.code!=='Space'||renderer.xr.isPresenting) return;
+  const t=e.target; if(t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+  e.preventDefault(); if(_onGroundD){ _vyD=5.6; _onGroundD=false; } });
+function floorUnder(){ if(!colliders.length) return null; _org.set(playerRig.position.x, playerRig.position.y+EYE+0.2, playerRig.position.z); _ray.set(_org,_down); _ray.far=EYE+80;
+  const hit=_ray.intersectObjects(colliders,true)[0]; return hit?hit.point.y:null; }
 function moveAvatar(dt){ if(renderer.xr.isPresenting) return;
-  const sp=(keys['ShiftLeft']?9:4.5)*dt;
+  const sp=((keys['ShiftLeft']||keys['ShiftRight'])?9:4.5)*dt;
   _fwd.set(0,0,-1).applyQuaternion(playerRig.quaternion); _fwd.y=0; _fwd.normalize();
   _rgt.set(1,0,0).applyQuaternion(playerRig.quaternion); _rgt.y=0; _rgt.normalize();
-  if(keys['KeyW']) playerRig.position.addScaledVector(_fwd, sp);
-  if(keys['KeyS']) playerRig.position.addScaledVector(_fwd,-sp);
-  if(keys['KeyD']) playerRig.position.addScaledVector(_rgt, sp);
-  if(keys['KeyA']) playerRig.position.addScaledVector(_rgt,-sp);
-  groundPlayer();
+  let mx=0,mz=0;
+  if(keys['KeyW']||keys['ArrowUp']) mz+=1; if(keys['KeyS']||keys['ArrowDown']) mz-=1;
+  if(keys['KeyD']||keys['ArrowRight']) mx+=1; if(keys['KeyA']||keys['ArrowLeft']) mx-=1;
+  if(mx||mz){ const inv=sp/Math.hypot(mx,mz); playerRig.position.addScaledVector(_fwd, mz*inv); playerRig.position.addScaledVector(_rgt, mx*inv); }
+  // gravità + salto + grounding (raycast sui collider), come lo standard
+  const fy=floorUnder();
+  if(_onGroundD){ if(fy!=null) playerRig.position.y=fy; else { _onGroundD=false; _vyD=0; } }
+  else { _vyD=Math.max(_vyD-16*dt,-25); playerRig.position.y+=_vyD*dt; if(fy!=null && playerRig.position.y<=fy){ playerRig.position.y=fy; _vyD=0; _onGroundD=true; } }
 }
-const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
-let colliders=[];
-function groundPlayer(){ if(!colliders.length) return; _org.copy(playerRig.position); _org.y+=5; _ray.set(_org,_down); _ray.far=20;
-  const hit=_ray.intersectObjects(colliders,true)[0]; if(hit) playerRig.position.y=hit.point.y; }
+function groundPlayer(){ const fy=floorUnder(); if(fy!=null) playerRig.position.y=fy; _vyD=0; _onGroundD=true; }
 
 // ─────────── navigazione: Vista aerea + Terza persona (come l'editor normale) ───────────
 let thirdPerson=false, overhead=false, followCam=null, overheadCam=null;
