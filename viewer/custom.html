@@ -50,11 +50,6 @@
   #toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:20;background:rgba(9,15,23,.92);border:1px solid var(--bord);
     border-radius:9px;padding:8px 15px;font-size:13px;display:none}
   #vrbtn{position:fixed;right:14px;bottom:14px;z-index:10}
-  /* pulsante "Vai qui" (teletrasporto su punto con collider) */
-  #jump-btn{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:7px;cursor:pointer;
-    border:1px solid var(--bord);background:rgba(10,16,26,.92);color:var(--txt);border-radius:10px;padding:8px 14px;font-size:13px}
-  #jump-btn svg{width:16px;height:16px}
-  #jump-btn.arming{background:rgba(74,163,255,.28);border-color:rgba(74,163,255,.6);color:#cfe6ff}
   /* barra play/editor in alto (in modalità editor) */
   #topbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:11;display:flex;gap:8px}
   #topbar button{cursor:pointer;border:1px solid var(--bord);background:rgba(10,16,26,.9);color:var(--txt);border-radius:9px;padding:6px 13px;font-size:12.5px}
@@ -241,6 +236,8 @@
       <input type="range" id="q-range" min="1" max="3" step="1" value="2"></div>
     <div class="hint">Risoluzione di rendering e ombre (Basso / Medio / Alto). Vale su PC e in visore; si salva col progetto. Su visori meno potenti scegli <b>Basso</b> per più fluidità.</div>
     <div class="hint" style="margin-top:8px">La UI da visore è chiusa di default e si apre con questo pulsante. (Il menu spaziale dichiarativo è Fase 2; oggi vale per <span class="kbd">ctx.input.onButton</span>.)</div>
+    <div class="set" style="margin-top:8px"><label style="display:flex;align-items:center;gap:7px;cursor:pointer"><input type="checkbox" id="set-clicktp"> Click sul terreno = teletrasporto</label></div>
+    <div class="hint">Con l'opzione attiva, un clic su una superficie (collider) ti porta <b>subito</b> in quel punto — vale in editor e in play. Si salva col progetto.</div>
   </div>
   <div class="sec"><h2>Ambiente / Illuminazione</h2>
     <div class="presets" id="env-presets">
@@ -276,6 +273,11 @@
     <div class="env-row"><label>Riflessi</label><input type="range" id="sea-gloss" min="0" max="1" step="0.02"><span class="v" id="sea-gloss-v"></span></div>
     <div class="hint">Aspetto dell'acqua. Più "Riflessi" = superficie più a specchio (con cielo/360 riflette di più).</div>
   </div>
+  <div class="sec"><h2>Avatar</h2>
+    <div class="env-row"><label>Corpo</label><input type="color" id="av-color-body" value="#d8d3c8"></div>
+    <div class="env-row"><label>Dettagli</label><input type="color" id="av-color-joints" value="#8a93a5"></div>
+    <div class="hint">Colori dell'avatar in <b>terza persona</b> (provalo da Anteprima → Terza persona). Si salvano col progetto.</div>
+  </div>
   <div class="sec"><h2>Spawn</h2>
     <button class="btn" id="usehere">Usa la mia posizione come entrata</button>
     <div class="hint" id="spawninfo" style="margin-top:6px"></div>
@@ -292,7 +294,6 @@
 <div id="prompt"><span class="k">F</span> · <span id="prompttxt"></span></div>
 <div id="toast"></div>
 <div id="vrbtn"></div>
-<button id="jump-btn" title="Vai a un punto: clicca qui, poi clicca un punto della mappa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Vai qui</span></button>
 
 <!-- ＋ contenuti del visitatore (come i progetti standard): in play ognuno aggiunge i propri contenuti -->
 <button id="add-fab" title="Aggiungi un contenuto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -652,7 +653,7 @@ addEventListener('mousemove', e=>{ if(!dragging||overhead) return;
   pitch = Math.max(-1.4, Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x = pitch; }, true);
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
 const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
-let colliders=[], _vyD=0, _onGroundD=true, _fallT=0, _spawn=null;
+let colliders=[], _vyD=0, _onGroundD=true, _fallT=0, _spawn=null, _clickTeleport=false;
 function respawn(silent){ const e=_spawn||{position:[0,0,8],yaw:0}; playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; _vyD=0; _onGroundD=true; _fallT=0; _vy=0; _jumps=0; groundPlayer(); if(!silent) toast('Sei caduto — ritorno al punto di partenza'); }
 function goToSpawn(){ respawn(true); toast('Tornato al punto di partenza'); }
 // salto desktop con BARRA SPAZIATRICE (+ gravità) — come l'editor standard
@@ -683,15 +684,22 @@ function groundPlayer(){ const fy=floorUnder(); if(fy!=null) playerRig.position.
 let thirdPerson=false, overhead=false, followCam=null, overheadCam=null, orbit=null;
 const AVATAR_URL='avatar/Xbot.glb';
 const avatar={root:null,mixer:null,actions:{},current:'',loading:false};
+// Colori avatar in terza persona — scelti in editor, salvati nel progetto (sceneConfig.customAvatar). Come l'editor standard.
+const AVATAR_DEFAULT={ body:'#d8d3c8', joints:'#8a93a5' };
+let _avatarColors=Object.assign({}, AVATAR_DEFAULT);
+function applyAvatarColors(c){ if(!avatar.root||!c) return; avatar.root.traverse(o=>{ if((o.isMesh||o.isSkinnedMesh)&&o.material){ const joints=(o.material.name||'').toLowerCase().includes('joint'); o.material.color.set(joints?c.joints:c.body); } }); }
+function syncAvatarUI(){ const b=$('#av-color-body'), j=$('#av-color-joints'); if(!b||!j) return; b.value=_avatarColors.body; j.value=_avatarColors.joints;
+  if(!b._b){ b._b=1; const on=()=>{ _avatarColors={ body:b.value, joints:j.value }; applyAvatarColors(_avatarColors); markDirty(); }; b.addEventListener('input',on); j.addEventListener('input',on); } }
 const _tpHead=new THREE.Vector3(), _tpFwd=new THREE.Vector3(), _tpPrev=new THREE.Vector3(); let _tpYaw=0;
 const OVERHEAD_CTR=new THREE.Vector3(-78,4,-120);   // centro area operativa (banchina/gru/nave) — target FISSO della vista aerea
 function viewCam(){ if(renderer.xr.isPresenting) return camera; if(overhead&&overheadCam) return overheadCam; if(thirdPerson&&followCam) return followCam; return camera; }
 function setAvatarAnim(n){ if(!avatar.mixer||avatar.current===n||!avatar.actions[n]) return; const p=avatar.actions[avatar.current], x=avatar.actions[n]; x.enabled=true; x.reset().play(); if(p&&p!==x) x.crossFadeFrom(p,0.22,true); avatar.current=n; }
 function loadAvatar(){ if(avatar.root||avatar.loading) return; avatar.loading=true;
   new GLTFLoader().load(AVATAR_URL, g=>{ avatar.loading=false; avatar.root=g.scene;
-    avatar.root.traverse(o=>{ if(o.isMesh||o.isSkinnedMesh) o.frustumCulled=false; });
+    avatar.root.traverse(o=>{ if(o.isMesh||o.isSkinnedMesh){ o.frustumCulled=false; if(o.material){ o.material=o.material.clone(); o.material.map=null; o.material.needsUpdate=true; } } });   // tinta piatta (niente texture) → il colore scelto si vede
     avatar.mixer=new THREE.AnimationMixer(avatar.root);
     for(const c of g.animations) avatar.actions[c.name]=avatar.mixer.clipAction(c);
+    applyAvatarColors(_avatarColors);
     avatar.root.visible=thirdPerson; scene.add(avatar.root); setAvatarAnim('idle');
   }, undefined, e=>{ avatar.loading=false; console.error('[custom] avatar', e); toast('Avatar non disponibile'); });
 }
@@ -829,6 +837,8 @@ async function loadProject(){
   if(saved360) set360FromData(saved360);   // foto 360° di sfondo salvata
   const savedQ = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customQuality) || readLocalQuality();
   if(savedQ){ QUALITY = Math.max(1, Math.min(3, savedQ|0)); applyQuality(); }
+  { const sc=projectRecord&&projectRecord.sceneConfig; _clickTeleport = !!(sc&&sc.customClickTeleport!=null ? sc.customClickTeleport : readLocalKey('customClickTeleport')); }  // "Click = teletrasporto" salvato
+  { const sc=projectRecord&&projectRecord.sceneConfig; const a=(sc&&sc.customAvatar)||readLocalKey('customAvatar'); if(a&&a.body) _avatarColors={ body:a.body, joints:a.joints||AVATAR_DEFAULT.joints }; }  // colori avatar salvati
   CUST.edits = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customEdits) || readLocalEdits() || defaultEdits();   // edit di posizionamento (gizmo)
   ctx = makeCtx(settings); ctx.editing = EDIT && !previewMode;
   mod = await import(/* @vite-ignore */ ASSET_BASE + (manifest.entry||'entry.js'));
@@ -838,6 +848,8 @@ async function loadProject(){
   buildSettingsUI();
   buildEnvUI();
   syncQualityUI();
+  syncClickTpUI();
+  syncAvatarUI();
   setProgress(15,'Caricamento modelli…');
   await rebuild();
   setProgress(98,'Quasi pronto…');
@@ -957,7 +969,7 @@ function readLocalSettings(){ try{ const o=JSON.parse(localStorage.getItem(LKEY(
 function readLocalEnv(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customEnv; }catch{ return null; } }
 function readLocalQuality(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customQuality; }catch{ return null; } }
 async function doSave(){
-  const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), customQuality: QUALITY, vrMenuButton:_menuButton };
+  const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), customQuality: QUALITY, vrMenuButton:_menuButton, customClickTeleport:_clickTeleport, customAvatar:Object.assign({}, _avatarColors) };
   if(CUST.edits) payload.customEdits = CUST.edits;     // posizioni/rimozioni/aggiunte dal gizmo
   payload.customBg360 = _bg360Data || null;            // foto 360° di sfondo (null = nessuna)
   if(_spawnOverride) payload.customSpawn=_spawnOverride;
@@ -993,7 +1005,6 @@ function setMode(preview){
   if(preview && typeof deselect==='function') deselect();    // entrando in anteprima: stacca il gizmo dell'editor
   if(!preview && typeof uoDeselect==='function') uoDeselect();   // entrando in editor: stacca il gizmo dei contenuti visitatore
   if(typeof uoShowFab==='function') uoShowFab(preview);          // il ＋ contenuti è per il PLAY (visitatore)
-  const jb=$('#jump-btn'); if(jb) jb.style.display='inline-flex';   // "Vai qui" disponibile in editor e in play
   const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
   // EDITOR → camera ORBITALE libera (come l'editor standard: orbita/zoom/pan per muoverti e posizionare); ANTEPRIMA → giocatore in 1ª persona
   if(!preview){ if(thirdPerson) toggleThirdPerson(); if(!overhead) setOverhead(true); }
@@ -1003,7 +1014,7 @@ function setMode(preview){
 }
 function buildTopbar(){
   const tb=$('#topbar'), sn=$('#scene-nav');
-  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; if(typeof uoShowFab==='function') uoShowFab(true); const jb=$('#jump-btn'); if(jb) jb.style.display='inline-flex'; return; }
+  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; if(typeof uoShowFab==='function') uoShowFab(true); return; }
   const _bExit=document.createElement('button'); _bExit.textContent='← Esci'; _bExit.title='Esci dall\'editor e torna alla dashboard';
   _bExit.onclick=()=>{ if(_dirty && !confirm('Ci sono modifiche non salvate. Uscire comunque?')) return; location.href='admin.html'; };
   _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
@@ -1155,7 +1166,6 @@ const _selRay=new THREE.Raycaster(); let _selDown={x:0,y:0,t:0};
 function editorActive(){ return EDIT && !previewMode && api && !!api.editables; }   // l'editor resta attivo anche con la UI dell'app nascosta
 renderer.domElement.addEventListener('pointerdown', e=>{ _selDown={x:e.clientX,y:e.clientY}; }, true);
 renderer.domElement.addEventListener('click', e=>{
-  if(typeof _jumpArm!=='undefined' && _jumpArm) return;   // "Vai qui" attivo → non selezionare
   if(!editorActive() || CUST.dragging || transformControls.axis) return;
   if(Math.hypot(e.clientX-_selDown.x, e.clientY-_selDown.y) > 5) return;   // è stato un drag (orbita/pan camera), non un click → non selezionare
   e.stopPropagation();   // niente attivazione interagibili in editor
@@ -1163,6 +1173,7 @@ renderer.domElement.addEventListener('click', e=>{
   _selRay.setFromCamera({ x:((e.clientX-r.left)/r.width)*2-1, y:-((e.clientY-r.top)/r.height)*2+1 }, viewCam());
   const hit=_selRay.intersectObjects(CUST.list.filter(en=>!en.removed).map(en=>en.object), true)[0];
   if(hit){ let o=hit.object; while(o && !o.userData.editId) o=o.parent; const en=o&&CUST.list.find(x=>x.object===o); if(en){ selectEntry(en); return; } }
+  if(_clickTeleport && clickTeleportAt(e.clientX, e.clientY)) return;   // nessun oggetto cliccato → vai sul punto (collider)
   deselect();
 }, true);
 
@@ -1241,20 +1252,22 @@ function removeUO(o){ if(o.type==='bg360'){ clear360(); } if(o._video){ try{ o._
 const _uoRay=new THREE.Raycaster(); let _uoDown={x:0,y:0};
 renderer.domElement.addEventListener('pointerdown', e=>{ _uoDown={x:e.clientX,y:e.clientY}; }, true);
 renderer.domElement.addEventListener('click', e=>{
-  if(typeof _jumpArm!=='undefined' && _jumpArm) return;   // "Vai qui" attivo → non interagire coi contenuti
   if(!previewMode || CUST.dragging || transformControls.axis) return;
   if(Math.hypot(e.clientX-_uoDown.x, e.clientY-_uoDown.y) > 5) return;
   const meshes=[]; UO.list.forEach(o=>{ if(o.group) o.group.traverse(m=>{ if(m.isMesh) meshes.push(m); }); });
-  if(!meshes.length) return;
-  const r=renderer.domElement.getBoundingClientRect();
-  _uoRay.setFromCamera({ x:((e.clientX-r.left)/r.width)*2-1, y:-((e.clientY-r.top)/r.height)*2+1 }, viewCam());
-  const hit=_uoRay.intersectObjects(meshes,true)[0]; if(!hit) return;
-  let g=hit.object; while(g && !(g.userData&&g.userData.uo)) g=g.parent; const o=g&&g.userData.uo; if(!o) return;
-  e.stopPropagation();
-  if(o.type==='portal'){ if(o.extra.url) window.open(o.extra.url,'_blank','noopener'); }
-  else if(o.type==='mp4' && o._video){ if(o._video.paused) o._video.play().catch(()=>{}); else o._video.pause(); }
-  else if(o.type==='pdf'){ pdfTurn(o, (hit.uv && hit.uv.x<0.5) ? -1 : 1); }   // metà sinistra = pagina precedente, destra = successiva
-  else uoSelect(o);
+  if(meshes.length){
+    const r=renderer.domElement.getBoundingClientRect();
+    _uoRay.setFromCamera({ x:((e.clientX-r.left)/r.width)*2-1, y:-((e.clientY-r.top)/r.height)*2+1 }, viewCam());
+    const hit=_uoRay.intersectObjects(meshes,true)[0];
+    if(hit){ let g=hit.object; while(g && !(g.userData&&g.userData.uo)) g=g.parent; const o=g&&g.userData.uo;
+      if(o){ e.stopPropagation();
+        if(o.type==='portal'){ if(o.extra.url) window.open(o.extra.url,'_blank','noopener'); }
+        else if(o.type==='mp4' && o._video){ if(o._video.paused) o._video.play().catch(()=>{}); else o._video.pause(); }
+        else if(o.type==='pdf'){ pdfTurn(o, (hit.uv && hit.uv.x<0.5) ? -1 : 1); }   // metà sinistra = pagina precedente, destra = successiva
+        else uoSelect(o);
+        return; } }
+  }
+  if(_clickTeleport && clickTeleportAt(e.clientX, e.clientY)) e.stopPropagation();   // nessun contenuto cliccato → vai sul punto (collider)
 }, true);
 function uoSelect(o){ if(!o.group)return; UO.sel=o; if(typeof CUST!=='undefined')CUST.sel=null; transformControls.camera=viewCam(); transformControls.attach(o.group); transformControls.setMode('translate'); }
 function uoDeselect(){ if(UO.sel){ transformControls.detach(); UO.sel=null; } }
@@ -1291,21 +1304,26 @@ if($('#uo-portal-ok')) $('#uo-portal-ok').addEventListener('click', async ()=>{ 
   await addUO(Object.assign({ type:'portal', name, extra:{ url, color } }, uoSpawnPose()), true); toast('Portal creato'); });
 async function initUO(){ let saved=[]; try{ saved=JSON.parse(localStorage.getItem(UOK())||'[]'); }catch{} for(const d of saved){ try{ await addUO(d,false); }catch(e){console.error(e);} } renderUoList(); }
 
-// ═══════════ "Vai qui": teletrasporto su un punto della mappa che ha un collider ═══════════
-let _jumpArm=false;
-function setJumpArm(on){ _jumpArm=on; const b=$('#jump-btn'); if(b) b.classList.toggle('arming',on); renderer.domElement.style.cursor = on?'crosshair':''; if(on) toast('Clicca un punto della mappa (con superficie) per spostarti lì'); }
-const _jpRay=new THREE.Raycaster();
-function jumpAt(clientX, clientY){
+// ═══════════ Click sul terreno = teletrasporto (come l'editor standard) ═══════════
+// Opzione persistita (sceneConfig.customClickTeleport). Quando è attiva, un clic su un
+// punto con collider sposta SUBITO il giocatore lì — niente "arma e poi clicca".
+// Integrato nei gestori di click (selezione in editor / contenuti in play): scatta solo
+// se il clic NON ha colpito un oggetto/contenuto. Generico per ogni progetto custom.
+// (_clickTeleport è dichiarato in alto coi globali, per evitare la TDZ del loader.)
+const _tpRay=new THREE.Raycaster();
+function clickTeleportAt(clientX, clientY){
+  if(!colliders.length || renderer.xr.isPresenting) return false;
   const cam=viewCam(), r=renderer.domElement.getBoundingClientRect();
-  _jpRay.setFromCamera({ x:((clientX-r.left)/r.width)*2-1, y:-((clientY-r.top)/r.height)*2+1 }, cam);
-  const h = colliders.length ? _jpRay.intersectObjects(colliders,true)[0] : null;
-  if(!h){ toast('Lì non c\'è una superficie su cui andare'); return; }
+  _tpRay.setFromCamera({ x:((clientX-r.left)/r.width)*2-1, y:-((clientY-r.top)/r.height)*2+1 }, cam);
+  const h = _tpRay.intersectObjects(colliders,true)[0];
+  if(!h) return false;
   playerRig.position.set(h.point.x, h.point.y, h.point.z); _vyD=0; _onGroundD=true; _fallT=0; _vy=0; _jumps=0;
-  if(overhead && orbit && overheadCam){ orbit.target.copy(h.point); overheadCam.position.set(h.point.x, h.point.y+120, h.point.z+120); orbit.update(); }
-  groundPlayer(); toast('Spostato');
+  if(overhead && orbit && overheadCam){ orbit.target.copy(h.point); overheadCam.position.set(h.point.x, h.point.y+120, h.point.z+120); orbit.update(); }   // in vista aerea ricentra anche l'orbita
+  groundPlayer();
+  return true;
 }
-if($('#jump-btn')) $('#jump-btn').addEventListener('click', ()=> setJumpArm(!_jumpArm));
-renderer.domElement.addEventListener('click', e=>{ if(!_jumpArm || renderer.xr.isPresenting) return; e.stopPropagation(); jumpAt(e.clientX, e.clientY); setJumpArm(false); }, true);
+function syncClickTpUI(){ const c=$('#set-clicktp'); if(!c) return; c.checked=_clickTeleport;
+  if(!c._b){ c._b=1; c.addEventListener('change', ()=>{ _clickTeleport=c.checked; markDirty(); }); } }
 
 // ─────────── loop ───────────
 let _last=0,_frames=0,_acc=0,_fps=0;
