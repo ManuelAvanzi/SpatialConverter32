@@ -132,7 +132,6 @@
 <div id="vrpanel">
   <div class="vrp-title">Impostazioni</div>
   <div id="vrp-settings"></div>
-  <div class="vrp-actions"><button id="vrp-save">Salva</button><button id="vrp-pub">Pubblica</button></div>
 </div>
 <div id="cross"></div>
 <div id="prompt"><span class="k">F</span> · <span id="prompttxt"></span></div>
@@ -488,10 +487,14 @@ async function loadProject(){
   await rebuild();
 }
 async function rebuild(keepPose){
-  if(api){ try{ api.dispose&&api.dispose(); }catch(e){console.error(e);} if(api.root) scene.remove(api.root); }
-  _time={dt:0,elapsed:0,frame:0}; ctx.time=_time;
-  api = await mod.createScene(ctx);
-  if(!api||!api.root) throw new Error('createScene non ha restituito { root }');
+  ctx.time=_time;
+  // costruisci la NUOVA scena PRIMA di rimuovere la vecchia → niente schermata vuota (azzurra) durante il rebuild
+  const newApi = await mod.createScene(ctx);
+  if(!newApi||!newApi.root) throw new Error('createScene non ha restituito { root }');
+  const oldApi = api;
+  if(oldApi){ try{ oldApi.dispose&&oldApi.dispose(); }catch(e){console.error(e);} if(oldApi.root) scene.remove(oldApi.root); }
+  api = newApi;
+  if(!keepPose){ _time={dt:0,elapsed:0,frame:0}; ctx.time=_time; }
   scene.add(api.root); colliders=api.colliders||[]; buildInteractables(api.interactables);
   const e=(api.entrances&&api.entrances[0])|| (savedSpawn()) || {position:[0,0,8],yaw:0};
   if(!keepPose){ playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; groundPlayer(); }  // i cambi-impostazione NON riportano allo spawn
