@@ -154,20 +154,22 @@
   body.ed-hidden #prompt, body.ed-hidden #cross, body.ed-hidden #vrbtn{display:none !important}
   body.ed-hidden #ed-hideui{background:rgba(74,163,255,.25);border-color:rgba(74,163,255,.6);color:#cfe6ff}
   /* ＋ contenuti visitatore (play) — come i progetti standard */
-  #add-fab{position:fixed;right:18px;bottom:18px;z-index:40;display:none;width:52px;height:52px;border-radius:50%;cursor:pointer;
+  /* ＋ in ALTO A DESTRA, come i progetti standard */
+  #add-fab{position:fixed;right:14px;top:14px;z-index:42;display:none;width:46px;height:46px;border-radius:50%;cursor:pointer;
     border:none;background:var(--acc);color:#04111f;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-  #add-fab svg{width:26px;height:26px}
-  #add-menu{position:fixed;right:18px;bottom:80px;z-index:41;display:none;width:240px;background:var(--pan);backdrop-filter:blur(10px);
+  #add-fab svg{width:24px;height:24px;transition:transform .2s}
+  #add-fab.open svg{transform:rotate(45deg)}
+  #add-menu{position:fixed;right:14px;top:68px;z-index:42;display:none;width:240px;background:var(--pan);backdrop-filter:blur(10px);
     border:1px solid var(--bord);border-radius:12px;padding:6px;box-sizing:border-box}
   #add-menu.open{display:block}
   #add-menu .am-row{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:#dfeaf6}
   #add-menu .am-row:hover{background:rgba(255,255,255,.08)}
   #add-menu .am-row svg{width:18px;height:18px;color:var(--acc);flex:none}
   #add-menu .am-badge{margin-left:auto;font-size:10px;color:var(--mut);background:rgba(255,255,255,.06);border-radius:6px;padding:2px 6px}
-  #uo-list-btn{position:fixed;right:80px;bottom:18px;z-index:40;display:none;width:44px;height:44px;border-radius:12px;cursor:pointer;
+  #uo-list-btn{position:fixed;right:68px;top:14px;z-index:42;display:none;width:46px;height:46px;border-radius:50%;cursor:pointer;
     border:1px solid var(--bord);background:rgba(10,16,26,.92);color:var(--txt);align-items:center;justify-content:center}
   #uo-list-btn svg{width:20px;height:20px}
-  #uo-list{position:fixed;right:18px;bottom:130px;z-index:41;width:260px;max-height:50vh;overflow:auto;display:none;
+  #uo-list{position:fixed;right:14px;top:68px;z-index:41;width:260px;max-height:60vh;overflow:auto;display:none;
     background:var(--pan);backdrop-filter:blur(10px);border:1px solid var(--bord);border-radius:12px;padding:12px}
   #uo-list.open{display:block}
   #uo-list h4{margin:0 0 9px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
@@ -1150,10 +1152,10 @@ function renderUoList(){ const body=$('#uo-list-body'), btn=$('#uo-list-btn'); i
 async function uoAddFile(type, file){ if(!file)return; if(file.size>16*1024*1024){ toast('File troppo grande (max ~16 MB)'); return; }
   const key='f'+(UO.seq)+'_'+(file.name||'').replace(/[^a-z0-9.]/gi,'').slice(-20); try{ await uoPut(key,file); }catch(e){ console.error(e); toast('Salvataggio fallito'); return; }
   await addUO(Object.assign({ type, name:file.name.replace(/\.[^.]+$/,''), src:'idb:'+key }, uoSpawnPose()), true); toast('Aggiunto: '+file.name); }
-function uoShowFab(show){ const f=$('#add-fab'); if(f) f.style.display=show?'flex':'none'; if(!show){ $('#add-menu').classList.remove('open'); $('#uo-list').classList.remove('open'); } renderUoList(); }
-if($('#add-fab')) $('#add-fab').addEventListener('click', ()=> $('#add-menu').classList.toggle('open'));
-if($('#uo-list-btn')) $('#uo-list-btn').addEventListener('click', ()=> $('#uo-list').classList.toggle('open'));
-document.querySelectorAll('#add-menu .am-row').forEach(r=> r.addEventListener('click', ()=>{ $('#add-menu').classList.remove('open');
+function uoShowFab(show){ const f=$('#add-fab'); if(f) f.style.display=show?'flex':'none'; if(!show){ $('#add-menu').classList.remove('open'); $('#add-fab').classList.remove('open'); $('#uo-list').classList.remove('open'); } renderUoList(); }
+if($('#add-fab')) $('#add-fab').addEventListener('click', ()=>{ const m=$('#add-menu'); const open=!m.classList.contains('open'); m.classList.toggle('open',open); $('#add-fab').classList.toggle('open',open); $('#uo-list').classList.remove('open'); });
+if($('#uo-list-btn')) $('#uo-list-btn').addEventListener('click', ()=>{ const l=$('#uo-list'); l.classList.toggle('open'); $('#add-menu').classList.remove('open'); $('#add-fab').classList.remove('open'); });
+document.querySelectorAll('#add-menu .am-row').forEach(r=> r.addEventListener('click', ()=>{ $('#add-menu').classList.remove('open'); $('#add-fab').classList.remove('open');
   const t=r.dataset.add; if(t==='model') $('#uo-in-model').click(); else if(t==='image') $('#uo-in-image').click(); }));
 if($('#uo-in-model')) $('#uo-in-model').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('model', f); });
 if($('#uo-in-image')) $('#uo-in-image').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('image', f); });
