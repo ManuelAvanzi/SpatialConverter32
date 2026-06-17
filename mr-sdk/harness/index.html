@@ -68,6 +68,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const SDK_VERSION = '1.0.0';
 const $ = s => document.querySelector(s);
@@ -78,14 +79,18 @@ function fail(msg){ setStat('<span id="err">⚠ ' + msg + '</span>'); console.er
 // ─────────────── piattaforma: renderer / scena / camera / rig (POSSEDUTI dalla piattaforma) ───────────────
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fc0dd);
-scene.fog = new THREE.Fog(0x9fc0dd, 60, 260);
+scene.fog = new THREE.Fog(0x9fc0dd, 300, 3200);
 const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.xr.enabled = true;                 // VR reale se c'è un visore
 $('#app').appendChild(renderer.domElement);
 $('#vrbtn-holder').appendChild(VRButton.createButton(renderer));
+
+// environment map PBR (come la piattaforma: RoomEnvironment) → riflessi su metalli/vernici (gru, navi)
+const _pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = _pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 scene.add(new THREE.HemisphereLight(0xdfeeff, 0x44566b, 1.2));
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.0); sun.position.set(40, 80, 30);

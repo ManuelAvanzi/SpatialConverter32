@@ -30,6 +30,17 @@
   .kbd{display:inline-block;background:#0a121c;border:1px solid var(--bord);border-radius:4px;padding:0 5px;font:11px monospace;color:#cdd8e6}
   #stat{font:11px monospace;color:var(--mut);white-space:pre-line}
   #err{color:#ff9a9a}
+  /* pannello Ambiente / Illuminazione (come l'editor normale) */
+  .env-row{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:12px;color:#cdd8e6}
+  .env-row label{flex:1}
+  .env-row input[type=range]{flex:1.5;accent-color:var(--acc);min-width:0}
+  .env-row input[type=color]{width:34px;height:22px;border:1px solid var(--bord);border-radius:5px;background:#0a121c;padding:0;cursor:pointer}
+  .env-row .v{width:36px;text-align:right;color:var(--acc);font-variant-numeric:tabular-nums;font-size:11px}
+  .env-sub{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:9px 0 6px}
+  .presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px}
+  .presets button{cursor:pointer;border:1px solid var(--bord);background:rgba(255,255,255,.06);color:var(--txt);border-radius:7px;padding:5px 0;font-size:11.5px}
+  .presets button:hover{background:rgba(255,255,255,.13)}
+  .presets button.on{background:rgba(74,163,255,.2);border-color:rgba(74,163,255,.55);color:var(--acc)}
   /* prompt interagibile */
   #prompt{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:9;display:none;
     background:rgba(9,15,23,.85);border:1px solid var(--bord);border-radius:9px;padding:7px 13px;font-size:13px}
@@ -77,6 +88,28 @@
       </select></div>
     <div class="hint">La UI da visore è chiusa di default e si apre con questo pulsante. (Il menu spaziale dichiarativo è Fase 2; oggi vale per <span class="kbd">ctx.input.onButton</span>.)</div>
   </div>
+  <div class="sec"><h2>Ambiente / Illuminazione</h2>
+    <div class="presets" id="env-presets">
+      <button data-p="day">Giorno</button><button data-p="sunset">Tramonto</button>
+      <button data-p="night">Notte</button><button data-p="overcast">Nuvoloso</button>
+      <button data-p="marine" style="grid-column:1/-1">Marino (porto)</button>
+    </div>
+    <div class="env-sub">Sfondo &amp; nebbia</div>
+    <div class="env-row"><label>Sfondo</label><input type="color" id="env-bg"></div>
+    <div class="env-row"><label>Nebbia</label><input type="checkbox" id="env-fogon"><input type="range" id="env-fogfar" min="200" max="4000" step="50"><span class="v" id="env-fogfar-v"></span></div>
+    <div class="env-sub">Luce ambiente</div>
+    <div class="env-row"><label>Intensità</label><input type="range" id="env-ambint" min="0" max="3" step="0.05"><span class="v" id="env-ambint-v"></span></div>
+    <div class="env-row"><label>Colore</label><input type="color" id="env-ambcol"></div>
+    <div class="env-sub">Sole</div>
+    <div class="env-row"><label>Intensità</label><input type="range" id="env-sunint" min="0" max="5" step="0.1"><span class="v" id="env-sunint-v"></span></div>
+    <div class="env-row"><label>Colore</label><input type="color" id="env-suncol"></div>
+    <div class="env-row"><label>Elevazione</label><input type="range" id="env-sunelev" min="5" max="90" step="1"><span class="v" id="env-sunelev-v"></span></div>
+    <div class="env-row"><label>Azimut</label><input type="range" id="env-sunazim" min="0" max="360" step="1"><span class="v" id="env-sunazim-v"></span></div>
+    <div class="env-sub">Camera</div>
+    <div class="env-row"><label>Esposizione</label><input type="range" id="env-exp" min="0.3" max="3" step="0.05"><span class="v" id="env-exp-v"></span></div>
+    <div class="env-row"><label>Riflessi (IBL)</label><input type="range" id="env-ibl" min="0" max="1.5" step="0.05"><span class="v" id="env-ibl-v"></span></div>
+    <div class="hint">Ambiente, luci e nebbia della scena. Si salvano col progetto e valgono anche in play/VR.</div>
+  </div>
   <div class="sec"><h2>Spawn</h2>
     <button class="btn" id="usehere">Usa la mia posizione come entrata</button>
     <div class="hint" id="spawninfo" style="margin-top:6px"></div>
@@ -103,6 +136,7 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
 import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const SDK_VERSION = '1.0.0';
 const $ = s => document.querySelector(s);
@@ -126,10 +160,37 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.xr.enabled = true;
 $('#app').appendChild(renderer.domElement);
 $('#vrbtn').appendChild(VRButton.createButton(renderer));
-scene.add(new THREE.HemisphereLight(0xdfeeff, 0x44566b, 1.2));
+const hemi = new THREE.HemisphereLight(0xdfeeff, 0x44566b, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.0); sun.position.set(40, 80, 30);
 sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60; scene.add(sun);
+sun.shadow.camera.left=-400; sun.shadow.camera.right=400; sun.shadow.camera.top=400; sun.shadow.camera.bottom=-400; sun.shadow.camera.near=20; sun.shadow.camera.far=1700; sun.shadow.bias=-0.0005; scene.add(sun);
+
+// ─────────── Ambiente / Illuminazione (controlli come l'editor normale; salvati in sceneConfig.customEnv) ───────────
+const ENV_DEFAULT = { bg:'#9fc0dd', ambInt:1.2, ambCol:'#dfeeff', sunInt:2.0, sunCol:'#fff0d8', sunElev:55, sunAzim:40, exposure:1.1, ibl:0, fogOn:true, fogFar:280 };
+const ENV_PRESETS = {
+  day:     { bg:'#9fc0dd', ambInt:1.2, ambCol:'#dfeeff', sunInt:2.2, sunCol:'#fff0d8', sunElev:60, sunAzim:45,  exposure:1.0,  ibl:0.6, fogOn:true, fogFar:1400 },
+  sunset:  { bg:'#e7b07a', ambInt:0.9, ambCol:'#ffd9b0', sunInt:1.8, sunCol:'#ff9e57', sunElev:12, sunAzim:300, exposure:1.0,  ibl:0.5, fogOn:true, fogFar:1100 },
+  night:   { bg:'#16243a', ambInt:0.45,ambCol:'#5a78b0', sunInt:0.35,sunCol:'#8aa0d8', sunElev:32, sunAzim:120, exposure:1.1,  ibl:0.25,fogOn:true, fogFar:900 },
+  overcast:{ bg:'#c7d2da', ambInt:1.6, ambCol:'#e8eef2', sunInt:0.9, sunCol:'#dfe6ec', sunElev:55, sunAzim:60,  exposure:0.95, ibl:0.7, fogOn:true, fogFar:1200 },
+  marine:  { bg:'#cfe0ec', ambInt:1.1, ambCol:'#cfe4f5', sunInt:2.0, sunCol:'#fff0d8', sunElev:40, sunAzim:35,  exposure:1.0,  ibl:0.85,fogOn:true, fogFar:3200 },
+};
+let env = Object.assign({}, ENV_DEFAULT);
+let _pmrem=null, _envTex=null;
+function envTex(){ if(!_envTex){ _pmrem=new THREE.PMREMGenerator(renderer); _envTex=_pmrem.fromScene(new RoomEnvironment(),0.04).texture; } return _envTex; }
+const _sunDir=new THREE.Vector3();
+function applyEnv(){
+  const bg = new THREE.Color(env.bg);
+  scene.background = bg;
+  scene.fog = env.fogOn ? new THREE.Fog(bg.clone(), Math.min(80, env.fogFar*0.18), env.fogFar) : null;
+  hemi.color.set(env.ambCol); hemi.intensity = env.ambInt;
+  sun.color.set(env.sunCol); sun.intensity = env.sunInt;
+  _sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90-env.sunElev), THREE.MathUtils.degToRad(env.sunAzim));
+  sun.position.copy(_sunDir).multiplyScalar(400);
+  renderer.toneMappingExposure = env.exposure;
+  scene.environment = env.ibl>0 ? envTex() : null;
+  scene.environmentIntensity = env.ibl;
+}
+applyEnv();
 
 const playerRig = new THREE.Group(); scene.add(playerRig);
 const EYE = 1.6;
@@ -358,12 +419,16 @@ async function loadProject(){
   const settings={}; (manifest.settings||[]).forEach(s=> settings[s.key]=s.default);
   const saved = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customSettings) || readLocalSettings();
   if(saved) Object.assign(settings, saved);
+  const savedEnv = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customEnv) || readLocalEnv();
+  if(savedEnv) Object.assign(env, savedEnv);
+  applyEnv();
   ctx = makeCtx(settings);
   mod = await import(/* @vite-ignore */ ASSET_BASE + (manifest.entry||'entry.js'));
   if(typeof mod.createScene!=='function') throw new Error('entry.js non esporta createScene');
   _menuButton = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.vrMenuButton) || 'menu';
   $('#vrbtn-sel').value = _menuButton;
   buildSettingsUI();
+  buildEnvUI();
   await rebuild();
 }
 async function rebuild(keepPose){
@@ -394,6 +459,29 @@ function buildSettingsUI(){
 let _rt=null; function scheduleRebuild(){ clearTimeout(_rt); _rt=setTimeout(()=>rebuild(true).catch(e=>fail(e.message)),140); }
 let _dirty=false; function markDirty(){ _dirty=true; }
 
+// ── pannello Ambiente / Illuminazione ──
+function buildEnvUI(){
+  const setV=(id,v)=>{ const e=$('#'+id); if(!e) return; if(e.type==='checkbox') e.checked=v; else e.value=v; };
+  const setT=(id,t)=>{ const e=$('#'+id); if(e) e.textContent=t; };
+  function refresh(){
+    setV('env-bg',env.bg); setV('env-fogon',env.fogOn); setV('env-fogfar',env.fogFar); setT('env-fogfar-v',env.fogFar);
+    setV('env-ambint',env.ambInt); setT('env-ambint-v',(+env.ambInt).toFixed(2)); setV('env-ambcol',env.ambCol);
+    setV('env-sunint',env.sunInt); setT('env-sunint-v',(+env.sunInt).toFixed(1)); setV('env-suncol',env.sunCol);
+    setV('env-sunelev',env.sunElev); setT('env-sunelev-v',env.sunElev+'°'); setV('env-sunazim',env.sunAzim); setT('env-sunazim-v',env.sunAzim+'°');
+    setV('env-exp',env.exposure); setT('env-exp-v',(+env.exposure).toFixed(2)); setV('env-ibl',env.ibl); setT('env-ibl-v', env.ibl>0?(+env.ibl).toFixed(2):'off');
+  }
+  const bind=(id,key,kind)=>{ const e=$('#'+id); if(!e||e._b) return; e._b=1; const ev=(kind==='color'||kind==='bool')?'change':'input';
+    e.addEventListener(ev,()=>{ env[key]= kind==='bool'?e.checked : (kind==='num'?parseFloat(e.value):e.value); applyEnv(); refresh(); markDirty(); }); };
+  bind('env-bg','bg','color'); bind('env-fogon','fogOn','bool'); bind('env-fogfar','fogFar','num');
+  bind('env-ambint','ambInt','num'); bind('env-ambcol','ambCol','color');
+  bind('env-sunint','sunInt','num'); bind('env-suncol','sunCol','color'); bind('env-sunelev','sunElev','num'); bind('env-sunazim','sunAzim','num');
+  bind('env-exp','exposure','num'); bind('env-ibl','ibl','num');
+  $('#env-presets').querySelectorAll('button').forEach(b=>{ if(b._b) return; b._b=1;
+    b.addEventListener('click',()=>{ const p=ENV_PRESETS[b.dataset.p]; if(!p) return; Object.assign(env,p); applyEnv(); refresh(); markDirty();
+      $('#env-presets').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); }); });
+  refresh();
+}
+
 $('#vrbtn-sel').addEventListener('change', e=>{ _menuButton=e.target.value; markDirty(); });
 $('#usehere').addEventListener('click', ()=>{ const p=playerRig.position; _spawnOverride={position:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],yaw:+playerRig.rotation.y.toFixed(3)}; $('#spawninfo').textContent='entrata: ['+_spawnOverride.position.join(', ')+'] (non salvata)'; markDirty(); });
 let _spawnOverride=null;
@@ -402,8 +490,9 @@ function savedSpawn(){ if(_spawnOverride) return _spawnOverride; const sc=projec
 // salva / pubblica (server se SLUG, altrimenti localStorage in dev)
 function LKEY(){ return 'mr-custom::'+(SLUG||DEV); }
 function readLocalSettings(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customSettings; }catch{ return null; } }
+function readLocalEnv(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customEnv; }catch{ return null; } }
 async function doSave(){
-  const payload = { customSettings: Object.assign({}, ctx.settings), vrMenuButton:_menuButton };
+  const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), vrMenuButton:_menuButton };
   if(_spawnOverride) payload.customSpawn=_spawnOverride;
   if(SLUG){
     const sc = Object.assign({version:1}, (projectRecord&&projectRecord.sceneConfig)||{}, { custom:true, customEntry: manifest.entry||'entry.js' }, payload);
