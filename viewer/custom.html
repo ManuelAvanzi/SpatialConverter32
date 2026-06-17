@@ -59,6 +59,18 @@
   #scene-nav button:hover{background:rgba(255,255,255,.12)}
   #scene-nav button.on{background:rgba(74,163,255,.22);border-color:rgba(74,163,255,.6);color:var(--acc)}
   #scene-nav svg{width:15px;height:15px}
+  /* schermata di caricamento (come l'editor normale): l'editor/play appare solo a scena pronta */
+  #loader{position:fixed;inset:0;overflow:hidden;background:#0d0d1a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;z-index:100;color:#fff;padding-bottom:12vh;transition:opacity .5s}
+  #loader-bg{position:absolute;inset:0;z-index:0;background:#0d0d1a center center / cover no-repeat;opacity:.5;transform:scale(1.04);animation:loaderKB 26s ease-in-out infinite alternate}
+  @keyframes loaderKB{from{transform:scale(1.04) translate(.6%,-.5%)}to{transform:scale(1) translate(-.6%,.5%)}}
+  #loader::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to bottom,rgba(13,13,26,.2) 0%,rgba(13,13,26,.4) 45%,rgba(13,13,26,.95) 100%)}
+  #loader-mode{position:relative;z-index:2;margin-bottom:14px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:7px 16px;border-radius:999px;background:rgba(255,159,74,.95);color:#1a1205;box-shadow:0 3px 14px rgba(0,0,0,.4)}
+  #loader-mode.play{background:rgba(74,158,255,.95);color:#05122a}
+  #loader h1,#progress-bar,#progress-label{position:relative;z-index:2}
+  #loader h1{font-size:1.5rem;margin:0 0 1.2rem;opacity:.95;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  #progress-bar{width:320px;max-width:70vw;height:6px;background:#222;border-radius:3px;overflow:hidden}
+  #progress-fill{height:100%;background:#4a9eff;width:0%;transition:width .2s}
+  #progress-label{margin-top:.6rem;font-size:.85rem;opacity:.6}
   /* pannello dedicato per la VR (reso in 3D via HTMLMesh) — fuori schermo ma con layout */
   #vrpanel{position:fixed;left:-3000px;top:0;width:360px;box-sizing:border-box;background:#0e1a2c;border:2px solid #244a72;border-radius:20px;padding:22px;color:#e8eef5;font-family:system-ui,sans-serif}
   #vrpanel .vrp-title{color:#4aa3ff;font-size:24px;font-weight:700;margin-bottom:18px}
@@ -81,6 +93,13 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="loader">
+  <div id="loader-bg"></div>
+  <div id="loader-mode"></div>
+  <h1 id="loader-title">Caricamento progetto…</h1>
+  <div id="progress-bar"><div id="progress-fill"></div></div>
+  <div id="progress-label">Inizializzazione…</div>
+</div>
 <div id="topbar"></div>
 <div id="scene-nav">
   <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
@@ -157,6 +176,10 @@ const stat = $('#stat');
 function setStat(h){ stat.innerHTML = h; }
 function fail(m){ setStat('<span id="err">⚠ '+m+'</span>'); console.error('[custom]', m); }
 function toast(m, ms=1800){ const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none', ms); }
+// schermata di caricamento (l'editor/play compare solo a scena pronta)
+let _modLoaded=0, _modTotal=0, _loaderHidden=false;
+function setProgress(pct, label){ const f=$('#progress-fill'), l=$('#progress-label'); if(f) f.style.width=Math.max(0,Math.min(100,pct))+'%'; if(l&&label!=null) l.textContent=label; }
+function hideLoader(){ if(_loaderHidden) return; _loaderHidden=true; setProgress(100,'Pronto!'); const el=$('#loader'); if(el){ el.style.opacity='0'; setTimeout(()=>{ el.style.display='none'; }, 520); } }
 
 // ─────────── piattaforma: renderer / scena / rig / VR (POSSEDUTI dalla piattaforma) ───────────
 const scene = new THREE.Scene();
@@ -421,7 +444,7 @@ let ASSET_BASE='', _time={dt:0,elapsed:0,frame:0}, _simVR=false;
 const _loader = new GLTFLoader();
 function makeCtx(settings){ return {
   THREE,
-  loader: { load:(url)=> _loader.loadAsync(url) },
+  loader: { load:(url)=> _loader.loadAsync(url).then(g=>{ _modLoaded++; if(_modTotal) setProgress(15 + Math.min(80, _modLoaded/_modTotal*80), `Caricamento modelli… ${_modLoaded}/${_modTotal}`); return g; }) },
   assets: { base:ASSET_BASE, url:(rel)=> ASSET_BASE + String(rel).replace(/^\//,'') },
   time: _time,
   avatar: { getWorldPosition:(t)=> playerRig.getWorldPosition(t||new THREE.Vector3()),
@@ -467,8 +490,16 @@ async function resolveBundle(){
 }
 
 async function loadProject(){
+  setProgress(5,'Lettura progetto…');
   await resolveBundle();
   $('#pname').textContent = (manifest.name||SLUG||'progetto');
+  // loader: titolo, copertina, badge modalità (come l'editor normale)
+  $('#loader-title').textContent = (manifest.name||SLUG||'Progetto custom');
+  const cover = manifest.cover ? (ASSET_BASE + String(manifest.cover).replace(/^\//,'')) : (projectRecord && projectRecord.cover);
+  const lb=$('#loader-bg'); if(lb){ if(cover) lb.style.backgroundImage='url("'+cover+'")'; else lb.style.display='none'; }
+  const lm=$('#loader-mode'); if(lm){ lm.textContent=(EDIT?'✏️ Editor':'▶️ Play')+' · '+(manifest.name||SLUG||''); lm.classList.toggle('play',!EDIT); }
+  _modTotal = (manifest.assets && manifest.assets.models && manifest.assets.models.length) || 0;
+  setProgress(12,'Manifest letto…');
   if(semverMajor(manifest.sdkVersion) > semverMajor(SDK_VERSION)) throw new Error('sdkVersion '+manifest.sdkVersion+' > runtime '+SDK_VERSION);
   // settings = default del manifest, sovrascritti dai valori salvati (sceneConfig.customSettings)
   const settings={}; (manifest.settings||[]).forEach(s=> settings[s.key]=s.default);
@@ -484,7 +515,10 @@ async function loadProject(){
   $('#vrbtn-sel').value = _menuButton;
   buildSettingsUI();
   buildEnvUI();
+  setProgress(15,'Caricamento modelli…');
   await rebuild();
+  setProgress(98,'Quasi pronto…');
+  hideLoader();
 }
 async function rebuild(keepPose){
   ctx.time=_time;
@@ -600,7 +634,7 @@ renderer.xr.addEventListener('sessionend',   ()=>{ try{ api&&api.onExitVR&&api.o
 
 // ─────────── avvio ───────────
 buildTopbar();
-loadProject().catch(e=> fail(e.message));
+loadProject().catch(e=>{ fail(e.message); setProgress(100,'Errore: '+e.message); setTimeout(hideLoader, 1200); });
 window.__custom = { get api(){return api;}, ctx:()=>ctx, scene, renderer, rebuild };
 </script>
 </body>
