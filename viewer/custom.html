@@ -605,15 +605,26 @@ $('#publish').addEventListener('click', ()=> doPublish().catch(e=>toast(e.messag
 if($('#vrp-save')) $('#vrp-save').addEventListener('click', ()=> doSave().catch(e=>toast(e.message)));
 if($('#vrp-pub'))  $('#vrp-pub').addEventListener('click', ()=> doPublish().catch(e=>toast(e.message)));
 
-// ─────────── barra alto: Editor / Anteprima ───────────
+// ─────────── modi: EDITOR (configuri) / PLAY-ANTEPRIMA (provi l'esperienza) ───────────
+// concetto come l'editor standard: in EDITOR regoli impostazioni/ambiente/spawn (sidebar visibile);
+// in ANTEPRIMA provi l'esperienza da visitatore — prima persona, terza persona (avatar), vista aerea.
+let previewMode = false, _bEd = null, _bPv = null;
+function setMode(preview){
+  previewMode = preview;
+  $('#editor').classList.toggle('hidden', preview);          // sidebar di configurazione: solo in EDITOR
+  const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
+  if(!preview){ if(thirdPerson) toggleThirdPerson(); if(overhead) setOverhead(false); }  // tornando in editor → 1ª persona
+  if(_bEd) _bEd.classList.toggle('on', !preview);
+  if(_bPv) _bPv.classList.toggle('on', preview);
+}
 function buildTopbar(){
-  const tb=$('#topbar');
-  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); return; }
-  const bEd=document.createElement('button'); bEd.textContent='Editor'; bEd.className='on';
-  const bPv=document.createElement('button'); bPv.textContent='Anteprima';
-  bEd.onclick=()=>{ $('#editor').classList.remove('hidden'); bEd.classList.add('on'); bPv.classList.remove('on'); };
-  bPv.onclick=()=>{ $('#editor').classList.add('hidden'); bPv.classList.add('on'); bEd.classList.remove('on'); };
-  tb.append(bEd,bPv);
+  const tb=$('#topbar'), sn=$('#scene-nav');
+  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); previewMode=true; if(sn) sn.style.display='flex'; return; }
+  _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
+  _bPv=document.createElement('button'); _bPv.textContent='▶ Anteprima';
+  _bEd.onclick=()=>setMode(false); _bPv.onclick=()=>setMode(true);
+  tb.append(_bEd,_bPv);
+  setMode(false);   // si parte in EDITOR
 }
 
 // ─────────── loop ───────────
