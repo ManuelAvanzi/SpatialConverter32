@@ -166,6 +166,7 @@ import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFa
 import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
 import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SDK_VERSION = '1.0.0';
 const $ = s => document.querySelector(s);
@@ -371,11 +372,11 @@ addEventListener('keyup', e=>{ keys[e.code]=false; });
 // drag-look IDENTICO all'editor standard: mousedown sul canvas → trascini per ruotare (cursore grab/grabbing)
 const LOOK_SPEED = 0.0026;
 let dragging=false, dragMoved=false, dragPrev={x:0,y:0};
-renderer.domElement.addEventListener('mousedown', e=>{ if(e.button!==0) return; dragging=true; dragMoved=false; dragPrev={x:e.clientX,y:e.clientY}; renderer.domElement.classList.add('dragging'); });
+renderer.domElement.addEventListener('mousedown', e=>{ if(e.button!==0||overhead) return; dragging=true; dragMoved=false; dragPrev={x:e.clientX,y:e.clientY}; renderer.domElement.classList.add('dragging'); });
 // mousemove/mouseup in CAPTURE su window: scattano PRIMA dello stopPropagation dell'InteractiveGroup
 // (che altrimenti, sul canvas, impedirebbe all'evento di arrivare a window → la rotazione non avveniva)
 addEventListener('mouseup', ()=>{ dragging=false; renderer.domElement.classList.remove('dragging'); }, true);
-addEventListener('mousemove', e=>{ if(!dragging) return;
+addEventListener('mousemove', e=>{ if(!dragging||overhead) return;
   const dx=e.clientX-dragPrev.x, dy=e.clientY-dragPrev.y; dragPrev={x:e.clientX,y:e.clientY};
   if(Math.abs(dx)>2||Math.abs(dy)>2) dragMoved=true;
   playerRig.rotation.y -= dx*LOOK_SPEED;
@@ -389,7 +390,7 @@ addEventListener('keydown', e=>{ if(e.code!=='Space'||renderer.xr.isPresenting) 
   e.preventDefault(); if(_onGroundD){ _vyD=5.6; _onGroundD=false; } });
 function floorUnder(){ if(!colliders.length) return null; _org.set(playerRig.position.x, playerRig.position.y+EYE+0.2, playerRig.position.z); _ray.set(_org,_down); _ray.far=EYE+80;
   const hit=_ray.intersectObjects(colliders,true)[0]; return hit?hit.point.y:null; }
-function moveAvatar(dt){ if(renderer.xr.isPresenting) return;
+function moveAvatar(dt){ if(renderer.xr.isPresenting||overhead) return;   // in vista aerea comanda OrbitControls
   const sp=((keys['ShiftLeft']||keys['ShiftRight'])?9:4.5)*dt;
   _fwd.set(0,0,-1).applyQuaternion(playerRig.quaternion); _fwd.y=0; _fwd.normalize();
   _rgt.set(1,0,0).applyQuaternion(playerRig.quaternion); _rgt.y=0; _rgt.normalize();
@@ -404,11 +405,12 @@ function moveAvatar(dt){ if(renderer.xr.isPresenting) return;
 }
 function groundPlayer(){ const fy=floorUnder(); if(fy!=null) playerRig.position.y=fy; _vyD=0; _onGroundD=true; }
 
-// ─────────── navigazione: Vista aerea + Terza persona (come l'editor normale) ───────────
-let thirdPerson=false, overhead=false, followCam=null, overheadCam=null;
+// ─────────── navigazione: Vista aerea (OrbitControls libero) + Terza persona (avatar) ───────────
+let thirdPerson=false, overhead=false, followCam=null, overheadCam=null, orbit=null;
 const AVATAR_URL='avatar/Xbot.glb';
 const avatar={root:null,mixer:null,actions:{},current:'',loading:false};
-const _tpHead=new THREE.Vector3(), _tpFwd=new THREE.Vector3(), _tpCam=new THREE.Vector3(), _tpPrev=new THREE.Vector3(); let _tpYaw=0;
+const _tpHead=new THREE.Vector3(), _tpFwd=new THREE.Vector3(), _tpPrev=new THREE.Vector3();
+const OVERHEAD_CTR=new THREE.Vector3(-78,4,-120);   // centro area operativa (banchina/gru/nave) — target FISSO della vista aerea
 function viewCam(){ if(renderer.xr.isPresenting) return camera; if(overhead&&overheadCam) return overheadCam; if(thirdPerson&&followCam) return followCam; return camera; }
 function setAvatarAnim(n){ if(!avatar.mixer||avatar.current===n||!avatar.actions[n]) return; const p=avatar.actions[avatar.current], x=avatar.actions[n]; x.enabled=true; x.reset().play(); if(p&&p!==x) x.crossFadeFrom(p,0.22,true); avatar.current=n; }
 function loadAvatar(){ if(avatar.root||avatar.loading) return; avatar.loading=true;
@@ -424,27 +426,43 @@ function navBtns(){ const a=$('#nav-aerial'), p=$('#nav-person'); if(a)a.classLi
 function toggleThirdPerson(){ if(renderer.xr.isPresenting){ toast('In VR la visuale è in prima persona'); return; }
   if(overhead) setOverhead(false);
   thirdPerson=!thirdPerson;
-  if(thirdPerson){ if(!followCam) followCam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,4000); loadAvatar(); camera.getWorldPosition(_tpPrev); _tpYaw=playerRig.rotation.y+Math.PI; if(avatar.root)avatar.root.rotation.y=_tpYaw; }
+  if(thirdPerson){ if(!followCam) followCam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,4000); loadAvatar(); camera.getWorldPosition(_tpPrev); if(avatar.root)avatar.root.rotation.y=playerRig.rotation.y+Math.PI; }
   if(avatar.root) avatar.root.visible=thirdPerson; navBtns();
 }
-function setOverhead(on){ overhead=on; if(on){ if(!overheadCam) overheadCam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,1,12000); if(thirdPerson){ thirdPerson=false; if(avatar.root)avatar.root.visible=false; } } navBtns(); }
+function setOverhead(on){
+  overhead=on;
+  if(on){
+    if(thirdPerson){ thirdPerson=false; if(avatar.root)avatar.root.visible=false; }
+    if(!overheadCam) overheadCam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,1,12000);
+    overheadCam.up.set(0,1,0);
+    overheadCam.position.set(OVERHEAD_CTR.x, OVERHEAD_CTR.y+230, OVERHEAD_CTR.z+210);
+    // OrbitControls: vista aerea LIBERA (ruota/zoom/pan attorno a un punto fisso, NON segue il giocatore)
+    orbit=new OrbitControls(overheadCam, renderer.domElement);
+    orbit.target.copy(OVERHEAD_CTR); orbit.enableDamping=true; orbit.dampingFactor=0.06; orbit.screenSpacePanning=true;
+    orbit.minDistance=15; orbit.maxDistance=3000; orbit.maxPolarAngle=Math.PI*0.49;
+    orbit.mouseButtons={ LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN };
+    orbit.update();
+  } else { if(orbit){ orbit.dispose(); orbit=null; } }
+  navBtns();
+}
 function toggleOverhead(){ setOverhead(!overhead); }
 function updateNav(dt){
-  if(overhead&&overheadCam){ playerRig.getWorldPosition(_tpHead); overheadCam.up.set(0,0,-1); overheadCam.position.set(_tpHead.x,_tpHead.y+260,_tpHead.z+0.5); overheadCam.lookAt(_tpHead.x,_tpHead.y,_tpHead.z); }
-  const active=thirdPerson&&!overhead&&!renderer.xr.isPresenting;
+  if(overhead){ if(orbit) orbit.update(); return; }   // vista aerea: la gestisce OrbitControls (indipendente dal player)
+  const active=thirdPerson&&!renderer.xr.isPresenting;
   if(avatar.root) avatar.root.visible=active;
   if(!active||!followCam) return;
   camera.getWorldPosition(_tpHead);
   const dx=_tpHead.x-_tpPrev.x, dz=_tpHead.z-_tpPrev.z; const speed=Math.hypot(dx,dz)/Math.max(dt,1e-4); _tpPrev.copy(_tpHead);
   if(avatar.root){   // l'avatar (Xbot ~3MB) può non essere ancora caricato: protezione
     avatar.root.position.set(_tpHead.x,_tpHead.y-EYE,_tpHead.z);
-    if(speed>0.5){ const t=Math.atan2(dx,dz); let d=t-_tpYaw; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; _tpYaw+=d*Math.min(1,dt*10); avatar.root.rotation.y=_tpYaw; }
+    avatar.root.rotation.y = playerRig.rotation.y + Math.PI;   // l'avatar GUARDA dove guardi tu: trascinando ne ruoti la direzione (camera dietro, rigida)
     setAvatarAnim(speed>6?'run':(speed>0.5?'walk':'idle')); if(avatar.mixer) avatar.mixer.update(dt);
   }
-  camera.getWorldDirection(_tpFwd); let dist=3.6;
-  if(colliders.length){ _ray.set(_tpHead,_tpFwd.clone().negate()); _ray.far=dist+0.3; const h=_ray.intersectObjects(colliders,true); if(h.length) dist=Math.max(0.7,h[0].distance-0.25); }
-  _tpCam.copy(_tpHead).addScaledVector(_tpFwd,-dist); _tpCam.y=_tpHead.y+1.1;
-  followCam.position.copy(_tpCam); followCam.lookAt(_tpHead.x,_tpHead.y+0.2,_tpHead.z);
+  camera.getWorldDirection(_tpFwd); let dist=3.4;
+  if(colliders.length){ _ray.set(_tpHead,_tpFwd.clone().negate()); _ray.far=dist+0.3; const h=_ray.intersectObjects(colliders,true); if(h.length) dist=Math.max(0.6,h[0].distance-0.25); }
+  followCam.position.set(_tpHead.x-_tpFwd.x*dist, _tpHead.y-_tpFwd.y*dist+0.35, _tpHead.z-_tpFwd.z*dist);
+  followCam.position.y=Math.max(followCam.position.y, _tpHead.y-EYE+0.25);
+  followCam.lookAt(_tpHead.x+_tpFwd.x*2, _tpHead.y+_tpFwd.y*2-0.15, _tpHead.z+_tpFwd.z*2);
 }
 if($('#nav-aerial')) $('#nav-aerial').addEventListener('click',toggleOverhead);
 if($('#nav-person')) $('#nav-person').addEventListener('click',toggleThirdPerson);
