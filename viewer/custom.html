@@ -178,6 +178,17 @@
   #uo-list .uol-row:hover{background:rgba(255,255,255,.06)}
   #uo-list .uol-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #uo-list .uol-del{flex:none;cursor:pointer;border:1px solid rgba(255,60,60,.4);background:rgba(255,60,60,.16);color:#ff8a8a;border-radius:6px;padding:3px 8px;font-size:12px}
+  /* modale (Portal) */
+  .uo-modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)}
+  .uo-modal.open{display:flex}
+  .uo-modal .uo-box{width:340px;max-width:90vw;background:var(--pan);border:1px solid var(--bord);border-radius:14px;padding:18px 20px;color:var(--txt)}
+  .uo-modal h3{margin:0 0 12px;font-size:15px}
+  .uo-modal label{display:block;font-size:11px;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em}
+  .uo-modal input{width:100%;box-sizing:border-box;background:#0a121c;border:1px solid var(--bord);color:var(--txt);border-radius:7px;padding:7px 9px;font-size:13px}
+  .uo-modal input[type=color]{height:34px;padding:2px}
+  .uo-modal .uo-actions{display:flex;gap:9px;margin-top:16px}
+  .uo-modal .uo-actions button{flex:1;cursor:pointer;border:1px solid var(--bord);background:rgba(255,255,255,.06);color:var(--txt);border-radius:8px;padding:9px 0;font-size:13px}
+  .uo-modal .uo-actions button.pri{background:rgba(74,163,255,.22);border-color:rgba(74,163,255,.55);color:var(--acc)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="importmap">
@@ -275,11 +286,23 @@
 <div id="add-menu">
   <div class="am-row" data-add="model"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 8z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Modello 3D<span class="am-badge">GLB</span></div>
   <div class="am-row" data-add="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Immagine<span class="am-badge">JPG/PNG</span></div>
+  <div class="am-row" data-add="bg360"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/></svg>Sfondo 360°<span class="am-badge">equirett.</span></div>
+  <div class="am-row" data-add="mp4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Video MP4<span class="am-badge">file</span></div>
+  <div class="am-row" data-add="portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Portal<span class="am-badge">link</span></div>
 </div>
 <button id="uo-list-btn" title="I miei contenuti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
 <div id="uo-list"><h4>I miei contenuti</h4><div id="uo-list-body"></div></div>
 <input type="file" id="uo-in-model" accept=".glb,.gltf,model/gltf-binary" style="display:none">
 <input type="file" id="uo-in-image" accept="image/*" style="display:none">
+<input type="file" id="uo-in-bg360" accept="image/*" style="display:none">
+<input type="file" id="uo-in-mp4" accept="video/mp4" style="display:none">
+<div class="uo-modal" id="uo-portal-modal"><div class="uo-box">
+  <h3>Portal (link)</h3>
+  <label>Nome (mostrato sul portal)</label><input type="text" id="uo-portal-name" placeholder="es. Sito del corso">
+  <label>Link (si apre in una nuova scheda)</label><input type="url" id="uo-portal-url" placeholder="https://…">
+  <label>Colore</label><input type="color" id="uo-portal-color" value="#4aa3ff">
+  <div class="uo-actions"><button class="pri" id="uo-portal-ok">Crea</button><button id="uo-portal-cancel">Annulla</button></div>
+</div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -1118,14 +1141,15 @@ function uoSpawnPose(){ const cam=viewCam(); const head=cam.getWorldPosition(new
   const p=head.clone().addScaledVector(dir,3); let y=Math.max(0.05, head.y-1.6);
   if(colliders.length){ const rc=new THREE.Raycaster(new THREE.Vector3(p.x,p.y+200,p.z), new THREE.Vector3(0,-1,0)); rc.far=600; const h=rc.intersectObjects(colliders,true)[0]; if(h)y=h.point.y; }
   return { pos:[p.x,y,p.z], rot:[0, Math.atan2(head.x-p.x, head.z-p.z), 0], scale:[1,1,1] }; }
-function uoSerialize(){ return UO.list.map(o=>({ id:o.id, type:o.type, name:o.name, src:o.src,
+function uoSerialize(){ return UO.list.map(o=>({ id:o.id, type:o.type, name:o.name, src:o.src, extra:o.extra||{},
   pos:o.group?o.group.position.toArray():(o.pos||[0,0,0]), rot:o.group?[o.group.rotation.x,o.group.rotation.y,o.group.rotation.z]:[0,0,0], scale:o.group?o.group.scale.toArray():[1,1,1] })); }
 function uoSave(){ try{ localStorage.setItem(UOK(), JSON.stringify(uoSerialize())); }catch(e){ console.error(e); } renderUoList(); }
 async function addUO(data, fresh){
-  const o={ id:data.id||('uo'+(UO.seq++)+'_'+data.type), type:data.type, name:data.name||data.type, src:data.src||null, group:null, meshes:[] };
+  const o={ id:data.id||('uo'+(UO.seq++)+'_'+data.type), type:data.type, name:data.name||data.type, src:data.src||null, extra:data.extra||{}, group:null, meshes:[] };
+  if(o.type==='bg360'){ const url=await uoResolveSrc(o.src); if(url) set360FromData(url); UO.list.push(o); if(fresh) uoSave(); renderUoList(); return o; }   // sfondo: nessun gruppo
   const g=new THREE.Group(); g.userData.uo=o; o.group=g; g.position.fromArray(data.pos||[0,1,0]); if(data.rot)g.rotation.set(data.rot[0],data.rot[1],data.rot[2]); if(data.scale)g.scale.fromArray(data.scale); scene.add(g);
   UO.list.push(o);
-  try{ if(o.type==='image') await buildUoImage(o); else if(o.type==='model') await buildUoModel(o); }catch(e){ console.error('[UO] build', e); }
+  try{ if(o.type==='image') await buildUoImage(o); else if(o.type==='model') await buildUoModel(o); else if(o.type==='mp4') await buildUoMp4(o); else if(o.type==='portal') buildUoPortal(o); }catch(e){ console.error('[UO] build', e); }
   o.meshes=[]; g.traverse(m=>{ if(m.isMesh) o.meshes.push(m); });
   if(fresh){ uoSave(); uoSelect(o); }
   renderUoList(); return o;
@@ -1136,9 +1160,37 @@ async function buildUoImage(o){ const url=await uoResolveSrc(o.src); if(!url)ret
 async function buildUoModel(o){ const url=await uoResolveSrc(o.src); if(!url)return; const gltf=await _loader.loadAsync(url); const m=gltf.scene;
   const s=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); m.scale.setScalar(2/Math.max(s.x,s.y,s.z,0.001));
   m.position.y -= new THREE.Box3().setFromObject(m).min.y; m.traverse(x=>{ if(x.isMesh){x.castShadow=true;x.receiveShadow=true;} }); o.group.add(m); }
-function removeUO(o){ if(UO.sel===o){ transformControls.detach(); UO.sel=null; } if(o.group){ scene.remove(o.group);
+async function buildUoMp4(o){ const url=await uoResolveSrc(o.src); if(!url)return; const v=document.createElement('video'); v.src=url; v.loop=true; v.muted=true; v.playsInline=true; o._video=v; try{ await v.play(); }catch{}
+  const tex=new THREE.VideoTexture(v); tex.colorSpace=THREE.SRGBColorSpace; const h=2.6;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(h*16/9,h), new THREE.MeshBasicMaterial({map:tex, side:THREE.DoubleSide})); m.position.y=h/2+0.2; o.group.add(m);
+  v.addEventListener('loadedmetadata',()=>{ if(v.videoWidth){ const w=h*v.videoWidth/v.videoHeight; m.geometry.dispose(); m.geometry=new THREE.PlaneGeometry(w,h); } }); }
+function buildUoPortal(o){ const col=new THREE.Color(o.extra.color||'#4aa3ff');
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.085,16,44), new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:0.6, roughness:0.4, metalness:0.1})); ring.position.y=1.1;
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(0.85,44), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:0.16, side:THREE.DoubleSide})); disc.position.y=1.1;
+  o.group.add(ring,disc);
+  if(o.name){ const cv=document.createElement('canvas'); cv.width=512; cv.height=120; const g=cv.getContext('2d'); g.fillStyle='rgba(10,16,26,.82)'; g.fillRect(0,0,512,120); g.fillStyle='#fff'; g.font='bold 52px system-ui,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(o.name).slice(0,22),256,62);
+    const t=new THREE.CanvasTexture(cv); const lab=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.45), new THREE.MeshBasicMaterial({map:t, transparent:true})); lab.position.y=2.3; o.group.add(lab); } }
+function removeUO(o){ if(o.type==='bg360'){ clear360(); } if(o._video){ try{ o._video.pause(); o._video.src=''; }catch{} o._video=null; }
+  if(UO.sel===o){ transformControls.detach(); UO.sel=null; } if(o.group){ scene.remove(o.group);
     o.group.traverse(m=>{ if(m.geometry)m.geometry.dispose(); if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(mm=>{ if(mm.map)mm.map.dispose(); mm.dispose(); }); }); }
   if(o.src && o.src.startsWith('idb:')) uoDelFile(o.src.slice(4)); const i=UO.list.indexOf(o); if(i>=0)UO.list.splice(i,1); uoSave(); }
+// click su un contenuto in play: portal → apre il link · mp4 → play/pausa · altro → seleziona (gizmo)
+const _uoRay=new THREE.Raycaster(); let _uoDown={x:0,y:0};
+renderer.domElement.addEventListener('pointerdown', e=>{ _uoDown={x:e.clientX,y:e.clientY}; }, true);
+renderer.domElement.addEventListener('click', e=>{
+  if(!previewMode || CUST.dragging || transformControls.axis) return;
+  if(Math.hypot(e.clientX-_uoDown.x, e.clientY-_uoDown.y) > 5) return;
+  const meshes=[]; UO.list.forEach(o=>{ if(o.group) o.group.traverse(m=>{ if(m.isMesh) meshes.push(m); }); });
+  if(!meshes.length) return;
+  const r=renderer.domElement.getBoundingClientRect();
+  _uoRay.setFromCamera({ x:((e.clientX-r.left)/r.width)*2-1, y:-((e.clientY-r.top)/r.height)*2+1 }, viewCam());
+  const hit=_uoRay.intersectObjects(meshes,true)[0]; if(!hit) return;
+  let g=hit.object; while(g && !(g.userData&&g.userData.uo)) g=g.parent; const o=g&&g.userData.uo; if(!o) return;
+  e.stopPropagation();
+  if(o.type==='portal'){ if(o.extra.url) window.open(o.extra.url,'_blank','noopener'); }
+  else if(o.type==='mp4' && o._video){ if(o._video.paused) o._video.play().catch(()=>{}); else o._video.pause(); }
+  else uoSelect(o);
+}, true);
 function uoSelect(o){ if(!o.group)return; UO.sel=o; if(typeof CUST!=='undefined')CUST.sel=null; transformControls.camera=viewCam(); transformControls.attach(o.group); transformControls.setMode('translate'); }
 function uoDeselect(){ if(UO.sel){ transformControls.detach(); UO.sel=null; } }
 function renderUoList(){ const body=$('#uo-list-body'), btn=$('#uo-list-btn'); if(!body)return;
@@ -1156,9 +1208,20 @@ function uoShowFab(show){ const f=$('#add-fab'); if(f) f.style.display=show?'fle
 if($('#add-fab')) $('#add-fab').addEventListener('click', ()=>{ const m=$('#add-menu'); const open=!m.classList.contains('open'); m.classList.toggle('open',open); $('#add-fab').classList.toggle('open',open); $('#uo-list').classList.remove('open'); });
 if($('#uo-list-btn')) $('#uo-list-btn').addEventListener('click', ()=>{ const l=$('#uo-list'); l.classList.toggle('open'); $('#add-menu').classList.remove('open'); $('#add-fab').classList.remove('open'); });
 document.querySelectorAll('#add-menu .am-row').forEach(r=> r.addEventListener('click', ()=>{ $('#add-menu').classList.remove('open'); $('#add-fab').classList.remove('open');
-  const t=r.dataset.add; if(t==='model') $('#uo-in-model').click(); else if(t==='image') $('#uo-in-image').click(); }));
+  const t=r.dataset.add;
+  if(t==='model') $('#uo-in-model').click(); else if(t==='image') $('#uo-in-image').click();
+  else if(t==='bg360') $('#uo-in-bg360').click(); else if(t==='mp4') $('#uo-in-mp4').click();
+  else if(t==='portal') $('#uo-portal-modal').classList.add('open'); }));
 if($('#uo-in-model')) $('#uo-in-model').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('model', f); });
 if($('#uo-in-image')) $('#uo-in-image').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('image', f); });
+if($('#uo-in-bg360')) $('#uo-in-bg360').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('bg360', f); });
+if($('#uo-in-mp4')) $('#uo-in-mp4').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('mp4', f); });
+// Portal: modale nome/link/colore
+if($('#uo-portal-cancel')) $('#uo-portal-cancel').addEventListener('click', ()=> $('#uo-portal-modal').classList.remove('open'));
+if($('#uo-portal-ok')) $('#uo-portal-ok').addEventListener('click', async ()=>{ const url=$('#uo-portal-url').value.trim(); if(!url){ toast('Inserisci un link'); return; }
+  const name=$('#uo-portal-name').value.trim()||'Portal'; const color=$('#uo-portal-color').value;
+  $('#uo-portal-modal').classList.remove('open'); $('#uo-portal-name').value=''; $('#uo-portal-url').value='';
+  await addUO(Object.assign({ type:'portal', name, extra:{ url, color } }, uoSpawnPose()), true); toast('Portal creato'); });
 async function initUO(){ let saved=[]; try{ saved=JSON.parse(localStorage.getItem(UOK())||'[]'); }catch{} for(const d of saved){ try{ await addUO(d,false); }catch(e){console.error(e);} } renderUoList(); }
 
 // ─────────── loop ───────────
