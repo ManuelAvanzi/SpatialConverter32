@@ -418,7 +418,8 @@ addEventListener('mousemove', e=>{ if(!dragging||overhead) return;
   pitch = Math.max(-1.4, Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x = pitch; }, true);
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
 const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
-let colliders=[], _vyD=0, _onGroundD=true;
+let colliders=[], _vyD=0, _onGroundD=true, _fallT=0, _spawn=null;
+function respawn(){ const e=_spawn||{position:[0,0,8],yaw:0}; playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; _vyD=0; _onGroundD=true; _fallT=0; groundPlayer(); toast('Sei caduto — ritorno al punto di partenza'); }
 // salto desktop con BARRA SPAZIATRICE (+ gravità) — come l'editor standard
 addEventListener('keydown', e=>{ if(e.code!=='Space'||renderer.xr.isPresenting) return;
   const t=e.target; if(t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
@@ -435,8 +436,11 @@ function moveAvatar(dt){ if(renderer.xr.isPresenting||overhead) return;   // in 
   if(mx||mz){ const inv=sp/Math.hypot(mx,mz); playerRig.position.addScaledVector(_fwd, mz*inv); playerRig.position.addScaledVector(_rgt, mx*inv); }
   // gravità + salto + grounding (raycast sui collider), come lo standard
   const fy=floorUnder();
-  if(_onGroundD){ if(fy!=null) playerRig.position.y=fy; else { _onGroundD=false; _vyD=0; } }
-  else { _vyD=Math.max(_vyD-16*dt,-25); playerRig.position.y+=_vyD*dt; if(fy!=null && playerRig.position.y<=fy){ playerRig.position.y=fy; _vyD=0; _onGroundD=true; } }
+  if(_onGroundD){ if(fy!=null){ playerRig.position.y=fy; _fallT=0; } else { _onGroundD=false; _vyD=0; } }
+  else { _vyD=Math.max(_vyD-16*dt,-25); playerRig.position.y+=_vyD*dt; _fallT+=dt;
+    if(fy!=null && playerRig.position.y<=fy){ playerRig.position.y=fy; _vyD=0; _onGroundD=true; _fallT=0; }
+    else if(_fallT>6 || playerRig.position.y<-120){ respawn(); }   // caduto nel vuoto → respawn al punto di partenza (come lo standard)
+  }
 }
 function groundPlayer(){ const fy=floorUnder(); if(fy!=null) playerRig.position.y=fy; _vyD=0; _onGroundD=true; }
 
@@ -608,6 +612,7 @@ async function rebuild(keepPose){
   if(!keepPose){ _time={dt:0,elapsed:0,frame:0}; ctx.time=_time; }
   scene.add(api.root); colliders=api.colliders||[]; buildInteractables(api.interactables);
   const e=(api.entrances&&api.entrances[0])|| (savedSpawn()) || {position:[0,0,8],yaw:0};
+  _spawn = e;   // memorizzato per il respawn dopo una caduta nel vuoto
   if(!keepPose){ playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; groundPlayer(); }  // i cambi-impostazione NON riportano allo spawn
   $('#spawninfo').textContent = 'entrata: ['+ (e.position.map(n=>+n.toFixed(1)).join(', ')) +']';
 }
