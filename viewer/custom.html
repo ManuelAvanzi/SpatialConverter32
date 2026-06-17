@@ -526,6 +526,10 @@ function buildVrPanel(){
     rb.addEventListener('click',()=>{ try{ C.onRestart(); }catch(e){console.error(e);} refreshVrMesh(); }); R.appendChild(rb); }
   { const sp=el('button','vrp-rbtn spawn','↩ Punto di partenza');   // pulsante di piattaforma: torna all'entrata
     sp.addEventListener('click',()=>{ goToSpawn(); closeMenu(); }); R.appendChild(sp); }
+  // pulsanti di navigazione dichiarati dal progetto (es. "vai al faro / alla banchina") → ctx.player.teleport
+  if(hasMenu && _vrMenu.actions && _vrMenu.actions.length){
+    _vrMenu.actions.forEach(a=>{ const ab=el('button','vrp-rbtn go', a.label||'Vai');
+      ab.addEventListener('click',()=>{ try{ a.onSelect&&a.onSelect(); }catch(e){console.error(e);} closeMenu(); }); R.appendChild(ab); }); }
   if(C && C.speed){ let sv=1; try{ sv=C.speed.get(); }catch(e){}
     const row=el('div','vrp-set');
     row.innerHTML=`<div class="vrp-lab"><span>Velocità</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min??0.2}" max="${C.speed.max??3}" step="${C.speed.step??0.1}" value="${sv}">`;
@@ -771,6 +775,10 @@ function makeCtx(settings){ return {
   time: _time,
   avatar: { getWorldPosition:(t)=> playerRig.getWorldPosition(t||new THREE.Vector3()),
     get isPresentingVR(){ return renderer.xr.isPresenting || _simVR; }, thirdPerson:false },
+  // sposta il giocatore a un punto (e opzionale orientamento yaw). Vale desktop e VR (muove playerRig + grounding).
+  player: { teleport:(pos, yaw)=>{ const p = Array.isArray(pos) ? {x:pos[0],y:pos[1],z:pos[2]} : (pos||{});
+    playerRig.position.set(p.x||0, (p.y!=null?p.y:0), p.z||0); if(typeof yaw==='number') playerRig.rotation.y = yaw;
+    pitch=0; camera.rotation.x=0; _vyD=0; _onGroundD=true; _fallT=0; _vy=0; _jumps=0; groundPlayer(); } },
   input: { onButton:(b,cb)=>{ const a=buttonSubs[b]; if(!a) return ()=>{}; a.push(cb); return ()=>{ const i=a.indexOf(cb); if(i>=0)a.splice(i,1);} } },
   editing: false,   // true quando si è in modalità Editor (configurazione): il progetto può nascondere l'HUD di gioco
   settings,
