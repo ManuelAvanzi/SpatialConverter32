@@ -50,6 +50,11 @@
   #toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:20;background:rgba(9,15,23,.92);border:1px solid var(--bord);
     border-radius:9px;padding:8px 15px;font-size:13px;display:none}
   #vrbtn{position:fixed;right:14px;bottom:14px;z-index:10}
+  /* pulsante "Vai qui" (teletrasporto su punto con collider) */
+  #jump-btn{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:7px;cursor:pointer;
+    border:1px solid var(--bord);background:rgba(10,16,26,.92);color:var(--txt);border-radius:10px;padding:8px 14px;font-size:13px}
+  #jump-btn svg{width:16px;height:16px}
+  #jump-btn.arming{background:rgba(74,163,255,.28);border-color:rgba(74,163,255,.6);color:#cfe6ff}
   /* barra play/editor in alto (in modalità editor) */
   #topbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:11;display:flex;gap:8px}
   #topbar button{cursor:pointer;border:1px solid var(--bord);background:rgba(10,16,26,.9);color:var(--txt);border-radius:9px;padding:6px 13px;font-size:12.5px}
@@ -264,6 +269,7 @@
     <div class="hint">Ambiente, luci e nebbia della scena. Si salvano col progetto e valgono anche in play/VR.</div>
   </div>
   <div class="sec" id="sea-sec" style="display:none"><h2>Mare / Acqua</h2>
+    <div class="env-row"><label>Attiva acqua</label><input type="checkbox" id="sea-on"></div>
     <div class="env-row"><label>Colore</label><input type="color" id="sea-color"></div>
     <div class="env-row"><label>Trasparenza</label><input type="range" id="sea-opacity" min="0.3" max="1" step="0.02"><span class="v" id="sea-opacity-v"></span></div>
     <div class="env-row"><label>Increspature</label><input type="range" id="sea-ripple" min="0" max="0.6" step="0.02"><span class="v" id="sea-ripple-v"></span></div>
@@ -283,10 +289,10 @@
   <div class="vrp-title">Impostazioni</div>
   <div id="vrp-settings"></div>
 </div>
-<div id="cross"></div>
 <div id="prompt"><span class="k">F</span> · <span id="prompttxt"></span></div>
 <div id="toast"></div>
 <div id="vrbtn"></div>
+<button id="jump-btn" title="Vai a un punto: clicca qui, poi clicca un punto della mappa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Vai qui</span></button>
 
 <!-- ＋ contenuti del visitatore (come i progetti standard): in play ognuno aggiunge i propri contenuti -->
 <button id="add-fab" title="Aggiungi un contenuto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -368,7 +374,8 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-400; sun.shadow.camera.right=400; sun.shadow.camera.top=400; sun.shadow.camera.bottom=-400; sun.shadow.camera.near=20; sun.shadow.camera.far=1700; sun.shadow.bias=-0.0005; scene.add(sun);
 
 // ─────────── Ambiente / Illuminazione (controlli come l'editor normale; salvati in sceneConfig.customEnv) ───────────
-const ENV_DEFAULT = { bg:'#9fc0dd', ambInt:1.2, ambCol:'#dfeeff', sunInt:2.0, sunCol:'#fff0d8', sunElev:55, sunAzim:40, exposure:1.1, ibl:0, fogOn:true, fogFar:280 };
+// default NEUTRO (niente nebbia né tinte calde): l'utente compone l'illuminazione dall'editor (Ambiente)
+const ENV_DEFAULT = { bg:'#c2ccd4', ambInt:1.4, ambCol:'#ffffff', sunInt:1.3, sunCol:'#ffffff', sunElev:60, sunAzim:45, exposure:1.0, ibl:0, fogOn:false, fogFar:2000 };
 const ENV_PRESETS = {
   day:     { bg:'#9fc0dd', ambInt:1.2, ambCol:'#dfeeff', sunInt:2.2, sunCol:'#fff0d8', sunElev:60, sunAzim:45,  exposure:1.0,  ibl:0.6, fogOn:true, fogFar:1400 },
   sunset:  { bg:'#e7b07a', ambInt:0.9, ambCol:'#ffd9b0', sunInt:1.8, sunCol:'#ff9e57', sunElev:12, sunAzim:300, exposure:1.0,  ibl:0.5, fogOn:true, fogFar:1100 },
@@ -903,29 +910,34 @@ function buildEnvUI(){
   refresh();
 }
 
-// ── controlli MARE / ACQUA: agiscono sul materiale della mesh chiamata "mare"/"sea"/"water" (generico) ──
-function findSeaMat(){ if(!api||!api.root) return null; const m = api.root.getObjectByName('mare')||api.root.getObjectByName('sea')||api.root.getObjectByName('water'); return (m&&m.material)||null; }
-function applySea(){ const mat=findSeaMat(); if(!mat||!env.sea) return; const s=env.sea;
-  if(s.color!=null) mat.color.set(s.color);
-  if(s.opacity!=null){ mat.opacity=s.opacity; mat.transparent=s.opacity<1; }
-  if(s.roughness!=null) mat.roughness=s.roughness;
-  if(s.normalScale!=null && mat.normalScale) mat.normalScale.set(s.normalScale, s.normalScale);
-  mat.needsUpdate=true; }
-function buildSeaUI(){
-  const mat=findSeaMat(); const sec=$('#sea-sec'); if(!sec) return;
-  if(!mat){ sec.style.display='none'; return; } sec.style.display='block';
-  // valori iniziali: da env.sea se salvati, altrimenti dal materiale corrente
-  const cur = env.sea || { color:'#'+mat.color.getHexString(), opacity:mat.opacity, roughness:mat.roughness, normalScale: mat.normalScale?mat.normalScale.x:0.1 };
-  const hex = (typeof cur.color==='number') ? '#'+cur.color.toString(16).padStart(6,'0') : cur.color;
-  const setV=(id,v)=>{ const e=$('#'+id); if(e) e.value=v; }; const setT=(id,t)=>{ const e=$('#'+id); if(e)e.textContent=t; };
-  setV('sea-color', hex); setV('sea-opacity', cur.opacity); setT('sea-opacity-v', (+cur.opacity).toFixed(2));
-  setV('sea-ripple', cur.normalScale); setT('sea-ripple-v', (+cur.normalScale).toFixed(2));
-  const gloss = Math.max(0, Math.min(1, (0.9-cur.roughness)/0.85)); setV('sea-gloss', gloss); setT('sea-gloss-v', gloss.toFixed(2));
-  const commit=()=>{ env.sea={ color:$('#sea-color').value, opacity:parseFloat($('#sea-opacity').value), normalScale:parseFloat($('#sea-ripple').value), roughness: 0.9 - parseFloat($('#sea-gloss').value)*0.85 };
-    setT('sea-opacity-v', (+$('#sea-opacity').value).toFixed(2)); setT('sea-ripple-v', (+$('#sea-ripple').value).toFixed(2)); setT('sea-gloss-v', (+$('#sea-gloss').value).toFixed(2));
-    applySea(); markDirty(); };
-  ['sea-color','sea-opacity','sea-ripple','sea-gloss'].forEach(id=>{ const e=$('#'+id); if(e&&!e._b){ e._b=1; e.addEventListener('input',commit); } });
+// ── MARE / ACQUA: piano d'acqua creato dalla PIATTAFORMA (l'utente lo aggiunge dall'editor). Generico per ogni progetto. ──
+let _water=null, _waterRipple=null;
+const SEA_DEFAULT = { enabled:false, color:'#1f6f99', opacity:0.92, roughness:0.42, normalScale:0.12 };
+function waterRippleTex(){ if(_waterRipple) return _waterRipple; const S=256, c=document.createElement('canvas'); c.width=c.height=S; const gx=c.getContext('2d'), id=gx.createImageData(S,S);
+  const H=(x,y)=> Math.sin(x*0.20)+Math.sin(y*0.24)+0.6*Math.sin((x+y)*0.13)+0.4*Math.sin((x-y)*0.17);
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){ const i=(y*S+x)*4, dx=H(x+1,y)-H(x-1,y), dy=H(x,y+1)-H(x,y-1), nx=-dx*0.6, ny=-dy*0.6, nz=1, l=Math.hypot(nx,ny,nz);
+    id.data[i]=(nx/l*0.5+0.5)*255; id.data[i+1]=(ny/l*0.5+0.5)*255; id.data[i+2]=(nz/l*0.5+0.5)*255; id.data[i+3]=255; }
+  gx.putImageData(id,0,0); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(90,90); _waterRipple=t; return t; }
+function applyWater(){
+  const s=env.sea; if(!s){ if(_water) _water.visible=false; return; }
+  if(s.enabled && !_water){ const mat=new THREE.MeshStandardMaterial({ metalness:0, transparent:true });
+    mat.normalMap=waterRippleTex(); mat.normalScale=new THREE.Vector2(s.normalScale??0.12, s.normalScale??0.12);
+    _water=new THREE.Mesh(new THREE.PlaneGeometry(7000,7000), mat); _water.rotation.x=-Math.PI/2; _water.position.y=-0.4; _water.receiveShadow=true; scene.add(_water); }
+  if(_water){ _water.visible=!!s.enabled; const m=_water.material;
+    m.color.set(s.color||'#1f6f99'); m.opacity=s.opacity??0.92; m.roughness=s.roughness??0.42; if(m.normalScale)m.normalScale.set(s.normalScale??0.12, s.normalScale??0.12); m.envMapIntensity=1.2; m.needsUpdate=true; }
 }
+function buildSeaUI(){
+  const sec=$('#sea-sec'); if(!sec) return; sec.style.display='block';
+  const cur = env.sea || Object.assign({}, SEA_DEFAULT);
+  const setV=(id,v)=>{ const e=$('#'+id); if(e){ if(e.type==='checkbox') e.checked=!!v; else e.value=v; } }; const setT=(id,t)=>{ const e=$('#'+id); if(e)e.textContent=t; };
+  setV('sea-on', cur.enabled); setV('sea-color', cur.color); setV('sea-opacity', cur.opacity); setT('sea-opacity-v',(+cur.opacity).toFixed(2));
+  setV('sea-ripple', cur.normalScale); setT('sea-ripple-v',(+cur.normalScale).toFixed(2));
+  const gloss=Math.max(0,Math.min(1,(0.9-cur.roughness)/0.85)); setV('sea-gloss', gloss); setT('sea-gloss-v', gloss.toFixed(2));
+  const commit=()=>{ env.sea={ enabled:$('#sea-on').checked, color:$('#sea-color').value, opacity:parseFloat($('#sea-opacity').value), normalScale:parseFloat($('#sea-ripple').value), roughness:0.9-parseFloat($('#sea-gloss').value)*0.85 };
+    setT('sea-opacity-v',(+$('#sea-opacity').value).toFixed(2)); setT('sea-ripple-v',(+$('#sea-ripple').value).toFixed(2)); setT('sea-gloss-v',(+$('#sea-gloss').value).toFixed(2)); applyWater(); markDirty(); };
+  ['sea-on','sea-color','sea-opacity','sea-ripple','sea-gloss'].forEach(id=>{ const e=$('#'+id); if(e&&!e._b){ e._b=1; e.addEventListener(e.type==='checkbox'?'change':'input', commit); } });
+}
+function applySea(){ applyWater(); }   // compat con i punti che chiamavano applySea
 
 $('#vrbtn-sel').addEventListener('change', e=>{ _menuButton=e.target.value; markDirty(); });
 // slider Qualità (editor desktop) ↔ stato piattaforma; in VR lo stesso valore è nel pannello #vrpanel
@@ -978,6 +990,7 @@ function setMode(preview){
   if(preview && typeof deselect==='function') deselect();    // entrando in anteprima: stacca il gizmo dell'editor
   if(!preview && typeof uoDeselect==='function') uoDeselect();   // entrando in editor: stacca il gizmo dei contenuti visitatore
   if(typeof uoShowFab==='function') uoShowFab(preview);          // il ＋ contenuti è per il PLAY (visitatore)
+  const jb=$('#jump-btn'); if(jb) jb.style.display='inline-flex';   // "Vai qui" disponibile in editor e in play
   const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
   // EDITOR → camera ORBITALE libera (come l'editor standard: orbita/zoom/pan per muoverti e posizionare); ANTEPRIMA → giocatore in 1ª persona
   if(!preview){ if(thirdPerson) toggleThirdPerson(); if(!overhead) setOverhead(true); }
@@ -987,7 +1000,7 @@ function setMode(preview){
 }
 function buildTopbar(){
   const tb=$('#topbar'), sn=$('#scene-nav');
-  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; if(typeof uoShowFab==='function') uoShowFab(true); return; }
+  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; if(typeof uoShowFab==='function') uoShowFab(true); const jb=$('#jump-btn'); if(jb) jb.style.display='inline-flex'; return; }
   const _bExit=document.createElement('button'); _bExit.textContent='← Esci'; _bExit.title='Esci dall\'editor e torna alla dashboard';
   _bExit.onclick=()=>{ if(_dirty && !confirm('Ci sono modifiche non salvate. Uscire comunque?')) return; location.href='admin.html'; };
   _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
@@ -1139,6 +1152,7 @@ const _selRay=new THREE.Raycaster(); let _selDown={x:0,y:0,t:0};
 function editorActive(){ return EDIT && !previewMode && api && !!api.editables; }   // l'editor resta attivo anche con la UI dell'app nascosta
 renderer.domElement.addEventListener('pointerdown', e=>{ _selDown={x:e.clientX,y:e.clientY}; }, true);
 renderer.domElement.addEventListener('click', e=>{
+  if(typeof _jumpArm!=='undefined' && _jumpArm) return;   // "Vai qui" attivo → non selezionare
   if(!editorActive() || CUST.dragging || transformControls.axis) return;
   if(Math.hypot(e.clientX-_selDown.x, e.clientY-_selDown.y) > 5) return;   // è stato un drag (orbita/pan camera), non un click → non selezionare
   e.stopPropagation();   // niente attivazione interagibili in editor
@@ -1224,6 +1238,7 @@ function removeUO(o){ if(o.type==='bg360'){ clear360(); } if(o._video){ try{ o._
 const _uoRay=new THREE.Raycaster(); let _uoDown={x:0,y:0};
 renderer.domElement.addEventListener('pointerdown', e=>{ _uoDown={x:e.clientX,y:e.clientY}; }, true);
 renderer.domElement.addEventListener('click', e=>{
+  if(typeof _jumpArm!=='undefined' && _jumpArm) return;   // "Vai qui" attivo → non interagire coi contenuti
   if(!previewMode || CUST.dragging || transformControls.axis) return;
   if(Math.hypot(e.clientX-_uoDown.x, e.clientY-_uoDown.y) > 5) return;
   const meshes=[]; UO.list.forEach(o=>{ if(o.group) o.group.traverse(m=>{ if(m.isMesh) meshes.push(m); }); });
@@ -1273,6 +1288,22 @@ if($('#uo-portal-ok')) $('#uo-portal-ok').addEventListener('click', async ()=>{ 
   await addUO(Object.assign({ type:'portal', name, extra:{ url, color } }, uoSpawnPose()), true); toast('Portal creato'); });
 async function initUO(){ let saved=[]; try{ saved=JSON.parse(localStorage.getItem(UOK())||'[]'); }catch{} for(const d of saved){ try{ await addUO(d,false); }catch(e){console.error(e);} } renderUoList(); }
 
+// ═══════════ "Vai qui": teletrasporto su un punto della mappa che ha un collider ═══════════
+let _jumpArm=false;
+function setJumpArm(on){ _jumpArm=on; const b=$('#jump-btn'); if(b) b.classList.toggle('arming',on); renderer.domElement.style.cursor = on?'crosshair':''; if(on) toast('Clicca un punto della mappa (con superficie) per spostarti lì'); }
+const _jpRay=new THREE.Raycaster();
+function jumpAt(clientX, clientY){
+  const cam=viewCam(), r=renderer.domElement.getBoundingClientRect();
+  _jpRay.setFromCamera({ x:((clientX-r.left)/r.width)*2-1, y:-((clientY-r.top)/r.height)*2+1 }, cam);
+  const h = colliders.length ? _jpRay.intersectObjects(colliders,true)[0] : null;
+  if(!h){ toast('Lì non c\'è una superficie su cui andare'); return; }
+  playerRig.position.set(h.point.x, h.point.y, h.point.z); _vyD=0; _onGroundD=true; _fallT=0; _vy=0; _jumps=0;
+  if(overhead && orbit && overheadCam){ orbit.target.copy(h.point); overheadCam.position.set(h.point.x, h.point.y+120, h.point.z+120); orbit.update(); }
+  groundPlayer(); toast('Spostato');
+}
+if($('#jump-btn')) $('#jump-btn').addEventListener('click', ()=> setJumpArm(!_jumpArm));
+renderer.domElement.addEventListener('click', e=>{ if(!_jumpArm || renderer.xr.isPresenting) return; e.stopPropagation(); jumpAt(e.clientX, e.clientY); setJumpArm(false); }, true);
+
 // ─────────── loop ───────────
 let _last=0,_frames=0,_acc=0,_fps=0;
 renderer.setAnimationLoop(ts=>{
@@ -1281,6 +1312,7 @@ renderer.setAnimationLoop(ts=>{
   try{
     moveAvatar(dt); vrLocomotion(dt); if(renderer.xr.isPresenting) updateTeleport();
     if(CUST.sel || UO.sel) transformControls.camera = viewCam();   // il gizmo segue la vista attiva (aerea/1ª/3ª persona)
+    if(_water && _water.visible && _waterRipple){ _waterRipple.offset.x = ts*0.0000045; _waterRipple.offset.y = ts*0.0000030; }   // increspature in movimento
     if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
       if(api.update){ try{ api.update(dt,_time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e);} }
       updateInteractables(_time.elapsed); }
