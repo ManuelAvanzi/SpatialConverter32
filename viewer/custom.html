@@ -83,6 +83,14 @@
   #vrpanel .vrp-actions button{flex:1;padding:14px 0;font-size:16px;font-weight:600;border:none;border-radius:12px;color:#fff;cursor:pointer}
   #vrpanel #vrp-save{background:#2e9e63}
   #vrpanel #vrp-pub{background:#2b6fb0}
+  /* menu del progetto in VR (fasi + testi), dichiarato via ctx.ui.setMenu */
+  #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:18px}
+  #vrpanel .vrp-chip{font-size:15px;padding:9px 13px;border-radius:13px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
+  #vrpanel .vrp-chip.on{background:#2b6fb0;border-color:#54a0e0;color:#fff}
+  #vrpanel .vrp-fase-tit{font-size:19px;font-weight:700;color:#7fd4a8;margin-bottom:9px}
+  #vrpanel .vrp-fase-desc{font-size:15px;line-height:1.55;color:#cdd8e6;margin-bottom:10px}
+  #vrpanel .vrp-fase-stato{font-size:14px;color:#e0c98a;margin-bottom:8px}
+  #vrpanel .vrp-sep{height:2px;background:#244a72;margin:16px 0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="importmap">
@@ -277,8 +285,28 @@ controllers.forEach(c => uiGroup.listenToXRControllerEvents(c));
 scene.add(uiGroup);
 let editorMesh = null, _menuOpen = false;
 const _camPos = new THREE.Vector3(), _camDir = new THREE.Vector3();
+let _vrMenu = null;   // menu dichiarato dal progetto via ctx.ui.setMenu (fasi + testi)
+function refreshVrMesh(){ if(_menuOpen && editorMesh) ensureEditorMesh(); }   // ricrea l'HTMLMesh per riflettere il DOM aggiornato
 function buildVrPanel(){
+  const tt = document.querySelector('#vrpanel .vrp-title'); if(tt) tt.textContent = (_vrMenu && _vrMenu.title) ? _vrMenu.title : 'Impostazioni';
   const box = document.getElementById('vrp-settings'); box.innerHTML='';
+  // menu del progetto (pulsanti fase + testi) — dichiarato via ctx.ui.setMenu
+  if(_vrMenu){
+    let activeIdx = -1; if(_vrMenu.active){ try{ activeIdx = _vrMenu.active(); }catch(e){} }
+    if(_vrMenu.buttons && _vrMenu.buttons.length){
+      const grid=document.createElement('div'); grid.className='vrp-chips';
+      _vrMenu.buttons.forEach((b,i)=>{ const el=document.createElement('button'); el.className='vrp-chip'+(i===activeIdx?' on':''); el.textContent=b.label;
+        el.addEventListener('click',()=>{ try{ b.onSelect&&b.onSelect(); }catch(e){console.error(e);} refreshVrMesh(); });
+        grid.appendChild(el); });
+      box.appendChild(grid);
+    }
+    if(_vrMenu.body){ let d={}; try{ d=_vrMenu.body()||{}; }catch(e){}
+      if(d.titolo){ const t=document.createElement('div'); t.className='vrp-fase-tit'; t.textContent=d.titolo; box.appendChild(t); }
+      if(d.descr){ const p=document.createElement('div'); p.className='vrp-fase-desc'; p.textContent=d.descr; box.appendChild(p); }
+      if(d.stato){ const s=document.createElement('div'); s.className='vrp-fase-stato'; s.textContent=d.stato; box.appendChild(s); }
+    }
+    const sep=document.createElement('div'); sep.className='vrp-sep'; box.appendChild(sep);
+  }
   const sets = (manifest && manifest.settings) || [];
   sets.forEach(s=>{ const val=ctx.settings[s.key]; const row=document.createElement('div'); row.className='vrp-row';
     if(s.type==='int'||s.type==='float'){ const step=s.type==='int'?1:0.1;
@@ -498,7 +526,9 @@ function makeCtx(settings){ return {
     get isPresentingVR(){ return renderer.xr.isPresenting || _simVR; }, thirdPerson:false },
   input: { onButton:(b,cb)=>{ const a=buttonSubs[b]; if(!a) return ()=>{}; a.push(cb); return ()=>{ const i=a.indexOf(cb); if(i>=0)a.splice(i,1);} } },
   settings,
-  // ui / env = Fase 2 (undefined)
+  // ui minimale: il progetto dichiara il menu del visore (titolo + pulsanti fase + testi); reso nel pannello VR
+  ui: { setMenu(spec){ _vrMenu = spec || null; try{ buildVrPanel(); refreshVrMesh(); }catch(e){} } },
+  // env = Fase 2 (undefined)
   events: (()=>{ const m={}; return { on:(n,cb)=>{(m[n]=m[n]||[]).push(cb); return ()=>{const a=m[n]||[];const i=a.indexOf(cb);if(i>=0)a.splice(i,1);}}, emit:(n,p)=>{(m[n]||[]).forEach(cb=>{try{cb(p)}catch(e){console.error(e)}});} }; })(),
   log:(...a)=> console.log('%c[progetto]','color:#4aa3ff',...a),
 }; }
