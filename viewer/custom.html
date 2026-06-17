@@ -53,6 +53,12 @@
   #topbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:11;display:flex;gap:8px}
   #topbar button{cursor:pointer;border:1px solid var(--bord);background:rgba(10,16,26,.9);color:var(--txt);border-radius:9px;padding:6px 13px;font-size:12.5px}
   #topbar button.on{background:rgba(74,163,255,.22);border-color:rgba(74,163,255,.6);color:var(--acc)}
+  /* navigazione scena: Vista aerea / Terza persona (come l'editor normale) */
+  #scene-nav{position:fixed;left:12px;top:12px;z-index:11;display:flex;gap:7px}
+  #scene-nav button{display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--bord);background:rgba(10,16,26,.9);color:var(--txt);border-radius:9px;padding:6px 11px;font-size:12.5px}
+  #scene-nav button:hover{background:rgba(255,255,255,.12)}
+  #scene-nav button.on{background:rgba(74,163,255,.22);border-color:rgba(74,163,255,.6);color:var(--acc)}
+  #scene-nav svg{width:15px;height:15px}
   /* pannello dedicato per la VR (reso in 3D via HTMLMesh) — fuori schermo ma con layout */
   #vrpanel{position:fixed;left:-3000px;top:0;width:360px;box-sizing:border-box;background:#0e1a2c;border:2px solid #244a72;border-radius:20px;padding:22px;color:#e8eef5;font-family:system-ui,sans-serif}
   #vrpanel .vrp-title{color:#4aa3ff;font-size:24px;font-weight:700;margin-bottom:18px}
@@ -76,6 +82,10 @@
 <body>
 <div id="app"></div>
 <div id="topbar"></div>
+<div id="scene-nav">
+  <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
+  <button id="nav-person" title="Prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+</div>
 <div id="editor">
   <h1>Editor · progetto custom</h1>
   <div class="sub"><b id="pname">—</b></div>
@@ -197,7 +207,9 @@ const EYE = 1.6;
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.05, 4000);
 camera.position.set(0, EYE, 0); playerRig.add(camera);
 let pitch = 0;
-addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+addEventListener('resize', ()=>{ const ar=innerWidth/innerHeight; camera.aspect=ar; camera.updateProjectionMatrix();
+  if(followCam){ followCam.aspect=ar; followCam.updateProjectionMatrix(); } if(overheadCam){ overheadCam.aspect=ar; overheadCam.updateProjectionMatrix(); }
+  renderer.setSize(innerWidth,innerHeight); });
 
 // ─────────── controller VR: raggio + selezione, locomozione, menu fluttuante ───────────
 const ctrlFactory = new XRControllerModelFactory();
@@ -213,7 +225,7 @@ for(let i=0;i<2;i++){
 const _cray = new THREE.Raycaster(), _cm = new THREE.Matrix4();
 function controllerRay(c){ _cm.identity().extractRotation(c.matrixWorld);
   _cray.ray.origin.setFromMatrixPosition(c.matrixWorld); _cray.ray.direction.set(0,0,-1).applyMatrix4(_cm).normalize(); return _cray; }
-function pointerRay(controller){ if(controller) return controllerRay(controller); _cray.setFromCamera({x:0,y:0}, camera); return _cray; }
+function pointerRay(controller){ if(controller) return controllerRay(controller); _cray.setFromCamera({x:0,y:0}, viewCam()); return _cray; }
 
 // selezione unificata: menu aperto → bottone puntato; altrimenti interagibile puntato (o il più vicino = mira indulgente)
 function onSelect(controller){
@@ -354,6 +366,50 @@ const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THRE
 let colliders=[];
 function groundPlayer(){ if(!colliders.length) return; _org.copy(playerRig.position); _org.y+=5; _ray.set(_org,_down); _ray.far=20;
   const hit=_ray.intersectObjects(colliders,true)[0]; if(hit) playerRig.position.y=hit.point.y; }
+
+// ─────────── navigazione: Vista aerea + Terza persona (come l'editor normale) ───────────
+let thirdPerson=false, overhead=false, followCam=null, overheadCam=null;
+const AVATAR_URL='avatar/Xbot.glb';
+const avatar={root:null,mixer:null,actions:{},current:'',loading:false};
+const _tpHead=new THREE.Vector3(), _tpFwd=new THREE.Vector3(), _tpCam=new THREE.Vector3(), _tpPrev=new THREE.Vector3(); let _tpYaw=0;
+function viewCam(){ if(renderer.xr.isPresenting) return camera; if(overhead&&overheadCam) return overheadCam; if(thirdPerson&&followCam) return followCam; return camera; }
+function setAvatarAnim(n){ if(!avatar.mixer||avatar.current===n||!avatar.actions[n]) return; const p=avatar.actions[avatar.current], x=avatar.actions[n]; x.enabled=true; x.reset().play(); if(p&&p!==x) x.crossFadeFrom(p,0.22,true); avatar.current=n; }
+function loadAvatar(){ if(avatar.root||avatar.loading) return; avatar.loading=true;
+  new GLTFLoader().load(AVATAR_URL, g=>{ avatar.loading=false; avatar.root=g.scene;
+    avatar.root.traverse(o=>{ if(o.isMesh||o.isSkinnedMesh) o.frustumCulled=false; });
+    avatar.mixer=new THREE.AnimationMixer(avatar.root);
+    for(const c of g.animations) avatar.actions[c.name]=avatar.mixer.clipAction(c);
+    avatar.root.visible=thirdPerson; scene.add(avatar.root); setAvatarAnim('idle');
+  }, undefined, e=>{ avatar.loading=false; console.error('[custom] avatar', e); toast('Avatar non disponibile'); });
+}
+function navBtns(){ const a=$('#nav-aerial'), p=$('#nav-person'); if(a)a.classList.toggle('on',overhead);
+  if(p){ p.classList.toggle('on',thirdPerson); const s=p.querySelector('span'); if(s) s.textContent= thirdPerson?'Prima persona':'Terza persona'; } }
+function toggleThirdPerson(){ if(renderer.xr.isPresenting){ toast('In VR la visuale è in prima persona'); return; }
+  if(overhead) setOverhead(false);
+  thirdPerson=!thirdPerson;
+  if(thirdPerson){ if(!followCam) followCam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,4000); loadAvatar(); camera.getWorldPosition(_tpPrev); _tpYaw=playerRig.rotation.y+Math.PI; if(avatar.root)avatar.root.rotation.y=_tpYaw; }
+  if(avatar.root) avatar.root.visible=thirdPerson; navBtns();
+}
+function setOverhead(on){ overhead=on; if(on){ if(!overheadCam) overheadCam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,1,12000); if(thirdPerson){ thirdPerson=false; if(avatar.root)avatar.root.visible=false; } } navBtns(); }
+function toggleOverhead(){ setOverhead(!overhead); }
+function updateNav(dt){
+  if(overhead&&overheadCam){ playerRig.getWorldPosition(_tpHead); overheadCam.up.set(0,0,-1); overheadCam.position.set(_tpHead.x,_tpHead.y+260,_tpHead.z+0.5); overheadCam.lookAt(_tpHead.x,_tpHead.y,_tpHead.z); }
+  const active=thirdPerson&&!overhead&&!renderer.xr.isPresenting;
+  if(avatar.root) avatar.root.visible=active;
+  if(!active||!followCam) return;
+  camera.getWorldPosition(_tpHead);
+  const dx=_tpHead.x-_tpPrev.x, dz=_tpHead.z-_tpPrev.z; const speed=Math.hypot(dx,dz)/Math.max(dt,1e-4); _tpPrev.copy(_tpHead);
+  avatar.root.position.set(_tpHead.x,_tpHead.y-EYE,_tpHead.z);
+  if(speed>0.5){ const t=Math.atan2(dx,dz); let d=t-_tpYaw; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; _tpYaw+=d*Math.min(1,dt*10); avatar.root.rotation.y=_tpYaw; }
+  setAvatarAnim(speed>6?'run':(speed>0.5?'walk':'idle')); if(avatar.mixer) avatar.mixer.update(dt);
+  camera.getWorldDirection(_tpFwd); let dist=3.6;
+  if(colliders.length){ _ray.set(_tpHead,_tpFwd.clone().negate()); _ray.far=dist+0.3; const h=_ray.intersectObjects(colliders,true); if(h.length) dist=Math.max(0.7,h[0].distance-0.25); }
+  _tpCam.copy(_tpHead).addScaledVector(_tpFwd,-dist); _tpCam.y=_tpHead.y+1.1;
+  followCam.position.copy(_tpCam); followCam.lookAt(_tpHead.x,_tpHead.y+0.2,_tpHead.z);
+}
+if($('#nav-aerial')) $('#nav-aerial').addEventListener('click',toggleOverhead);
+if($('#nav-person')) $('#nav-person').addEventListener('click',toggleThirdPerson);
+addEventListener('keydown',e=>{ if(e.repeat) return; if(e.code==='KeyV') toggleThirdPerson(); if(e.code==='KeyO') toggleOverhead(); });
 
 // ─────────── input "menu" ───────────
 const buttonSubs = { menu:[], primary:[], secondary:[] };
@@ -531,9 +587,10 @@ renderer.setAnimationLoop(ts=>{
   if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
     if(api.update){ try{ api.update(dt,_time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e);} }
     updateInteractables(_time.elapsed); }
+  updateNav(dt);
   _acc+=dt; _frames++; if(_acc>=0.5){ _fps=Math.round(_frames/_acc); _frames=0; _acc=0;
     setStat(`${manifest?manifest.name:'—'}\nSDK ${SDK_VERSION} · ${_fps} FPS · ${EDIT?'editor':'play'}${_dirty?' · *non salvato':''}\nVR: ${renderer.xr.isPresenting?'reale':(_simVR?'sim':'no')}`); }
-  renderer.render(scene,camera);
+  renderer.render(scene, viewCam());
 });
 renderer.xr.addEventListener('sessionstart', ()=>{ try{ api&&api.onEnterVR&&api.onEnterVR(); }catch(e){console.error(e);} });
 renderer.xr.addEventListener('sessionend',   ()=>{ try{ api&&api.onExitVR&&api.onExitVR(); }catch(e){console.error(e);} });
