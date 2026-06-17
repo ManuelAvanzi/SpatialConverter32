@@ -372,12 +372,14 @@ addEventListener('keyup', e=>{ keys[e.code]=false; });
 const LOOK_SPEED = 0.0026;
 let dragging=false, dragMoved=false, dragPrev={x:0,y:0};
 renderer.domElement.addEventListener('mousedown', e=>{ if(e.button!==0) return; dragging=true; dragMoved=false; dragPrev={x:e.clientX,y:e.clientY}; renderer.domElement.classList.add('dragging'); });
-addEventListener('mouseup', ()=>{ dragging=false; renderer.domElement.classList.remove('dragging'); });
+// mousemove/mouseup in CAPTURE su window: scattano PRIMA dello stopPropagation dell'InteractiveGroup
+// (che altrimenti, sul canvas, impedirebbe all'evento di arrivare a window → la rotazione non avveniva)
+addEventListener('mouseup', ()=>{ dragging=false; renderer.domElement.classList.remove('dragging'); }, true);
 addEventListener('mousemove', e=>{ if(!dragging) return;
   const dx=e.clientX-dragPrev.x, dy=e.clientY-dragPrev.y; dragPrev={x:e.clientX,y:e.clientY};
   if(Math.abs(dx)>2||Math.abs(dy)>2) dragMoved=true;
   playerRig.rotation.y -= dx*LOOK_SPEED;
-  pitch = Math.max(-1.4, Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x = pitch; });
+  pitch = Math.max(-1.4, Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x = pitch; }, true);
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
 const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
 let colliders=[], _vyD=0, _onGroundD=true;
