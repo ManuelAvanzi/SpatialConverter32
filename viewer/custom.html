@@ -84,12 +84,24 @@
   #vrpanel #vrp-save{background:#2e9e63}
   #vrpanel #vrp-pub{background:#2b6fb0}
   /* menu del progetto in VR (fasi + testi), dichiarato via ctx.ui.setMenu */
-  #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:18px}
-  #vrpanel .vrp-chip{font-size:15px;padding:9px 13px;border-radius:13px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
+  #vrpanel{width:430px}
+  #vrpanel .vrp-subtitle{font-size:14px;color:#8ea8c4;margin:-12px 0 16px}
+  #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  #vrpanel .vrp-chip{font-size:14px;padding:8px 12px;border-radius:12px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
   #vrpanel .vrp-chip.on{background:#2b6fb0;border-color:#54a0e0;color:#fff}
-  #vrpanel .vrp-fase-tit{font-size:19px;font-weight:700;color:#7fd4a8;margin-bottom:9px}
-  #vrpanel .vrp-fase-desc{font-size:15px;line-height:1.55;color:#cdd8e6;margin-bottom:10px}
-  #vrpanel .vrp-fase-stato{font-size:14px;color:#e0c98a;margin-bottom:8px}
+  #vrpanel .vrp-fase-tit{font-size:19px;font-weight:700;color:#7fd4a8;margin-bottom:8px}
+  #vrpanel .vrp-fase-desc{font-size:14.5px;line-height:1.5;color:#cdd8e6;margin-bottom:11px}
+  #vrpanel .vrp-figs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+  #vrpanel .vrp-fig{font-size:12.5px;padding:5px 10px;border-radius:11px;background:#163a2c;border:2px solid #2f7a55;color:#9fe7c2}
+  #vrpanel .vrp-dati{font-size:13px;line-height:1.45;color:#e6cf93;background:#241f12;border:2px solid #5a4a22;border-radius:10px;padding:9px 11px;margin-bottom:11px}
+  #vrpanel .vrp-fase-stato{font-size:13.5px;color:#e0c98a;margin-bottom:8px}
+  #vrpanel .vrp-ctrl{display:flex;gap:10px;margin-bottom:14px}
+  #vrpanel .vrp-ctrl button{flex:1;padding:12px 0;font-size:15px;font-weight:600;border:2px solid #2e5b86;background:#16304c;color:#dfeaf6;border-radius:12px;cursor:pointer}
+  #vrpanel .vrp-ctrl button.go{background:#1f6fd4;border-color:#54a0e0;color:#fff}
+  #vrpanel .vrp-seclab{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:#7f97b3;margin:0 0 10px}
+  #vrpanel .vrp-set{margin-bottom:14px}
+  #vrpanel .vrp-set .vrp-lab{font-size:15px}
+  #vrpanel input[type=checkbox]{width:26px;height:26px;accent-color:#4aa3ff}
   #vrpanel .vrp-sep{height:2px;background:#244a72;margin:16px 0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -124,7 +136,10 @@
       <select id="vrbtn-sel" style="width:100%;background:#0a121c;border:1px solid var(--bord);color:var(--txt);border-radius:7px;padding:5px 7px;font-size:12px">
         <option value="menu">Menu (predefinito)</option><option value="primary">Primario (A/X)</option><option value="secondary">Secondario (B/Y)</option>
       </select></div>
-    <div class="hint">La UI da visore è chiusa di default e si apre con questo pulsante. (Il menu spaziale dichiarativo è Fase 2; oggi vale per <span class="kbd">ctx.input.onButton</span>.)</div>
+    <div class="set"><label>Qualità grafica <b id="q-val">Medio</b></label>
+      <input type="range" id="q-range" min="1" max="3" step="1" value="2"></div>
+    <div class="hint">Risoluzione di rendering e ombre (Basso / Medio / Alto). Vale su PC e in visore; si salva col progetto. Su visori meno potenti scegli <b>Basso</b> per più fluidità.</div>
+    <div class="hint" style="margin-top:8px">La UI da visore è chiusa di default e si apre con questo pulsante. (Il menu spaziale dichiarativo è Fase 2; oggi vale per <span class="kbd">ctx.input.onButton</span>.)</div>
   </div>
   <div class="sec"><h2>Ambiente / Illuminazione</h2>
     <div class="presets" id="env-presets">
@@ -241,6 +256,23 @@ function applyEnv(){
 }
 applyEnv();
 
+// ─────────── Qualità del rendering (livello 1=Basso · 2=Medio · 3=Alto) — di proprietà della piattaforma ───────────
+// Vale su PC e in VR; persiste con il progetto (sceneConfig.customQuality) e in locale. NON tocca la scena del progetto.
+const QUALITY_LABELS = { 1:'Basso', 2:'Medio', 3:'Alto' };
+let QUALITY = 2;
+function applyQuality(){
+  const q = QUALITY;
+  const prMax = q<=1 ? 1 : (q===2 ? 1.5 : 2);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, prMax));
+  renderer.setSize(innerWidth, innerHeight);                     // riapplica il pixel ratio sul drawing buffer
+  try{ renderer.xr.setFramebufferScaleFactor(q<=1 ? 0.8 : (q===2 ? 1.0 : 1.25)); }catch(e){}
+  renderer.shadowMap.enabled = q >= 2;
+  const ms = q>=3 ? 2048 : 1024;
+  if(sun.shadow.mapSize.x !== ms){ sun.shadow.mapSize.set(ms, ms); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } }
+  renderer.shadowMap.needsUpdate = true;
+}
+applyQuality();
+
 const playerRig = new THREE.Group(); scene.add(playerRig);
 const EYE = 1.6;
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.05, 4000);
@@ -290,33 +322,64 @@ function refreshVrMesh(){ if(_menuOpen && editorMesh) ensureEditorMesh(); }   //
 function buildVrPanel(){
   const tt = document.querySelector('#vrpanel .vrp-title'); if(tt) tt.textContent = (_vrMenu && _vrMenu.title) ? _vrMenu.title : 'Impostazioni';
   const box = document.getElementById('vrp-settings'); box.innerHTML='';
-  // menu del progetto (pulsanti fase + testi) — dichiarato via ctx.ui.setMenu
+  const el = (tag, cls, txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+  // menu del progetto (pulsanti fase + testi della fase corrente + controlli) — dichiarato via ctx.ui.setMenu
   if(_vrMenu){
+    if(_vrMenu.subtitle) box.appendChild(el('div','vrp-subtitle',_vrMenu.subtitle));
     let activeIdx = -1; if(_vrMenu.active){ try{ activeIdx = _vrMenu.active(); }catch(e){} }
     if(_vrMenu.buttons && _vrMenu.buttons.length){
-      const grid=document.createElement('div'); grid.className='vrp-chips';
-      _vrMenu.buttons.forEach((b,i)=>{ const el=document.createElement('button'); el.className='vrp-chip'+(i===activeIdx?' on':''); el.textContent=b.label;
-        el.addEventListener('click',()=>{ try{ b.onSelect&&b.onSelect(); }catch(e){console.error(e);} refreshVrMesh(); });
-        grid.appendChild(el); });
+      const grid=el('div','vrp-chips');
+      _vrMenu.buttons.forEach((b,i)=>{ const c=el('button','vrp-chip'+(i===activeIdx?' on':''),b.label);
+        c.addEventListener('click',()=>{ try{ b.onSelect&&b.onSelect(); }catch(e){console.error(e);} refreshVrMesh(); });
+        grid.appendChild(c); });
       box.appendChild(grid);
     }
     if(_vrMenu.body){ let d={}; try{ d=_vrMenu.body()||{}; }catch(e){}
-      if(d.titolo){ const t=document.createElement('div'); t.className='vrp-fase-tit'; t.textContent=d.titolo; box.appendChild(t); }
-      if(d.descr){ const p=document.createElement('div'); p.className='vrp-fase-desc'; p.textContent=d.descr; box.appendChild(p); }
-      if(d.stato){ const s=document.createElement('div'); s.className='vrp-fase-stato'; s.textContent=d.stato; box.appendChild(s); }
+      if(d.titolo) box.appendChild(el('div','vrp-fase-tit',d.titolo));
+      if(d.descr)  box.appendChild(el('div','vrp-fase-desc',d.descr));
+      if(d.figure && d.figure.length){ const f=el('div','vrp-figs'); d.figure.forEach(x=> f.appendChild(el('span','vrp-fig',x))); box.appendChild(f); }
+      if(d.dati)   box.appendChild(el('div','vrp-dati',d.dati));
+      if(d.stato)  box.appendChild(el('div','vrp-fase-stato',d.stato));
     }
-    const sep=document.createElement('div'); sep.className='vrp-sep'; box.appendChild(sep);
+    // controlli di riproduzione (pausa/riprendi · ricomincia · velocità)
+    const C = _vrMenu.controls;
+    if(C){
+      const ctrl=el('div','vrp-ctrl');
+      if(C.onToggle){ let playing=true; try{ playing=!!C.playing(); }catch(e){}
+        const pb=el('button','vrp-ctrl-btn'+(playing?'':' go'), playing?'⏸ Pausa':'▶ Riprendi');
+        pb.addEventListener('click',()=>{ try{ C.onToggle(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(pb); }
+      if(C.onRestart){ const rb=el('button',null,'↺ Ricomincia');
+        rb.addEventListener('click',()=>{ try{ C.onRestart(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(rb); }
+      if(ctrl.children.length) box.appendChild(ctrl);
+      if(C.speed){ let sv=1; try{ sv=C.speed.get(); }catch(e){}
+        const row=el('div','vrp-set');
+        row.innerHTML=`<div class="vrp-lab"><span>Velocità della manovra</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min??0.2}" max="${C.speed.max??3}" step="${C.speed.step??0.1}" value="${sv}">`;
+        const inp=row.querySelector('input'), b=row.querySelector('b');
+        inp.addEventListener('input',()=>{ const n=parseFloat(inp.value); b.textContent=n+'×'; try{ C.speed.onChange(n); }catch(e){} });
+        inp.addEventListener('change',()=> refreshVrMesh());
+        box.appendChild(row); }
+    }
+    box.appendChild(el('div','vrp-sep'));
   }
+  // ── sezione Impostazioni: Qualità (piattaforma) + settings del manifest (progetto) ──
+  box.appendChild(el('div','vrp-seclab','Impostazioni'));
+  // Qualità del rendering — sempre presente, di proprietà della piattaforma
+  { const row=el('div','vrp-set');
+    row.innerHTML=`<div class="vrp-lab"><span>Qualità grafica</span> <b>${QUALITY_LABELS[QUALITY]}</b></div><input type="range" min="1" max="3" step="1" value="${QUALITY}">`;
+    const inp=row.querySelector('input'), b=row.querySelector('b');
+    inp.addEventListener('input',()=>{ QUALITY=parseInt(inp.value,10); b.textContent=QUALITY_LABELS[QUALITY]; applyQuality(); markDirty(); });
+    inp.addEventListener('change',()=> refreshVrMesh());
+    box.appendChild(row); }
   const sets = (manifest && manifest.settings) || [];
-  sets.forEach(s=>{ const val=ctx.settings[s.key]; const row=document.createElement('div'); row.className='vrp-row';
+  sets.forEach(s=>{ const val=ctx.settings[s.key]; const row=el('div','vrp-set');
     if(s.type==='int'||s.type==='float'){ const step=s.type==='int'?1:0.1;
       row.innerHTML=`<div class="vrp-lab"><span>${s.label||s.key}</span> <b>${val}</b></div><input type="range" min="${s.min??0}" max="${s.max??100}" step="${step}" value="${val}">`;
       const inp=row.querySelector('input'), b=row.querySelector('b');
       inp.addEventListener('input',()=>{ const n=s.type==='int'?parseInt(inp.value,10):parseFloat(inp.value); ctx.settings[s.key]=n; b.textContent=n; markDirty(); scheduleRebuild(); });
+      inp.addEventListener('change',()=> refreshVrMesh());
     } else if(s.type==='bool'){ row.innerHTML=`<label class="vrp-lab"><span>${s.label||s.key}</span> <input type="checkbox" ${val?'checked':''}></label>`;
-      row.querySelector('input').addEventListener('change',e=>{ ctx.settings[s.key]=e.target.checked; markDirty(); scheduleRebuild(); }); }
+      row.querySelector('input').addEventListener('change',e=>{ ctx.settings[s.key]=e.target.checked; markDirty(); scheduleRebuild(); refreshVrMesh(); }); }
     box.appendChild(row); });
-  if(!box.children.length) box.innerHTML='<div class="vrp-lab"><span>(Nessuna impostazione nel manifest)</span></div>';
 }
 // (ri)crea l'HTMLMesh dal pannello dedicato → cattura i valori correnti
 function ensureEditorMesh(){
@@ -589,6 +652,8 @@ async function loadProject(){
   const savedEnv = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customEnv) || readLocalEnv();
   if(savedEnv) Object.assign(env, savedEnv);
   applyEnv();
+  const savedQ = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customQuality) || readLocalQuality();
+  if(savedQ){ QUALITY = Math.max(1, Math.min(3, savedQ|0)); applyQuality(); }
   ctx = makeCtx(settings);
   mod = await import(/* @vite-ignore */ ASSET_BASE + (manifest.entry||'entry.js'));
   if(typeof mod.createScene!=='function') throw new Error('entry.js non esporta createScene');
@@ -596,6 +661,7 @@ async function loadProject(){
   $('#vrbtn-sel').value = _menuButton;
   buildSettingsUI();
   buildEnvUI();
+  syncQualityUI();
   setProgress(15,'Caricamento modelli…');
   await rebuild();
   setProgress(98,'Quasi pronto…');
@@ -658,6 +724,9 @@ function buildEnvUI(){
 }
 
 $('#vrbtn-sel').addEventListener('change', e=>{ _menuButton=e.target.value; markDirty(); });
+// slider Qualità (editor desktop) ↔ stato piattaforma; in VR lo stesso valore è nel pannello #vrpanel
+function syncQualityUI(){ const r=$('#q-range'), v=$('#q-val'); if(r) r.value=QUALITY; if(v) v.textContent=QUALITY_LABELS[QUALITY]; }
+if($('#q-range')) $('#q-range').addEventListener('input', e=>{ QUALITY=parseInt(e.target.value,10); $('#q-val').textContent=QUALITY_LABELS[QUALITY]; applyQuality(); markDirty(); });
 $('#usehere').addEventListener('click', ()=>{ const p=playerRig.position; _spawnOverride={position:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],yaw:+playerRig.rotation.y.toFixed(3)}; $('#spawninfo').textContent='entrata: ['+_spawnOverride.position.join(', ')+'] (non salvata)'; markDirty(); });
 let _spawnOverride=null;
 function savedSpawn(){ if(_spawnOverride) return _spawnOverride; const sc=projectRecord&&projectRecord.sceneConfig; return sc&&sc.customSpawn||null; }
@@ -666,8 +735,9 @@ function savedSpawn(){ if(_spawnOverride) return _spawnOverride; const sc=projec
 function LKEY(){ return 'mr-custom::'+(SLUG||DEV); }
 function readLocalSettings(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customSettings; }catch{ return null; } }
 function readLocalEnv(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customEnv; }catch{ return null; } }
+function readLocalQuality(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customQuality; }catch{ return null; } }
 async function doSave(){
-  const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), vrMenuButton:_menuButton };
+  const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), customQuality: QUALITY, vrMenuButton:_menuButton };
   if(_spawnOverride) payload.customSpawn=_spawnOverride;
   if(SLUG){
     const sc = Object.assign({version:1}, (projectRecord&&projectRecord.sceneConfig)||{}, { custom:true, customEntry: manifest.entry||'entry.js' }, payload);
