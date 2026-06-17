@@ -288,6 +288,7 @@
   <div class="am-row" data-add="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Immagine<span class="am-badge">JPG/PNG</span></div>
   <div class="am-row" data-add="bg360"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/></svg>Sfondo 360°<span class="am-badge">equirett.</span></div>
   <div class="am-row" data-add="mp4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Video MP4<span class="am-badge">file</span></div>
+  <div class="am-row" data-add="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>PDF<span class="am-badge">sfogliabile</span></div>
   <div class="am-row" data-add="portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Portal<span class="am-badge">link</span></div>
 </div>
 <button id="uo-list-btn" title="I miei contenuti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
@@ -296,6 +297,7 @@
 <input type="file" id="uo-in-image" accept="image/*" style="display:none">
 <input type="file" id="uo-in-bg360" accept="image/*" style="display:none">
 <input type="file" id="uo-in-mp4" accept="video/mp4" style="display:none">
+<input type="file" id="uo-in-pdf" accept="application/pdf,.pdf" style="display:none">
 <div class="uo-modal" id="uo-portal-modal"><div class="uo-box">
   <h3>Portal (link)</h3>
   <label>Nome (mostrato sul portal)</label><input type="text" id="uo-portal-name" placeholder="es. Sito del corso">
@@ -1149,7 +1151,7 @@ async function addUO(data, fresh){
   if(o.type==='bg360'){ const url=await uoResolveSrc(o.src); if(url) set360FromData(url); UO.list.push(o); if(fresh) uoSave(); renderUoList(); return o; }   // sfondo: nessun gruppo
   const g=new THREE.Group(); g.userData.uo=o; o.group=g; g.position.fromArray(data.pos||[0,1,0]); if(data.rot)g.rotation.set(data.rot[0],data.rot[1],data.rot[2]); if(data.scale)g.scale.fromArray(data.scale); scene.add(g);
   UO.list.push(o);
-  try{ if(o.type==='image') await buildUoImage(o); else if(o.type==='model') await buildUoModel(o); else if(o.type==='mp4') await buildUoMp4(o); else if(o.type==='portal') buildUoPortal(o); }catch(e){ console.error('[UO] build', e); }
+  try{ if(o.type==='image') await buildUoImage(o); else if(o.type==='model') await buildUoModel(o); else if(o.type==='mp4') await buildUoMp4(o); else if(o.type==='pdf') await buildUoPdf(o); else if(o.type==='portal') buildUoPortal(o); }catch(e){ console.error('[UO] build', e); }
   o.meshes=[]; g.traverse(m=>{ if(m.isMesh) o.meshes.push(m); });
   if(fresh){ uoSave(); uoSelect(o); }
   renderUoList(); return o;
@@ -1164,6 +1166,18 @@ async function buildUoMp4(o){ const url=await uoResolveSrc(o.src); if(!url)retur
   const tex=new THREE.VideoTexture(v); tex.colorSpace=THREE.SRGBColorSpace; const h=2.6;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(h*16/9,h), new THREE.MeshBasicMaterial({map:tex, side:THREE.DoubleSide})); m.position.y=h/2+0.2; o.group.add(m);
   v.addEventListener('loadedmetadata',()=>{ if(v.videoWidth){ const w=h*v.videoWidth/v.videoHeight; m.geometry.dispose(); m.geometry=new THREE.PlaneGeometry(w,h); } }); }
+let _pdfjs=null;
+function ensurePdfjs(){ if(_pdfjs) return _pdfjs; _pdfjs=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  s.onload=()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); }; s.onerror=()=>rej(new Error('pdf.js non caricato')); document.head.appendChild(s); }); return _pdfjs; }
+async function buildUoPdf(o){ const url=await uoResolveSrc(o.src); if(!url)return; const lib=await ensurePdfjs();
+  const buf=await (await fetch(url)).arrayBuffer(); o._pdf=await lib.getDocument({data:buf}).promise; o._page=Math.min(o.extra.page||1, o._pdf.numPages);
+  const cv=document.createElement('canvas'); o._pdfCv=cv; const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace; o._pdfTex=tex;
+  const h=2.6; const mesh=new THREE.Mesh(new THREE.PlaneGeometry(h*0.72,h), new THREE.MeshBasicMaterial({map:tex, side:THREE.DoubleSide})); mesh.position.y=h/2+0.2; o._pdfMesh=mesh; o.group.add(mesh);
+  await renderPdfPage(o); }
+async function renderPdfPage(o){ if(!o._pdf)return; const page=await o._pdf.getPage(o._page); const base=page.getViewport({scale:1}); const sc=Math.min(1400/base.width,2);
+  const vp=page.getViewport({scale:sc}); const cv=o._pdfCv; cv.width=vp.width; cv.height=vp.height; await page.render({canvasContext:cv.getContext('2d'), viewport:vp}).promise; o._pdfTex.needsUpdate=true;
+  const ar=vp.width/vp.height, h=2.6; if(o._pdfMesh){ o._pdfMesh.geometry.dispose(); o._pdfMesh.geometry=new THREE.PlaneGeometry(h*ar,h); } }
+function pdfTurn(o, dir){ if(!o._pdf)return; const n=Math.min(Math.max(1, o._page+dir), o._pdf.numPages); if(n===o._page)return; o._page=n; o.extra.page=n; renderPdfPage(o); uoSave(); toast('Pagina '+n+'/'+o._pdf.numPages); }
 function buildUoPortal(o){ const col=new THREE.Color(o.extra.color||'#4aa3ff');
   const ring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.085,16,44), new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:0.6, roughness:0.4, metalness:0.1})); ring.position.y=1.1;
   const disc=new THREE.Mesh(new THREE.CircleGeometry(0.85,44), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:0.16, side:THREE.DoubleSide})); disc.position.y=1.1;
@@ -1189,6 +1203,7 @@ renderer.domElement.addEventListener('click', e=>{
   e.stopPropagation();
   if(o.type==='portal'){ if(o.extra.url) window.open(o.extra.url,'_blank','noopener'); }
   else if(o.type==='mp4' && o._video){ if(o._video.paused) o._video.play().catch(()=>{}); else o._video.pause(); }
+  else if(o.type==='pdf'){ pdfTurn(o, (hit.uv && hit.uv.x<0.5) ? -1 : 1); }   // metà sinistra = pagina precedente, destra = successiva
   else uoSelect(o);
 }, true);
 function uoSelect(o){ if(!o.group)return; UO.sel=o; if(typeof CUST!=='undefined')CUST.sel=null; transformControls.camera=viewCam(); transformControls.attach(o.group); transformControls.setMode('translate'); }
@@ -1211,11 +1226,13 @@ document.querySelectorAll('#add-menu .am-row').forEach(r=> r.addEventListener('c
   const t=r.dataset.add;
   if(t==='model') $('#uo-in-model').click(); else if(t==='image') $('#uo-in-image').click();
   else if(t==='bg360') $('#uo-in-bg360').click(); else if(t==='mp4') $('#uo-in-mp4').click();
+  else if(t==='pdf') $('#uo-in-pdf').click();
   else if(t==='portal') $('#uo-portal-modal').classList.add('open'); }));
 if($('#uo-in-model')) $('#uo-in-model').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('model', f); });
 if($('#uo-in-image')) $('#uo-in-image').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('image', f); });
 if($('#uo-in-bg360')) $('#uo-in-bg360').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('bg360', f); });
 if($('#uo-in-mp4')) $('#uo-in-mp4').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('mp4', f); });
+if($('#uo-in-pdf')) $('#uo-in-pdf').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('pdf', f); });
 // Portal: modale nome/link/colore
 if($('#uo-portal-cancel')) $('#uo-portal-cancel').addEventListener('click', ()=> $('#uo-portal-modal').classList.remove('open'));
 if($('#uo-portal-ok')) $('#uo-portal-ok').addEventListener('click', async ()=>{ const url=$('#uo-portal-url').value.trim(); if(!url){ toast('Inserisci un link'); return; }
