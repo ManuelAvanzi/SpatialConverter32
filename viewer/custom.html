@@ -149,10 +149,9 @@
   #ed-hideui{position:fixed;right:14px;top:12px;z-index:60;cursor:pointer;border:1px solid var(--bord);
     background:rgba(10,16,26,.92);color:var(--txt);border-radius:9px;padding:6px 11px;font-size:12.5px;display:none;align-items:center;gap:6px}
   #ed-hideui svg{width:15px;height:15px}
-  /* "Nascondi UI" = via la UI dell'APP (impostazioni, barra, testi, HUD del progetto); RESTANO l'editor modelli e il gizmo */
+  /* "Nascondi UI" = via la UI dell'APP (impostazioni, barra, testi); RESTANO l'editor modelli e il gizmo. (L'HUD del progetto in editor è già nascosto via ctx.editing) */
   body.ed-hidden #editor, body.ed-hidden #topbar, body.ed-hidden #scene-nav,
-  body.ed-hidden #prompt, body.ed-hidden #cross, body.ed-hidden #vrbtn,
-  body.ed-hidden #porto-hud, body.ed-hidden #porto-radar{display:none !important}
+  body.ed-hidden #prompt, body.ed-hidden #cross, body.ed-hidden #vrbtn{display:none !important}
   body.ed-hidden #ed-hideui{background:rgba(74,163,255,.25);border-color:rgba(74,163,255,.6);color:#cfe6ff}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -208,6 +207,10 @@
       <button data-p="night">Notte</button><button data-p="overcast">Nuvoloso</button>
       <button data-p="marine" style="grid-column:1/-1">Marino (porto)</button>
     </div>
+    <div class="env-sub">Sfondo 360°</div>
+    <div class="row"><button class="btn" id="env-360-load">Carica foto 360°</button><button class="btn" id="env-360-clear" style="display:none">Rimuovi</button></div>
+    <input id="env-360-file" type="file" accept="image/*" style="display:none">
+    <div class="hint" id="env-360-info" style="margin-top:6px">Immagine equirettangolare (panoramica 2:1) come cielo/sfondo. Si salva col progetto.</div>
     <div class="env-sub">Sfondo &amp; nebbia</div>
     <div class="env-row"><label>Sfondo</label><input type="color" id="env-bg"></div>
     <div class="env-row"><label>Nebbia</label><input type="checkbox" id="env-fogon"><input type="range" id="env-fogfar" min="200" max="4000" step="50"><span class="v" id="env-fogfar-v"></span></div>
@@ -309,10 +312,20 @@ let env = Object.assign({}, ENV_DEFAULT);
 let _pmrem=null, _envTex=null;
 function envTex(){ if(!_envTex){ _pmrem=new THREE.PMREMGenerator(renderer); _envTex=_pmrem.fromScene(new RoomEnvironment(),0.04).texture; } return _envTex; }
 const _sunDir=new THREE.Vector3();
+let _bg360Tex=null, _bg360Data=null;   // foto 360° equirettangolare come sfondo (persistita come data URL in sceneConfig.customBg360)
+function set360FromData(dataUrl){
+  const img=new Image();
+  img.onload=()=>{ const t=new THREE.Texture(img); t.mapping=THREE.EquirectangularReflectionMapping; t.colorSpace=THREE.SRGBColorSpace; t.needsUpdate=true;
+    if(_bg360Tex&&_bg360Tex.dispose) _bg360Tex.dispose(); _bg360Tex=t; _bg360Data=dataUrl; applyEnv(); sync360UI(); };
+  img.onerror=()=>{ toast('Immagine 360 non valida'); };
+  img.src=dataUrl;
+}
+function clear360(){ if(_bg360Tex&&_bg360Tex.dispose) _bg360Tex.dispose(); _bg360Tex=null; _bg360Data=null; applyEnv(); sync360UI(); }
+function sync360UI(){ const c=$('#env-360-clear'), i=$('#env-360-info'); if(c) c.style.display=_bg360Tex?'block':'none'; if(i) i.textContent=_bg360Tex?'Foto 360° attiva come sfondo.':'Immagine equirettangolare (panoramica 2:1) come cielo/sfondo. Si salva col progetto.'; }
 function applyEnv(){
   const bg = new THREE.Color(env.bg);
-  scene.background = bg;
-  scene.fog = env.fogOn ? new THREE.Fog(bg.clone(), Math.min(80, env.fogFar*0.18), env.fogFar) : null;
+  scene.background = _bg360Tex || bg;          // foto 360° se caricata, altrimenti colore di sfondo
+  scene.fog = (env.fogOn && !_bg360Tex) ? new THREE.Fog(bg.clone(), Math.min(80, env.fogFar*0.18), env.fogFar) : null;
   hemi.color.set(env.ambCol); hemi.intensity = env.ambInt;
   sun.color.set(env.sunCol); sun.intensity = env.sunInt;
   _sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90-env.sunElev), THREE.MathUtils.degToRad(env.sunAzim));
@@ -736,6 +749,8 @@ async function loadProject(){
   const savedEnv = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customEnv) || readLocalEnv();
   if(savedEnv) Object.assign(env, savedEnv);
   applyEnv();
+  const saved360 = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customBg360) || readLocalKey('customBg360');
+  if(saved360) set360FromData(saved360);   // foto 360° di sfondo salvata
   const savedQ = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customQuality) || readLocalQuality();
   if(savedQ){ QUALITY = Math.max(1, Math.min(3, savedQ|0)); applyQuality(); }
   CUST.edits = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customEdits) || readLocalEdits() || defaultEdits();   // edit di posizionamento (gizmo)
@@ -807,6 +822,14 @@ function buildEnvUI(){
   $('#env-presets').querySelectorAll('button').forEach(b=>{ if(b._b) return; b._b=1;
     b.addEventListener('click',()=>{ const p=ENV_PRESETS[b.dataset.p]; if(!p) return; Object.assign(env,p); applyEnv(); refresh(); markDirty();
       $('#env-presets').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); }); });
+  // foto 360°: carica / rimuovi
+  const load360=$('#env-360-load'), clr360=$('#env-360-clear'), file360=$('#env-360-file');
+  if(load360 && !load360._b){ load360._b=1; load360.addEventListener('click',()=> file360.click()); }
+  if(clr360 && !clr360._b){ clr360._b=1; clr360.addEventListener('click',()=>{ clear360(); markDirty(); }); }
+  if(file360 && !file360._b){ file360._b=1; file360.addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; e.target.value='';
+    if(!f) return; if(f.size>10*1024*1024){ toast('Foto troppo grande (max ~10 MB)'); return; }
+    const fr=new FileReader(); fr.onload=()=>{ set360FromData(fr.result); markDirty(); }; fr.readAsDataURL(f); }); }
+  sync360UI();
   refresh();
 }
 
@@ -820,12 +843,14 @@ function savedSpawn(){ if(_spawnOverride) return _spawnOverride; const sc=projec
 
 // salva / pubblica (server se SLUG, altrimenti localStorage in dev)
 function LKEY(){ return 'mr-custom::'+(SLUG||DEV); }
+function readLocalKey(k){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o[k]; }catch{ return null; } }
 function readLocalSettings(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customSettings; }catch{ return null; } }
 function readLocalEnv(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customEnv; }catch{ return null; } }
 function readLocalQuality(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customQuality; }catch{ return null; } }
 async function doSave(){
   const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), customQuality: QUALITY, vrMenuButton:_menuButton };
   if(CUST.edits) payload.customEdits = CUST.edits;     // posizioni/rimozioni/aggiunte dal gizmo
+  payload.customBg360 = _bg360Data || null;            // foto 360° di sfondo (null = nessuna)
   if(_spawnOverride) payload.customSpawn=_spawnOverride;
   if(SLUG){
     const sc = Object.assign({version:1}, (projectRecord&&projectRecord.sceneConfig)||{}, { custom:true, customEntry: manifest.entry||'entry.js' }, payload);
@@ -867,10 +892,12 @@ function setMode(preview){
 function buildTopbar(){
   const tb=$('#topbar'), sn=$('#scene-nav');
   if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; return; }
+  const _bExit=document.createElement('button'); _bExit.textContent='← Esci'; _bExit.title='Esci dall\'editor e torna alla dashboard';
+  _bExit.onclick=()=>{ if(_dirty && !confirm('Ci sono modifiche non salvate. Uscire comunque?')) return; location.href='admin.html'; };
   _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
   _bPv=document.createElement('button'); _bPv.textContent='▶ Anteprima';
   _bEd.onclick=()=>setMode(false); _bPv.onclick=()=>setMode(true);
-  tb.append(_bEd,_bPv);
+  tb.append(_bExit,_bEd,_bPv);
   setMode(false);   // si parte in EDITOR
 }
 
