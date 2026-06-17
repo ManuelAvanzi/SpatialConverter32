@@ -263,6 +263,13 @@
     <div class="env-row"><label>Riflessi (IBL)</label><input type="range" id="env-ibl" min="0" max="1.5" step="0.05"><span class="v" id="env-ibl-v"></span></div>
     <div class="hint">Ambiente, luci e nebbia della scena. Si salvano col progetto e valgono anche in play/VR.</div>
   </div>
+  <div class="sec" id="sea-sec" style="display:none"><h2>Mare / Acqua</h2>
+    <div class="env-row"><label>Colore</label><input type="color" id="sea-color"></div>
+    <div class="env-row"><label>Trasparenza</label><input type="range" id="sea-opacity" min="0.3" max="1" step="0.02"><span class="v" id="sea-opacity-v"></span></div>
+    <div class="env-row"><label>Increspature</label><input type="range" id="sea-ripple" min="0" max="0.6" step="0.02"><span class="v" id="sea-ripple-v"></span></div>
+    <div class="env-row"><label>Riflessi</label><input type="range" id="sea-gloss" min="0" max="1" step="0.02"><span class="v" id="sea-gloss-v"></span></div>
+    <div class="hint">Aspetto dell'acqua. Più "Riflessi" = superficie più a specchio (con cielo/360 riflette di più).</div>
+  </div>
   <div class="sec"><h2>Spawn</h2>
     <button class="btn" id="usehere">Usa la mia posizione come entrata</button>
     <div class="hint" id="spawninfo" style="margin-top:6px"></div>
@@ -845,6 +852,7 @@ async function rebuild(keepPose){
   if(!keepPose){ playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; groundPlayer(); }  // i cambi-impostazione NON riportano allo spawn
   $('#spawninfo').textContent = 'entrata: ['+ (e.position.map(n=>+n.toFixed(1)).join(', ')) +']';
   try{ if(api.editables && typeof applyEdits==='function') await applyEdits(); }catch(err){ console.error('[custom] applyEdits', err); }   // riapplica gli edit di posizionamento salvati
+  try{ applySea(); buildSeaUI(); }catch(err){ console.error('[custom] sea', err); }   // controlli/aspetto del mare
 }
 
 // ─────────── editor ridotto ───────────
@@ -893,6 +901,30 @@ function buildEnvUI(){
     const fr=new FileReader(); fr.onload=()=>{ set360FromData(fr.result); markDirty(); }; fr.readAsDataURL(f); }); }
   sync360UI();
   refresh();
+}
+
+// ── controlli MARE / ACQUA: agiscono sul materiale della mesh chiamata "mare"/"sea"/"water" (generico) ──
+function findSeaMat(){ if(!api||!api.root) return null; const m = api.root.getObjectByName('mare')||api.root.getObjectByName('sea')||api.root.getObjectByName('water'); return (m&&m.material)||null; }
+function applySea(){ const mat=findSeaMat(); if(!mat||!env.sea) return; const s=env.sea;
+  if(s.color!=null) mat.color.set(s.color);
+  if(s.opacity!=null){ mat.opacity=s.opacity; mat.transparent=s.opacity<1; }
+  if(s.roughness!=null) mat.roughness=s.roughness;
+  if(s.normalScale!=null && mat.normalScale) mat.normalScale.set(s.normalScale, s.normalScale);
+  mat.needsUpdate=true; }
+function buildSeaUI(){
+  const mat=findSeaMat(); const sec=$('#sea-sec'); if(!sec) return;
+  if(!mat){ sec.style.display='none'; return; } sec.style.display='block';
+  // valori iniziali: da env.sea se salvati, altrimenti dal materiale corrente
+  const cur = env.sea || { color:'#'+mat.color.getHexString(), opacity:mat.opacity, roughness:mat.roughness, normalScale: mat.normalScale?mat.normalScale.x:0.1 };
+  const hex = (typeof cur.color==='number') ? '#'+cur.color.toString(16).padStart(6,'0') : cur.color;
+  const setV=(id,v)=>{ const e=$('#'+id); if(e) e.value=v; }; const setT=(id,t)=>{ const e=$('#'+id); if(e)e.textContent=t; };
+  setV('sea-color', hex); setV('sea-opacity', cur.opacity); setT('sea-opacity-v', (+cur.opacity).toFixed(2));
+  setV('sea-ripple', cur.normalScale); setT('sea-ripple-v', (+cur.normalScale).toFixed(2));
+  const gloss = Math.max(0, Math.min(1, (0.9-cur.roughness)/0.85)); setV('sea-gloss', gloss); setT('sea-gloss-v', gloss.toFixed(2));
+  const commit=()=>{ env.sea={ color:$('#sea-color').value, opacity:parseFloat($('#sea-opacity').value), normalScale:parseFloat($('#sea-ripple').value), roughness: 0.9 - parseFloat($('#sea-gloss').value)*0.85 };
+    setT('sea-opacity-v', (+$('#sea-opacity').value).toFixed(2)); setT('sea-ripple-v', (+$('#sea-ripple').value).toFixed(2)); setT('sea-gloss-v', (+$('#sea-gloss').value).toFixed(2));
+    applySea(); markDirty(); };
+  ['sea-color','sea-opacity','sea-ripple','sea-gloss'].forEach(id=>{ const e=$('#'+id); if(e&&!e._b){ e._b=1; e.addEventListener('input',commit); } });
 }
 
 $('#vrbtn-sel').addEventListener('change', e=>{ _menuButton=e.target.value; markDirty(); });
