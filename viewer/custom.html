@@ -7,7 +7,8 @@
 <style>
   :root{ --bg:#0b1018; --pan:rgba(10,16,26,.93); --acc:#4aa3ff; --ok:#39c07a; --txt:#e8eef5; --mut:#8ea0b8; --bord:rgba(255,255,255,.12); }
   html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:system-ui,Segoe UI,sans-serif}
-  #app{position:fixed;inset:0} canvas{display:block}
+  #app{position:fixed;inset:0} canvas{display:block;cursor:grab}
+  canvas.dragging{cursor:grabbing}
   /* editor ridotto (a destra, come l'Inspector nativo) */
   #editor{position:fixed;right:12px;top:12px;width:288px;max-height:calc(100vh - 24px);overflow:auto;z-index:10;
     background:var(--pan);backdrop-filter:blur(10px);border:1px solid var(--bord);border-radius:14px;padding:13px 15px;box-sizing:border-box}
@@ -367,14 +368,16 @@ function updateTeleport(){
 const keys = {};
 addEventListener('keydown', e=>{ keys[e.code]=true; });
 addEventListener('keyup', e=>{ keys[e.code]=false; });
-let dragging=false, lx=0, ly=0;
-// drag-look: ruota SOLO trascinando col tasto sinistro PARTENDO dal canvas (non dalla UI)
-renderer.domElement.addEventListener('pointerdown', e=>{ if(e.button!==0) return; dragging=true; lx=e.clientX; ly=e.clientY; });
-addEventListener('pointerup', ()=> dragging=false);
-addEventListener('pointermove', e=>{ if(!dragging) return;
-  if(!(e.buttons & 1)){ dragging=false; return; }   // tasto rilasciato → stop (niente rotazione passando sulla UI)
-  playerRig.rotation.y -= (e.clientX-lx)*0.0026;
-  pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY-ly)*0.0026)); camera.rotation.x = pitch; lx=e.clientX; ly=e.clientY; });
+// drag-look IDENTICO all'editor standard: mousedown sul canvas → trascini per ruotare (cursore grab/grabbing)
+const LOOK_SPEED = 0.0026;
+let dragging=false, dragMoved=false, dragPrev={x:0,y:0};
+renderer.domElement.addEventListener('mousedown', e=>{ if(e.button!==0) return; dragging=true; dragMoved=false; dragPrev={x:e.clientX,y:e.clientY}; renderer.domElement.classList.add('dragging'); });
+addEventListener('mouseup', ()=>{ dragging=false; renderer.domElement.classList.remove('dragging'); });
+addEventListener('mousemove', e=>{ if(!dragging) return;
+  const dx=e.clientX-dragPrev.x, dy=e.clientY-dragPrev.y; dragPrev={x:e.clientX,y:e.clientY};
+  if(Math.abs(dx)>2||Math.abs(dy)>2) dragMoved=true;
+  playerRig.rotation.y -= dx*LOOK_SPEED;
+  pitch = Math.max(-1.4, Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x = pitch; });
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
 const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
 let colliders=[], _vyD=0, _onGroundD=true;
@@ -487,7 +490,7 @@ function updateInteractables(elapsed){
   const p=$('#prompt'); if(nearest && !renderer.xr.isPresenting){ $('#prompttxt').textContent=nearest.text||'Interagisci'; p.style.display='block'; } else p.style.display='none';
 }
 addEventListener('keydown', e=>{ if(e.code==='KeyF'&&nearest&&!e.repeat){ try{ nearest.onActivate({source:'desktop'}); }catch(err){console.error(err);} } });
-renderer.domElement.addEventListener('click', ()=>{ if(dragging) return; onSelect(null); });
+renderer.domElement.addEventListener('click', ()=>{ if(dragMoved) return; onSelect(null); });
 
 // ─────────── caricamento progetto ───────────
 let api=null, mod=null, manifest=null, ctx=null, projectRecord=null;
