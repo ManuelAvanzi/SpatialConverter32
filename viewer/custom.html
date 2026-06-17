@@ -84,29 +84,34 @@
   #vrpanel #vrp-save{background:#2e9e63}
   #vrpanel #vrp-pub{background:#2b6fb0}
   /* menu del progetto in VR (fasi + testi), dichiarato via ctx.ui.setMenu */
-  #vrpanel{width:780px}
-  #vrpanel .vrp-subtitle{font-size:14px;color:#8ea8c4;margin:-12px 0 16px}
-  #vrpanel .vrp-cols{display:flex;gap:26px;align-items:flex-start}
-  #vrpanel .vrp-col-l{flex:1.3}
-  #vrpanel .vrp-col-r{flex:1}
-  #vrpanel .vrp-spawn{width:100%;padding:12px 0;font-size:15px;font-weight:600;border:2px solid #5a4a22;background:#241f12;color:#e6cf93;border-radius:12px;cursor:pointer;margin-bottom:14px}
-  #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-  #vrpanel .vrp-chip{font-size:14px;padding:8px 12px;border-radius:12px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
+  /* sviluppo ORIZZONTALE: header+chip a tutta larghezza, poi due colonne (testo | controlli). */
+  /* HTMLMesh non manda a capo il testo: lo spezziamo noi in righe <div> larghe quanto la colonna. */
+  #vrpanel{width:980px;padding:32px 34px}
+  #vrpanel .vrp-title{font-size:34px;margin-bottom:6px}
+  #vrpanel .vrp-subtitle{font-size:19px;color:#8ea8c4;margin:0 0 22px}
+  #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:11px;margin-bottom:22px}
+  #vrpanel .vrp-chip{font-size:19px;padding:11px 17px;border-radius:14px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
   #vrpanel .vrp-chip.on{background:#2b6fb0;border-color:#54a0e0;color:#fff}
-  #vrpanel .vrp-fase-tit{font-size:19px;font-weight:700;color:#7fd4a8;margin-bottom:8px}
-  #vrpanel .vrp-fase-desc{font-size:14.5px;line-height:1.5;color:#cdd8e6;margin-bottom:11px}
-  #vrpanel .vrp-figs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}
-  #vrpanel .vrp-fig{font-size:12.5px;padding:5px 10px;border-radius:11px;background:#163a2c;border:2px solid #2f7a55;color:#9fe7c2}
-  #vrpanel .vrp-dati{font-size:13px;line-height:1.45;color:#e6cf93;background:#241f12;border:2px solid #5a4a22;border-radius:10px;padding:9px 11px;margin-bottom:11px}
-  #vrpanel .vrp-fase-stato{font-size:13.5px;color:#e0c98a;margin-bottom:8px}
-  #vrpanel .vrp-ctrl{display:flex;gap:10px;margin-bottom:14px}
-  #vrpanel .vrp-ctrl button{flex:1;padding:12px 0;font-size:15px;font-weight:600;border:2px solid #2e5b86;background:#16304c;color:#dfeaf6;border-radius:12px;cursor:pointer}
-  #vrpanel .vrp-ctrl button.go{background:#1f6fd4;border-color:#54a0e0;color:#fff}
-  #vrpanel .vrp-seclab{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:#7f97b3;margin:0 0 10px}
-  #vrpanel .vrp-set{margin-bottom:14px}
-  #vrpanel .vrp-set .vrp-lab{font-size:15px}
-  #vrpanel input[type=checkbox]{width:26px;height:26px;accent-color:#4aa3ff}
-  #vrpanel .vrp-sep{height:2px;background:#244a72;margin:16px 0}
+  #vrpanel .vrp-cols{display:flex;gap:32px;align-items:flex-start}
+  #vrpanel .vrp-col-l{width:560px;flex:none}
+  #vrpanel .vrp-col-r{width:320px;flex:none}
+  #vrpanel .vrp-fase-tit{font-size:25px;font-weight:700;color:#7fd4a8;margin-bottom:12px}
+  #vrpanel .vrp-fase-desc{margin-bottom:16px}
+  #vrpanel .vrp-descline{font-size:19px;line-height:1.5;color:#cdd8e6}
+  #vrpanel .vrp-figs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+  #vrpanel .vrp-fig{font-size:16px;padding:7px 13px;border-radius:12px;background:#163a2c;border:2px solid #2f7a55;color:#9fe7c2}
+  #vrpanel .vrp-dati{background:#241f12;border:2px solid #5a4a22;border-radius:12px;padding:13px 16px;margin-bottom:16px}
+  #vrpanel .vrp-datiline{font-size:16px;line-height:1.5;color:#e6cf93}
+  #vrpanel .vrp-fase-stato{font-size:17px;color:#e0c98a;margin-bottom:4px}
+  #vrpanel .vrp-rbtn{display:block;width:100%;box-sizing:border-box;padding:15px 0;font-size:19px;font-weight:600;border-radius:14px;cursor:pointer;margin-bottom:12px;border:2px solid #2e5b86;background:#16304c;color:#dfeaf6}
+  #vrpanel .vrp-rbtn.go{background:#1f6fd4;border-color:#54a0e0;color:#fff}
+  #vrpanel .vrp-rbtn.spawn{border-color:#5a4a22;background:#241f12;color:#e6cf93}
+  #vrpanel .vrp-seclab{font-size:16px;text-transform:uppercase;letter-spacing:.07em;color:#7f97b3;margin:4px 0 12px}
+  #vrpanel .vrp-set{margin-bottom:18px}
+  #vrpanel .vrp-lab{font-size:19px;margin-bottom:8px}
+  #vrpanel input[type=range]{height:36px}
+  #vrpanel input[type=checkbox]{width:32px;height:32px;accent-color:#4aa3ff}
+  #vrpanel .vrp-sep{height:2px;background:#244a72;margin:18px 0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="importmap">
@@ -218,16 +223,21 @@ const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
-renderer.xr.enabled = true;
+// NB: XR abilitato SOLO a scena pronta (enableVR), così il browser non offre "Entra in VR" durante il caricamento.
 $('#app').appendChild(renderer.domElement);
-// VR button SOLO su browser da visore (come l'editor standard): su desktop non serve e non appare
-(async()=>{ try{
-  if(!('xr' in navigator)) return;
-  const ok = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(()=>false);
-  if(!ok) return;
-  if(!/OculusBrowser|Quest|Pico|Wolvic|VR/i.test(navigator.userAgent)) return;
-  $('#vrbtn').appendChild(VRButton.createButton(renderer));
-}catch(e){} })();
+// Il pulsante "Entra in VR" (e la capacità XR) compaiono SOLO quando la scena è pronta → l'utente non entra a metà caricamento.
+let _vrEnabled=false;
+function enableVR(){
+  if(_vrEnabled) return; _vrEnabled=true;
+  renderer.xr.enabled = true;
+  (async()=>{ try{
+    if(!('xr' in navigator)) return;
+    const ok = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(()=>false);
+    if(!ok) return;
+    if(!/OculusBrowser|Quest|Pico|Wolvic|VR/i.test(navigator.userAgent)) return;
+    document.body.appendChild(VRButton.createButton(renderer));   // bottone standard three.js (in basso al centro, ben visibile)
+  }catch(e){} })();
+}
 const hemi = new THREE.HemisphereLight(0xdfeeff, 0x44566b, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.0); sun.position.set(40, 80, 30);
 sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
@@ -323,12 +333,25 @@ let editorMesh = null, _menuOpen = false;
 const _camPos = new THREE.Vector3(), _camDir = new THREE.Vector3();
 let _vrMenu = null;   // menu dichiarato dal progetto via ctx.ui.setMenu (fasi + testi)
 function refreshVrMesh(){ if(_menuOpen && editorMesh) ensureEditorMesh(); }   // ricrea l'HTMLMesh per riflettere il DOM aggiornato
+// HTMLMesh NON manda a capo il testo (disegna ogni nodo su una riga sola): spezziamo noi i paragrafi
+// lunghi in più <div>, una riga ciascuno, misurando la larghezza col canvas. Niente accavallamenti.
+const _measCv = document.createElement('canvas'); const _measCtx = _measCv.getContext('2d');
+function vrWrap(parent, text, lineClass, maxW, font){
+  _measCtx.font = font;
+  const words = String(text||'').split(/\s+/).filter(Boolean); let line='';
+  const push = t=>{ const d=document.createElement('div'); d.className=lineClass; d.textContent=t; parent.appendChild(d); };
+  for(const w of words){ const test = line ? line+' '+w : w;
+    if(_measCtx.measureText(test).width > maxW && line){ push(line); line=w; } else line=test; }
+  if(line) push(line);
+}
 function buildVrPanel(){
   const tt = document.querySelector('#vrpanel .vrp-title'); if(tt) tt.textContent = (_vrMenu && _vrMenu.title) ? _vrMenu.title : 'Impostazioni';
   const box = document.getElementById('vrp-settings'); box.innerHTML='';
   const el = (tag, cls, txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+  const COL_L = 560;   // larghezza colonna SX (testi) → usata per spezzare descrizione e dati
+  const FONT = (px)=> px+'px system-ui, "Segoe UI", sans-serif';
   const hasMenu = !!_vrMenu;
-  // intestazione + chip delle fasi (a tutta larghezza, in alto)
+  // ── intestazione + chip delle fasi: a TUTTA LARGHEZZA, in alto ──
   if(hasMenu && _vrMenu.subtitle) box.appendChild(el('div','vrp-subtitle',_vrMenu.subtitle));
   let activeIdx = -1;
   if(hasMenu){
@@ -341,41 +364,34 @@ function buildVrPanel(){
       box.appendChild(grid);
     }
   }
-  // corpo a DUE COLONNE: SX = testi della fase · DX = controlli + impostazioni (sviluppo orizzontale)
+  // ── corpo a DUE COLONNE: SX testo della fase · DX controlli + impostazioni ──
   const cols=el('div','vrp-cols'); const L=el('div','vrp-col-l'), R=el('div','vrp-col-r'); cols.append(L,R); box.appendChild(cols);
-  // — colonna SX: testo della fase corrente —
+  // colonna SX — testo della fase (descrizione e dati SPEZZATI a misura colonna → niente accavallamenti)
   if(hasMenu && _vrMenu.body){ let d={}; try{ d=_vrMenu.body()||{}; }catch(e){}
     if(d.titolo) L.appendChild(el('div','vrp-fase-tit',d.titolo));
-    if(d.descr)  L.appendChild(el('div','vrp-fase-desc',d.descr));
+    if(d.descr){ const w=el('div','vrp-fase-desc'); vrWrap(w, d.descr, 'vrp-descline', COL_L*0.96, FONT(19)); L.appendChild(w); }
     if(d.figure && d.figure.length){ const f=el('div','vrp-figs'); d.figure.forEach(x=> f.appendChild(el('span','vrp-fig',x))); L.appendChild(f); }
-    if(d.dati)   L.appendChild(el('div','vrp-dati',d.dati));
-    if(d.stato)  L.appendChild(el('div','vrp-fase-stato',d.stato));
+    if(d.dati){ const dd=el('div','vrp-dati'); vrWrap(dd, d.dati, 'vrp-datiline', (COL_L-40)*0.96, FONT(16)); L.appendChild(dd); }
+    if(d.stato) L.appendChild(el('div','vrp-fase-stato',d.stato));
   }
-  // — colonna DX: controlli di riproduzione + punto di partenza + impostazioni —
+  // colonna DX — controlli (impilati) + impostazioni
   const C = hasMenu ? _vrMenu.controls : null;
-  if(C){
-    const ctrl=el('div','vrp-ctrl');
-    if(C.onToggle){ let playing=true; try{ playing=!!C.playing(); }catch(e){}
-      const pb=el('button', playing?null:'go', playing?'⏸ Pausa':'▶ Riprendi');
-      pb.addEventListener('click',()=>{ try{ C.onToggle(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(pb); }
-    if(C.onRestart){ const rb=el('button',null,'↺ Ricomincia');
-      rb.addEventListener('click',()=>{ try{ C.onRestart(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(rb); }
-    if(ctrl.children.length) R.appendChild(ctrl);
-  }
-  // pulsante di PIATTAFORMA: riporta il giocatore all'entrata (sempre disponibile)
-  { const sp=el('button','vrp-spawn','↩ Punto di partenza');
+  if(C && C.onToggle){ let playing=true; try{ playing=!!C.playing(); }catch(e){}
+    const pb=el('button','vrp-rbtn'+(playing?'':' go'), playing?'⏸ Pausa':'▶ Riprendi');
+    pb.addEventListener('click',()=>{ try{ C.onToggle(); }catch(e){console.error(e);} refreshVrMesh(); }); R.appendChild(pb); }
+  if(C && C.onRestart){ const rb=el('button','vrp-rbtn','↺ Ricomincia');
+    rb.addEventListener('click',()=>{ try{ C.onRestart(); }catch(e){console.error(e);} refreshVrMesh(); }); R.appendChild(rb); }
+  { const sp=el('button','vrp-rbtn spawn','↩ Punto di partenza');   // pulsante di piattaforma: torna all'entrata
     sp.addEventListener('click',()=>{ goToSpawn(); closeMenu(); }); R.appendChild(sp); }
-  // velocità della manovra (live, niente rebuild)
   if(C && C.speed){ let sv=1; try{ sv=C.speed.get(); }catch(e){}
     const row=el('div','vrp-set');
-    row.innerHTML=`<div class="vrp-lab"><span>Velocità della manovra</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min??0.2}" max="${C.speed.max??3}" step="${C.speed.step??0.1}" value="${sv}">`;
+    row.innerHTML=`<div class="vrp-lab"><span>Velocità</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min??0.2}" max="${C.speed.max??3}" step="${C.speed.step??0.1}" value="${sv}">`;
     const inp=row.querySelector('input'), b=row.querySelector('b');
     inp.addEventListener('input',()=>{ const n=parseFloat(inp.value); b.textContent=n+'×'; try{ C.speed.onChange(n); }catch(e){} });
     inp.addEventListener('change',()=> refreshVrMesh());
     R.appendChild(row); }
   R.appendChild(el('div','vrp-sep'));
   R.appendChild(el('div','vrp-seclab','Impostazioni'));
-  // Qualità del rendering — sempre presente, di proprietà della piattaforma
   { const row=el('div','vrp-set');
     row.innerHTML=`<div class="vrp-lab"><span>Qualità grafica</span> <b>${QUALITY_LABELS[QUALITY]}</b></div><input type="range" min="1" max="3" step="1" value="${QUALITY}">`;
     const inp=row.querySelector('input'), b=row.querySelector('b');
@@ -398,7 +414,7 @@ function ensureEditorMesh(){
   buildVrPanel();
   if (editorMesh){ uiGroup.remove(editorMesh); try{ editorMesh.material.map.dispose(); editorMesh.material.dispose(); editorMesh.geometry.dispose(); }catch{} editorMesh=null; }
   editorMesh = new HTMLMesh(document.getElementById('vrpanel'));
-  editorMesh.scale.setScalar(0.45);   // pannello largo (780px) a sviluppo orizzontale → scala un filo ridotta per stare nel FOV
+  editorMesh.scale.setScalar(1.2);   // pannello grande (980px): ~3× più grande di prima, ben leggibile nel FOV
   uiGroup.add(editorMesh);
   return editorMesh;
 }
@@ -406,32 +422,12 @@ function menuOpen(){ return _menuOpen && editorMesh && editorMesh.visible; }
 function openMenu(){
   const m = ensureEditorMesh();
   camera.getWorldPosition(_camPos); camera.getWorldDirection(_camDir); _camDir.y=0; if(_camDir.lengthSq()<1e-4)_camDir.set(0,0,-1); _camDir.normalize();
-  uiGroup.position.copy(_camPos).addScaledVector(_camDir, 1.35); uiGroup.position.y = _camPos.y;
+  uiGroup.position.copy(_camPos).addScaledVector(_camDir, 1.4); uiGroup.position.y = _camPos.y;
   uiGroup.lookAt(_camPos.x, uiGroup.position.y, _camPos.z);
   m.visible = true; _menuOpen = true; uiGroup.updateMatrixWorld(true);
 }
 function closeMenu(){ if (editorMesh) editorMesh.visible = false; _menuOpen = false; }
 function toggleMenu(){ if (_menuOpen) closeMenu(); else openMenu(); }
-
-// ── feedback sonoro: "click" sintetico (Web Audio, nessun file) sui pulsanti del pannello VR ──
-// Suona su PC e in sessione VR (l'AudioContext esce dagli altoparlanti del visore). Si avvia/riprende al primo gesto.
-let _audioCtx = null;
-function playClick(soft){
-  try{
-    if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(_audioCtx.state === 'suspended') _audioCtx.resume();
-    const a=_audioCtx, t=a.currentTime;
-    const o=a.createOscillator(), g=a.createGain();
-    o.type='square'; o.frequency.setValueAtTime(soft ? 540 : 880, t); o.frequency.exponentialRampToValueAtTime(soft ? 360 : 600, t+0.05);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(soft ? 0.10 : 0.16, t+0.004); g.gain.exponentialRampToValueAtTime(0.0001, t+0.06);
-    o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.07);
-  }catch(e){}
-}
-// un solo listener delegato (capture) sul pannello: cattura il click PRIMA che il rebuild rimuova il bottone
-document.getElementById('vrpanel').addEventListener('click', e=>{
-  const b=e.target.closest('button'); const chk=e.target.matches('input[type=checkbox]');
-  if(b || chk) playClick(b && b.classList.contains('vrp-chip'));   // chip = click "soft", pulsanti azione = click pieno
-}, true);
 
 // ── LOCOMOZIONE VR: stick sx = muovi · stick dx = rotazione a scatti · A/X (basso) = salto/doppio salto · B/Y (alto) = menu ──
 const _hdir=new THREE.Vector3(), _hright=new THREE.Vector3(), _UP=new THREE.Vector3(0,1,0);
@@ -700,6 +696,7 @@ async function loadProject(){
   await rebuild();
   setProgress(98,'Quasi pronto…');
   hideLoader();
+  enableVR();   // SOLO ora la scena è pronta → mostra "Entra in VR" e abilita la sessione immersiva
 }
 async function rebuild(keepPose){
   ctx.time=_time;
