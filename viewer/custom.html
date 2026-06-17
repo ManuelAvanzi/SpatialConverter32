@@ -143,16 +143,16 @@
   #me-list .me-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #me-list .me-goto{flex:none;cursor:pointer;border:1px solid rgba(74,255,138,.35);background:rgba(74,255,138,.14);color:#4aff8a;border-radius:4px;padding:2px 6px;font-size:11px}
   #me-sec{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:700;margin:13px 0 7px}
-  #me-add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  #me-add button{cursor:pointer;border:1px solid var(--bord);background:rgba(74,163,255,.1);color:#cfe2f5;border-radius:7px;padding:6px 4px;font-size:11px}
-  #me-add button:hover{background:rgba(74,163,255,.22)}
+  #me-loadglb{width:100%;cursor:pointer;border:1px dashed rgba(74,163,255,.5);background:rgba(74,163,255,.12);color:#cfe2f5;border-radius:8px;padding:10px 0;font-size:12.5px}
+  #me-loadglb:hover{background:rgba(74,163,255,.24)}
   /* pulsante "nascondi UI" (occhio), sempre cliccabile */
   #ed-hideui{position:fixed;right:14px;top:12px;z-index:60;cursor:pointer;border:1px solid var(--bord);
     background:rgba(10,16,26,.92);color:var(--txt);border-radius:9px;padding:6px 11px;font-size:12.5px;display:none;align-items:center;gap:6px}
   #ed-hideui svg{width:15px;height:15px}
-  /* stato "UI nascosta": via tutti i pannelli dell'editor, resta solo il pulsante per ripristinare */
-  body.ed-hidden #medit, body.ed-hidden #editor, body.ed-hidden #topbar, body.ed-hidden #scene-nav,
-  body.ed-hidden #stat, body.ed-hidden #prompt, body.ed-hidden #cross{display:none !important}
+  /* "Nascondi UI" = via la UI dell'APP (impostazioni, barra, testi, HUD del progetto); RESTANO l'editor modelli e il gizmo */
+  body.ed-hidden #editor, body.ed-hidden #topbar, body.ed-hidden #scene-nav,
+  body.ed-hidden #prompt, body.ed-hidden #cross, body.ed-hidden #vrbtn,
+  body.ed-hidden #porto-hud, body.ed-hidden #porto-radar{display:none !important}
   body.ed-hidden #ed-hideui{background:rgba(74,163,255,.25);border-color:rgba(74,163,255,.6);color:#cfe6ff}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -179,8 +179,9 @@
   <div id="me-insp" class="empty">Clicca un oggetto nella scena o nella lista per selezionarlo, poi usa il gizmo per spostarlo/ruotarlo/scalarlo.</div>
   <div id="me-sec">Oggetti modificabili</div>
   <div id="me-list"></div>
-  <div id="me-sec">＋ Aggiungi modello</div>
-  <div id="me-add"></div>
+  <div id="me-sec">Aggiungi</div>
+  <button id="me-loadglb">＋ Carica GLB…</button>
+  <input id="me-glb-file" type="file" accept=".glb,.gltf,model/gltf-binary" style="display:none">
 </div>
 <div id="scene-nav">
   <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
@@ -857,7 +858,9 @@ function setMode(preview){
   if(typeof ctx!=='undefined' && ctx) ctx.editing = EDIT && !preview;   // il progetto nasconde l'HUD di gioco in editor
   if(preview && typeof deselect==='function') deselect();    // entrando in anteprima: stacca il gizmo
   const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
-  if(!preview){ if(thirdPerson) toggleThirdPerson(); if(overhead) setOverhead(false); }  // tornando in editor → 1ª persona
+  // EDITOR → camera ORBITALE libera (come l'editor standard: orbita/zoom/pan per muoverti e posizionare); ANTEPRIMA → giocatore in 1ª persona
+  if(!preview){ if(thirdPerson) toggleThirdPerson(); if(!overhead) setOverhead(true); }
+  else { if(overhead) setOverhead(false); }
   if(_bEd) _bEd.classList.toggle('on', !preview);
   if(_bPv) _bPv.classList.toggle('on', preview);
 }
@@ -902,14 +905,22 @@ async function applyEdits(){
     CUST.list.push({ id:e.id, object:e.object, label:e.label, kind:e.kind, added:false, removed });
   }
   for(const a of (eds.added||[])){
-    if(!api.createEditable) break;
-    let obj; try{ obj=await api.createEditable(a.key); }catch(err){ console.error(err); }
+    let obj=null;
+    try{
+      if(a.data) { obj=await loadGLBFromData(a.data); if(obj) fitPlatform(obj); }       // GLB caricato dall'utente (persistito come data URL)
+      else if(a.key && api.createEditable) obj=await api.createEditable(a.key);          // (retro-compat: modello del catalogo)
+    }catch(err){ console.error('[custom] add', err); }
     if(!obj) continue;
     obj.userData.editId=a.uid; api.root.add(obj); applyTransform(obj, eds.transforms[a.uid]);
-    CUST.list.push({ id:a.uid, object:obj, label:catalogLabel(a.key), kind:a.key, added:true, removed:false });
+    CUST.list.push({ id:a.uid, object:obj, label:a.name||catalogLabel(a.key)||'GLB', kind:a.key||'glb', added:true, removed:false });
   }
   buildInspector(); refreshHierarchy();
 }
+// carica un GLB da data URL (per i modelli aggiunti dall'utente, salvati nel sceneConfig)
+function loadGLBFromData(dataUrl){ return fetch(dataUrl).then(r=>r.arrayBuffer()).then(buf=> new Promise((res,rej)=> _loader.parse(buf,'',g=>res(g.scene),rej))); }
+// scala un GLB arbitrario a una dimensione ragionevole (max ~3 m) e abilita le ombre
+function fitPlatform(obj, maxDim=3){ const b=new THREE.Box3().setFromObject(obj); const s=b.getSize(new THREE.Vector3());
+  obj.scale.setScalar(maxDim/Math.max(s.x,s.y,s.z,0.001)); obj.traverse(o=>{ if(o.isMesh){o.castShadow=true;o.receiveShadow=true;} }); return obj; }
 
 function refreshHierarchy(){
   const box=$('#me-list'); if(!box) return; box.innerHTML='';
@@ -923,10 +934,25 @@ function refreshHierarchy(){
     row.addEventListener('click',()=>{ if(!en.removed) selectEntry(en); });
     box.appendChild(row);
   });
-  const add=$('#me-add'); if(add && !add._built){ add._built=true; add.innerHTML='';
-    ((api&&api.addCatalog)||[]).forEach(c=>{ const b=document.createElement('button'); b.textContent=c.label; b.addEventListener('click',()=>addModel(c.key)); add.appendChild(b); });
-  }
 }
+// ── Carica GLB: l'utente sceglie un file .glb dal disco → viene aggiunto alla scena e persistito (data URL) ──
+async function uploadGLB(file){
+  if(!file || !api) return;
+  if(file.size > 8*1024*1024){ toast('GLB troppo grande (max ~8 MB per il salvataggio nel progetto)'); return; }
+  let dataUrl; try{ dataUrl = await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); }); }catch(e){ toast('Lettura file fallita'); return; }
+  let obj; try{ obj = await loadGLBFromData(dataUrl); }catch(e){ console.error(e); toast('GLB non valido'); return; }
+  fitPlatform(obj);
+  const uid='glb__'+(CUST.edits.seq=(CUST.edits.seq||0)+1);
+  const name=file.name.replace(/\.(glb|gltf)$/i,'');
+  obj.userData.editId=uid; api.root.add(obj);
+  const g=groundInFront(); obj.position.x=g.x; obj.position.z=g.z;
+  if(g.y!=null){ const min=new THREE.Box3().setFromObject(obj).min.y; obj.position.y += (g.y-min); }
+  CUST.edits.added.push({ uid, name, data:dataUrl }); writeTransform({id:uid,object:obj});
+  const en={ id:uid, object:obj, label:name, kind:'glb', added:true, removed:false };
+  CUST.list.push(en); markDirty(); selectEntry(en); toast('Caricato: '+name);
+}
+if($('#me-loadglb')) $('#me-loadglb').addEventListener('click', ()=> $('#me-glb-file').click());
+if($('#me-glb-file')) $('#me-glb-file').addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; if(f) uploadGLB(f); e.target.value=''; });
 
 function buildInspector(){
   const ins=$('#me-insp'); if(!ins) return;
@@ -986,10 +1012,12 @@ function groundInFront(){ const cam=viewCam(); cam.getWorldPosition(_gv1); cam.g
 }
 
 // selezione cliccando l'oggetto nella scena (solo in editor)
-const _selRay=new THREE.Raycaster();
-function editorActive(){ return EDIT && !previewMode && !CUST.uiHidden && api && !!api.editables; }
+const _selRay=new THREE.Raycaster(); let _selDown={x:0,y:0,t:0};
+function editorActive(){ return EDIT && !previewMode && api && !!api.editables; }   // l'editor resta attivo anche con la UI dell'app nascosta
+renderer.domElement.addEventListener('pointerdown', e=>{ _selDown={x:e.clientX,y:e.clientY}; }, true);
 renderer.domElement.addEventListener('click', e=>{
-  if(!editorActive() || dragMoved || CUST.dragging || transformControls.axis) return;
+  if(!editorActive() || CUST.dragging || transformControls.axis) return;
+  if(Math.hypot(e.clientX-_selDown.x, e.clientY-_selDown.y) > 5) return;   // è stato un drag (orbita/pan camera), non un click → non selezionare
   e.stopPropagation();   // niente attivazione interagibili in editor
   const r=renderer.domElement.getBoundingClientRect();
   _selRay.setFromCamera({ x:((e.clientX-r.left)/r.width)*2-1, y:-((e.clientY-r.top)/r.height)*2+1 }, viewCam());
@@ -999,14 +1027,13 @@ renderer.domElement.addEventListener('click', e=>{
 }, true);
 
 function toggleHideUI(force){ CUST.uiHidden=(force!=null)?force:!CUST.uiHidden;
-  document.body.classList.toggle('ed-hidden', CUST.uiHidden);
-  _gizmoHelper.visible=!CUST.uiHidden && !!CUST.sel;
+  document.body.classList.toggle('ed-hidden', CUST.uiHidden);   // nasconde la UI dell'app; editor modelli + gizmo RESTANO
   const hb=$('#ed-hideui span'); if(hb) hb.textContent=CUST.uiHidden?'Mostra UI':'Nascondi UI';
 }
 $('#ed-hideui').addEventListener('click', ()=>toggleHideUI());
 addEventListener('keydown', e=>{ if(!EDIT) return; const t=e.target; if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;
   if(e.code==='KeyH'){ toggleHideUI(); return; }
-  if(previewMode||CUST.uiHidden) return;
+  if(previewMode) return;
   if(e.code==='KeyG') setGizmoMode('translate'); else if(e.code==='KeyR') setGizmoMode('rotate'); else if(e.code==='KeyB') setGizmoMode('scale');
   else if(e.code==='Escape') deselect();
   else if((e.code==='Delete'||e.code==='Backspace')&&CUST.sel){ e.preventDefault(); deleteSel(); }
