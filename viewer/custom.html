@@ -112,6 +112,48 @@
   #vrpanel input[type=range]{height:36px}
   #vrpanel input[type=checkbox]{width:32px;height:32px;accent-color:#4aa3ff}
   #vrpanel .vrp-sep{height:2px;background:#244a72;margin:18px 0}
+
+  /* ─── Editor MODELLI: dock GERARCHIA a sinistra (stile editor standard) ─── */
+  #medit{position:fixed;left:0;top:0;bottom:0;width:288px;z-index:12;box-sizing:border-box;
+    background:rgba(10,14,20,.9);backdrop-filter:blur(10px);border-right:1px solid var(--bord);
+    padding:12px 13px;overflow-y:auto;color:var(--txt);font-size:12px}
+  #medit.hidden{display:none}
+  #medit .me-title{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700;display:flex;align-items:center;gap:7px;margin-bottom:11px}
+  #medit .me-title svg{width:15px;height:15px}
+  /* Inspector dell'oggetto selezionato (in cima al dock) */
+  #me-insp{border:1px solid var(--bord);border-radius:9px;padding:10px;margin-bottom:12px;background:rgba(255,255,255,.03)}
+  #me-insp.empty{color:var(--mut);text-align:center;padding:14px 8px;line-height:1.5;font-size:11px}
+  #me-insp .mi-name{font-size:12.5px;color:#ffb060;font-weight:600;margin-bottom:9px;word-break:break-word}
+  #me-insp .mi-modes{display:flex;gap:6px;margin-bottom:10px}
+  #me-insp .mi-modes button{flex:1;cursor:pointer;border:1px solid var(--bord);background:rgba(255,255,255,.06);color:#cdd8e6;border-radius:7px;padding:6px 0;font-size:11.5px}
+  #me-insp .mi-modes button.on{background:rgba(255,159,74,.5);border-color:#ff9f4a;color:#fff}
+  #me-insp .tr-row{display:flex;align-items:center;gap:4px;margin-bottom:5px}
+  #me-insp .tr-lbl{width:18px;flex:none;font-size:11px;color:var(--mut)}
+  #me-insp .tr-row .ax{font-weight:700;font-size:11px;width:10px;flex:none}
+  #me-insp .ax.x{color:#e2554a} #me-insp .ax.y{color:#5dca6a} #me-insp .ax.z{color:#4a9eff}
+  #me-insp .tr-row input{flex:1;min-width:0;background:#0a121c;border:1px solid var(--bord);color:#fff;border-radius:5px;padding:3px 5px;font:11px monospace}
+  #me-insp .mi-del{width:100%;margin-top:9px;cursor:pointer;border:1px solid rgba(255,60,60,.4);background:rgba(255,60,60,.16);color:#ff8a8a;border-radius:7px;padding:7px 0;font-size:12px}
+  #me-insp .mi-del:hover{background:rgba(255,60,60,.3)}
+  /* lista gerarchia */
+  #me-list .me-row{display:flex;align-items:center;gap:8px;padding:6px 7px;border-bottom:1px solid rgba(255,255,255,.06);border-radius:6px;cursor:pointer}
+  #me-list .me-row:hover{background:rgba(255,255,255,.06)}
+  #me-list .me-row.sel{background:rgba(255,204,0,.16);box-shadow:inset 2px 0 0 #ffcc00}
+  #me-list .me-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#4a9eff}
+  #me-list .me-row.added .me-dot{background:#39c07a}
+  #me-list .me-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #me-list .me-goto{flex:none;cursor:pointer;border:1px solid rgba(74,255,138,.35);background:rgba(74,255,138,.14);color:#4aff8a;border-radius:4px;padding:2px 6px;font-size:11px}
+  #me-sec{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:700;margin:13px 0 7px}
+  #me-add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #me-add button{cursor:pointer;border:1px solid var(--bord);background:rgba(74,163,255,.1);color:#cfe2f5;border-radius:7px;padding:6px 4px;font-size:11px}
+  #me-add button:hover{background:rgba(74,163,255,.22)}
+  /* pulsante "nascondi UI" (occhio), sempre cliccabile */
+  #ed-hideui{position:fixed;right:14px;top:12px;z-index:60;cursor:pointer;border:1px solid var(--bord);
+    background:rgba(10,16,26,.92);color:var(--txt);border-radius:9px;padding:6px 11px;font-size:12.5px;display:none;align-items:center;gap:6px}
+  #ed-hideui svg{width:15px;height:15px}
+  /* stato "UI nascosta": via tutti i pannelli dell'editor, resta solo il pulsante per ripristinare */
+  body.ed-hidden #medit, body.ed-hidden #editor, body.ed-hidden #topbar, body.ed-hidden #scene-nav,
+  body.ed-hidden #stat, body.ed-hidden #prompt, body.ed-hidden #cross{display:none !important}
+  body.ed-hidden #ed-hideui{background:rgba(74,163,255,.25);border-color:rgba(74,163,255,.6);color:#cfe6ff}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="importmap">
@@ -131,6 +173,15 @@
   <div id="progress-label">Inizializzazione…</div>
 </div>
 <div id="topbar"></div>
+<button id="ed-hideui" title="Nascondi/mostra l'interfaccia (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg><span>Nascondi UI</span></button>
+<div id="medit">
+  <div class="me-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="13" y2="12"/><line x1="3" y1="18" x2="9" y2="18"/></svg>Asset di scena</div>
+  <div id="me-insp" class="empty">Clicca un oggetto nella scena o nella lista per selezionarlo, poi usa il gizmo per spostarlo/ruotarlo/scalarlo.</div>
+  <div id="me-sec">Oggetti modificabili</div>
+  <div id="me-list"></div>
+  <div id="me-sec">＋ Aggiungi modello</div>
+  <div id="me-add"></div>
+</div>
 <div id="scene-nav">
   <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button id="nav-person" title="Prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
@@ -199,6 +250,7 @@ import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
 import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 const SDK_VERSION = '1.0.0';
 const $ = s => document.querySelector(s);
@@ -499,7 +551,7 @@ addEventListener('keyup', e=>{ keys[e.code]=false; });
 // drag-look IDENTICO all'editor standard: mousedown sul canvas → trascini per ruotare (cursore grab/grabbing)
 const LOOK_SPEED = 0.0026;
 let dragging=false, dragMoved=false, dragPrev={x:0,y:0};
-renderer.domElement.addEventListener('mousedown', e=>{ if(e.button!==0||overhead) return; dragging=true; dragMoved=false; dragPrev={x:e.clientX,y:e.clientY}; renderer.domElement.classList.add('dragging'); });
+renderer.domElement.addEventListener('mousedown', e=>{ if(e.button!==0||overhead) return; if(typeof CUST!=='undefined' && (CUST.dragging || (transformControls&&transformControls.axis))) return; dragging=true; dragMoved=false; dragPrev={x:e.clientX,y:e.clientY}; renderer.domElement.classList.add('dragging'); });
 // mousemove/mouseup in CAPTURE su window: scattano PRIMA dello stopPropagation dell'InteractiveGroup
 // (che altrimenti, sul canvas, impedirebbe all'evento di arrivare a window → la rotazione non avveniva)
 addEventListener('mouseup', ()=>{ dragging=false; renderer.domElement.classList.remove('dragging'); }, true);
@@ -622,6 +674,7 @@ function makeCtx(settings){ return {
   avatar: { getWorldPosition:(t)=> playerRig.getWorldPosition(t||new THREE.Vector3()),
     get isPresentingVR(){ return renderer.xr.isPresenting || _simVR; }, thirdPerson:false },
   input: { onButton:(b,cb)=>{ const a=buttonSubs[b]; if(!a) return ()=>{}; a.push(cb); return ()=>{ const i=a.indexOf(cb); if(i>=0)a.splice(i,1);} } },
+  editing: false,   // true quando si è in modalità Editor (configurazione): il progetto può nascondere l'HUD di gioco
   settings,
   // ui minimale: il progetto dichiara il menu del visore (titolo + pulsanti fase + testi); reso nel pannello VR
   ui: { setMenu(spec){ _vrMenu = spec || null; try{ buildVrPanel(); refreshVrMesh(); }catch(e){} } },
@@ -684,7 +737,8 @@ async function loadProject(){
   applyEnv();
   const savedQ = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customQuality) || readLocalQuality();
   if(savedQ){ QUALITY = Math.max(1, Math.min(3, savedQ|0)); applyQuality(); }
-  ctx = makeCtx(settings);
+  CUST.edits = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.customEdits) || readLocalEdits() || defaultEdits();   // edit di posizionamento (gizmo)
+  ctx = makeCtx(settings); ctx.editing = EDIT && !previewMode;
   mod = await import(/* @vite-ignore */ ASSET_BASE + (manifest.entry||'entry.js'));
   if(typeof mod.createScene!=='function') throw new Error('entry.js non esporta createScene');
   _menuButton = (projectRecord && projectRecord.sceneConfig && projectRecord.sceneConfig.vrMenuButton) || 'menu';
@@ -712,6 +766,7 @@ async function rebuild(keepPose){
   _spawn = e;   // memorizzato per il respawn dopo una caduta nel vuoto
   if(!keepPose){ playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; groundPlayer(); }  // i cambi-impostazione NON riportano allo spawn
   $('#spawninfo').textContent = 'entrata: ['+ (e.position.map(n=>+n.toFixed(1)).join(', ')) +']';
+  try{ if(api.editables && typeof applyEdits==='function') await applyEdits(); }catch(err){ console.error('[custom] applyEdits', err); }   // riapplica gli edit di posizionamento salvati
 }
 
 // ─────────── editor ridotto ───────────
@@ -769,6 +824,7 @@ function readLocalEnv(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'
 function readLocalQuality(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customQuality; }catch{ return null; } }
 async function doSave(){
   const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), customQuality: QUALITY, vrMenuButton:_menuButton };
+  if(CUST.edits) payload.customEdits = CUST.edits;     // posizioni/rimozioni/aggiunte dal gizmo
   if(_spawnOverride) payload.customSpawn=_spawnOverride;
   if(SLUG){
     const sc = Object.assign({version:1}, (projectRecord&&projectRecord.sceneConfig)||{}, { custom:true, customEntry: manifest.entry||'entry.js' }, payload);
@@ -796,6 +852,10 @@ function setMode(preview){
   previewMode = preview;
   document.body.classList.toggle('play-mode', preview);     // per il layout della UI (radar a destra in play)
   $('#editor').classList.toggle('hidden', preview);          // sidebar di configurazione: solo in EDITOR
+  $('#medit').classList.toggle('hidden', preview);           // gerarchia modelli: solo in EDITOR
+  $('#ed-hideui').style.display = preview ? 'none' : 'inline-flex';
+  if(typeof ctx!=='undefined' && ctx) ctx.editing = EDIT && !preview;   // il progetto nasconde l'HUD di gioco in editor
+  if(preview && typeof deselect==='function') deselect();    // entrando in anteprima: stacca il gizmo
   const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
   if(!preview){ if(thirdPerson) toggleThirdPerson(); if(overhead) setOverhead(false); }  // tornando in editor → 1ª persona
   if(_bEd) _bEd.classList.toggle('on', !preview);
@@ -803,13 +863,154 @@ function setMode(preview){
 }
 function buildTopbar(){
   const tb=$('#topbar'), sn=$('#scene-nav');
-  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; return; }
+  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; return; }
   _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
   _bPv=document.createElement('button'); _bPv.textContent='▶ Anteprima';
   _bEd.onclick=()=>setMode(false); _bPv.onclick=()=>setMode(true);
   tb.append(_bEd,_bPv);
   setMode(false);   // si parte in EDITOR
 }
+
+// ═══════════ EDITOR MODELLI — gizmo · gerarchia · aggiungi/elimina (mirror dell'editor standard) ═══════════
+const CUST = { list: [], sel: null, dragging: false, mode: 'translate', edits: null, uiHidden: false };
+function defaultEdits(){ return { transforms:{}, removed:[], added:[], seq:0 }; }
+function readLocalEdits(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customEdits; }catch{ return null; } }
+const _r4 = v => +(+v).toFixed(4);
+function catalogLabel(key){ const c=((api&&api.addCatalog)||[]).find(x=>x.key===key); return c?c.label:key; }
+
+const transformControls = new TransformControls(viewCam(), renderer.domElement);
+transformControls.setSize(0.9); transformControls.setMode('translate');
+const _gizmoHelper = transformControls.getHelper ? transformControls.getHelper() : transformControls;
+scene.add(_gizmoHelper);
+transformControls.addEventListener('dragging-changed', e=>{
+  CUST.dragging = e.value;
+  if(orbit) orbit.enabled = !e.value;                       // in vista aerea: non orbitare mentre trascini il gizmo
+  if(!e.value && CUST.sel){ writeTransform(CUST.sel); markDirty(); }
+});
+transformControls.addEventListener('objectChange', ()=>{ if(CUST.sel) fillInspectorFields(CUST.sel); });
+
+function applyTransform(obj,t){ if(!t)return; if(t.p)obj.position.fromArray(t.p); if(t.r)obj.rotation.set(t.r[0],t.r[1],t.r[2]); if(t.s)obj.scale.fromArray(t.s); }
+function writeTransform(en){ const o=en.object; CUST.edits.transforms[en.id]={ p:o.position.toArray().map(_r4), r:[o.rotation.x,o.rotation.y,o.rotation.z].map(_r4), s:o.scale.toArray().map(_r4) }; }
+
+async function applyEdits(){
+  CUST.sel=null; transformControls.detach(); CUST.list=[];
+  const eds = CUST.edits || (CUST.edits=defaultEdits());
+  for(const e of (api.editables||[])){
+    e.object.userData.editId=e.id;
+    const removed = eds.removed.includes(e.id); e.object.visible=!removed;
+    if(!removed) applyTransform(e.object, eds.transforms[e.id]);
+    CUST.list.push({ id:e.id, object:e.object, label:e.label, kind:e.kind, added:false, removed });
+  }
+  for(const a of (eds.added||[])){
+    if(!api.createEditable) break;
+    let obj; try{ obj=await api.createEditable(a.key); }catch(err){ console.error(err); }
+    if(!obj) continue;
+    obj.userData.editId=a.uid; api.root.add(obj); applyTransform(obj, eds.transforms[a.uid]);
+    CUST.list.push({ id:a.uid, object:obj, label:catalogLabel(a.key), kind:a.key, added:true, removed:false });
+  }
+  buildInspector(); refreshHierarchy();
+}
+
+function refreshHierarchy(){
+  const box=$('#me-list'); if(!box) return; box.innerHTML='';
+  CUST.list.forEach(en=>{
+    const row=document.createElement('div'); row.className='me-row'+(en===CUST.sel?' sel':'')+(en.added?' added':'');
+    if(en.removed) row.style.opacity='0.45';
+    row.innerHTML=`<span class="me-dot"></span><span class="me-nm">${en.label}${en.added?' (nuovo)':''}${en.removed?' — rimosso':''}</span>`;
+    const gb=document.createElement('button'); gb.className='me-goto'; gb.textContent=en.removed?'↺':'⌖'; gb.title=en.removed?'Ripristina':'Inquadra';
+    gb.addEventListener('click',ev=>{ ev.stopPropagation(); en.removed?restoreEntry(en):focusEntry(en); });
+    row.appendChild(gb);
+    row.addEventListener('click',()=>{ if(!en.removed) selectEntry(en); });
+    box.appendChild(row);
+  });
+  const add=$('#me-add'); if(add && !add._built){ add._built=true; add.innerHTML='';
+    ((api&&api.addCatalog)||[]).forEach(c=>{ const b=document.createElement('button'); b.textContent=c.label; b.addEventListener('click',()=>addModel(c.key)); add.appendChild(b); });
+  }
+}
+
+function buildInspector(){
+  const ins=$('#me-insp'); if(!ins) return;
+  if(!CUST.sel){ ins.className='empty'; ins.textContent='Clicca un oggetto nella scena o nella lista per selezionarlo, poi usa il gizmo per spostarlo/ruotarlo/scalarlo.'; return; }
+  ins.className='';
+  const modes=[['translate','✥ Sposta'],['rotate','⟳ Ruota'],['scale','⤢ Scala']];
+  ins.innerHTML=`<div class="mi-name">${CUST.sel.label}</div>
+    <div class="mi-modes">${modes.map(([m,l])=>`<button data-m="${m}" class="${m===CUST.mode?'on':''}">${l}</button>`).join('')}</div>
+    <div class="tr-row"><span class="tr-lbl">Pos</span><span class="ax x">X</span><input data-c="px"><span class="ax y">Y</span><input data-c="py"><span class="ax z">Z</span><input data-c="pz"></div>
+    <div class="tr-row"><span class="tr-lbl">Rot</span><span class="ax y">Y°</span><input data-c="ry"></div>
+    <div class="tr-row"><span class="tr-lbl">Scala</span><span class="ax x">×</span><input data-c="sc"></div>
+    <button class="mi-del">🗑 Elimina</button>`;
+  ins.querySelectorAll('.mi-modes button').forEach(b=> b.addEventListener('click',()=>setGizmoMode(b.dataset.m)));
+  ins.querySelector('.mi-del').addEventListener('click', deleteSel);
+  ins.querySelectorAll('input').forEach(inp=> inp.addEventListener('change',()=>onInspectorEdit(inp.dataset.c, parseFloat(inp.value))));
+  fillInspectorFields(CUST.sel);
+}
+function fillInspectorFields(en){ const ins=$('#me-insp'); if(!ins||ins.className==='empty')return; const o=en.object;
+  const set=(c,v,d)=>{ const e=ins.querySelector(`[data-c="${c}"]`); if(e&&document.activeElement!==e) e.value=(+v).toFixed(d); };
+  set('px',o.position.x,2);set('py',o.position.y,2);set('pz',o.position.z,2);
+  set('ry',THREE.MathUtils.radToDeg(o.rotation.y),0); set('sc',o.scale.x,3);
+}
+function onInspectorEdit(c,v){ if(!CUST.sel||isNaN(v))return; const o=CUST.sel.object;
+  if(c==='px')o.position.x=v; else if(c==='py')o.position.y=v; else if(c==='pz')o.position.z=v;
+  else if(c==='ry')o.rotation.y=THREE.MathUtils.degToRad(v); else if(c==='sc')o.scale.setScalar(v);
+  writeTransform(CUST.sel); markDirty();
+}
+function selectEntry(en){ CUST.sel=en; transformControls.camera=viewCam(); transformControls.attach(en.object); transformControls.setMode(CUST.mode); _gizmoHelper.visible=!CUST.uiHidden; buildInspector(); refreshHierarchy(); }
+function deselect(){ CUST.sel=null; transformControls.detach(); buildInspector(); refreshHierarchy(); }
+function setGizmoMode(m){ CUST.mode=m; transformControls.setMode(m); buildInspector(); }
+function focusEntry(en){ selectEntry(en); const p=new THREE.Vector3(); en.object.getWorldPosition(p);
+  if(overhead && orbit && overheadCam){ orbit.target.copy(p); overheadCam.position.set(p.x,p.y+120,p.z+120); orbit.update(); } }
+async function addModel(key){
+  if(!api.createEditable){ toast('Aggiunta non supportata'); return; }
+  const uid=key+'__'+(CUST.edits.seq=(CUST.edits.seq||0)+1);
+  let obj; try{ obj=await api.createEditable(key); }catch(e){ console.error(e); }
+  if(!obj){ toast('Modello non disponibile'); return; }
+  obj.userData.editId=uid; api.root.add(obj);
+  const g=groundInFront(); obj.position.x=g.x; obj.position.z=g.z;
+  if(g.y!=null){ const min=new THREE.Box3().setFromObject(obj).min.y; obj.position.y += (g.y-min); }
+  CUST.edits.added.push({uid,key}); writeTransform({id:uid,object:obj});
+  const en={ id:uid, object:obj, label:catalogLabel(key), kind:key, added:true, removed:false };
+  CUST.list.push(en); markDirty(); selectEntry(en); toast('Aggiunto: '+catalogLabel(key));
+}
+function deleteSel(){ const en=CUST.sel; if(!en)return;
+  if(en.added){ if(en.object.parent)en.object.parent.remove(en.object); CUST.edits.added=CUST.edits.added.filter(a=>a.uid!==en.id); CUST.list=CUST.list.filter(x=>x!==en); }
+  else { en.removed=true; en.object.visible=false; if(!CUST.edits.removed.includes(en.id))CUST.edits.removed.push(en.id); }
+  delete CUST.edits.transforms[en.id]; deselect(); markDirty();
+}
+function restoreEntry(en){ en.removed=false; en.object.visible=true; CUST.edits.removed=CUST.edits.removed.filter(id=>id!==en.id); markDirty(); refreshHierarchy(); }
+
+const _gv1=new THREE.Vector3(), _gv2=new THREE.Vector3(), _gdown=new THREE.Vector3(0,-1,0), _gray=new THREE.Raycaster();
+function groundInFront(){ const cam=viewCam(); cam.getWorldPosition(_gv1); cam.getWorldDirection(_gv2); _gv2.y=0; if(_gv2.lengthSq()<1e-4)_gv2.set(0,0,-1); _gv2.normalize();
+  const tx=_gv1.x+_gv2.x*12, tz=_gv1.z+_gv2.z*12; let y=null;
+  if(colliders.length){ _gray.set(new THREE.Vector3(tx,300,tz),_gdown); _gray.far=600; const h=_gray.intersectObjects(colliders,true)[0]; if(h)y=h.point.y; }
+  return { x:tx, z:tz, y };
+}
+
+// selezione cliccando l'oggetto nella scena (solo in editor)
+const _selRay=new THREE.Raycaster();
+function editorActive(){ return EDIT && !previewMode && !CUST.uiHidden && api && !!api.editables; }
+renderer.domElement.addEventListener('click', e=>{
+  if(!editorActive() || dragMoved || CUST.dragging || transformControls.axis) return;
+  e.stopPropagation();   // niente attivazione interagibili in editor
+  const r=renderer.domElement.getBoundingClientRect();
+  _selRay.setFromCamera({ x:((e.clientX-r.left)/r.width)*2-1, y:-((e.clientY-r.top)/r.height)*2+1 }, viewCam());
+  const hit=_selRay.intersectObjects(CUST.list.filter(en=>!en.removed).map(en=>en.object), true)[0];
+  if(hit){ let o=hit.object; while(o && !o.userData.editId) o=o.parent; const en=o&&CUST.list.find(x=>x.object===o); if(en){ selectEntry(en); return; } }
+  deselect();
+}, true);
+
+function toggleHideUI(force){ CUST.uiHidden=(force!=null)?force:!CUST.uiHidden;
+  document.body.classList.toggle('ed-hidden', CUST.uiHidden);
+  _gizmoHelper.visible=!CUST.uiHidden && !!CUST.sel;
+  const hb=$('#ed-hideui span'); if(hb) hb.textContent=CUST.uiHidden?'Mostra UI':'Nascondi UI';
+}
+$('#ed-hideui').addEventListener('click', ()=>toggleHideUI());
+addEventListener('keydown', e=>{ if(!EDIT) return; const t=e.target; if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;
+  if(e.code==='KeyH'){ toggleHideUI(); return; }
+  if(previewMode||CUST.uiHidden) return;
+  if(e.code==='KeyG') setGizmoMode('translate'); else if(e.code==='KeyR') setGizmoMode('rotate'); else if(e.code==='KeyB') setGizmoMode('scale');
+  else if(e.code==='Escape') deselect();
+  else if((e.code==='Delete'||e.code==='Backspace')&&CUST.sel){ e.preventDefault(); deleteSel(); }
+});
 
 // ─────────── loop ───────────
 let _last=0,_frames=0,_acc=0,_fps=0;
@@ -818,6 +1019,7 @@ renderer.setAnimationLoop(ts=>{
   // tutto il pre-render in try/catch: un errore NON deve mai congelare la scena (render sempre eseguito)
   try{
     moveAvatar(dt); vrLocomotion(dt); if(renderer.xr.isPresenting) updateTeleport();
+    if(CUST.sel) transformControls.camera = viewCam();   // il gizmo segue la vista attiva (aerea/1ª/3ª persona)
     if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
       if(api.update){ try{ api.update(dt,_time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e);} }
       updateInteractables(_time.elapsed); }
