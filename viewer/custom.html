@@ -193,7 +193,14 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
 renderer.xr.enabled = true;
 $('#app').appendChild(renderer.domElement);
-$('#vrbtn').appendChild(VRButton.createButton(renderer));
+// VR button SOLO su browser da visore (come l'editor standard): su desktop non serve e non appare
+(async()=>{ try{
+  if(!('xr' in navigator)) return;
+  const ok = await navigator.xr?.isSessionSupported?.('immersive-vr').catch(()=>false);
+  if(!ok) return;
+  if(!/OculusBrowser|Quest|Pico|Wolvic|VR/i.test(navigator.userAgent)) return;
+  $('#vrbtn').appendChild(VRButton.createButton(renderer));
+}catch(e){} })();
 const hemi = new THREE.HemisphereLight(0xdfeeff, 0x44566b, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.0); sun.position.set(40, 80, 30);
 sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
@@ -646,6 +653,7 @@ if($('#vrp-pub'))  $('#vrp-pub').addEventListener('click', ()=> doPublish().catc
 let previewMode = false, _bEd = null, _bPv = null;
 function setMode(preview){
   previewMode = preview;
+  document.body.classList.toggle('play-mode', preview);     // per il layout della UI (radar a destra in play)
   $('#editor').classList.toggle('hidden', preview);          // sidebar di configurazione: solo in EDITOR
   const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
   if(!preview){ if(thirdPerson) toggleThirdPerson(); if(overhead) setOverhead(false); }  // tornando in editor → 1ª persona
@@ -654,7 +662,7 @@ function setMode(preview){
 }
 function buildTopbar(){
   const tb=$('#topbar'), sn=$('#scene-nav');
-  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); previewMode=true; if(sn) sn.style.display='flex'; return; }
+  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; return; }
   _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
   _bPv=document.createElement('button'); _bPv.textContent='▶ Anteprima';
   _bEd.onclick=()=>setMode(false); _bPv.onclick=()=>setMode(true);
