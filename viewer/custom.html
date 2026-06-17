@@ -416,7 +416,7 @@ function groundPlayer(){ const fy=floorUnder(); if(fy!=null) playerRig.position.
 let thirdPerson=false, overhead=false, followCam=null, overheadCam=null, orbit=null;
 const AVATAR_URL='avatar/Xbot.glb';
 const avatar={root:null,mixer:null,actions:{},current:'',loading:false};
-const _tpHead=new THREE.Vector3(), _tpFwd=new THREE.Vector3(), _tpPrev=new THREE.Vector3();
+const _tpHead=new THREE.Vector3(), _tpFwd=new THREE.Vector3(), _tpPrev=new THREE.Vector3(); let _tpYaw=0;
 const OVERHEAD_CTR=new THREE.Vector3(-78,4,-120);   // centro area operativa (banchina/gru/nave) — target FISSO della vista aerea
 function viewCam(){ if(renderer.xr.isPresenting) return camera; if(overhead&&overheadCam) return overheadCam; if(thirdPerson&&followCam) return followCam; return camera; }
 function setAvatarAnim(n){ if(!avatar.mixer||avatar.current===n||!avatar.actions[n]) return; const p=avatar.actions[avatar.current], x=avatar.actions[n]; x.enabled=true; x.reset().play(); if(p&&p!==x) x.crossFadeFrom(p,0.22,true); avatar.current=n; }
@@ -433,7 +433,7 @@ function navBtns(){ const a=$('#nav-aerial'), p=$('#nav-person'); if(a)a.classLi
 function toggleThirdPerson(){ if(renderer.xr.isPresenting){ toast('In VR la visuale è in prima persona'); return; }
   if(overhead) setOverhead(false);
   thirdPerson=!thirdPerson;
-  if(thirdPerson){ if(!followCam) followCam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,4000); loadAvatar(); camera.getWorldPosition(_tpPrev); if(avatar.root)avatar.root.rotation.y=playerRig.rotation.y+Math.PI; }
+  if(thirdPerson){ if(!followCam) followCam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,4000); loadAvatar(); camera.getWorldPosition(_tpPrev); _tpYaw=playerRig.rotation.y+Math.PI; if(avatar.root)avatar.root.rotation.y=_tpYaw; }
   if(avatar.root) avatar.root.visible=thirdPerson; navBtns();
 }
 function setOverhead(on){
@@ -462,7 +462,12 @@ function updateNav(dt){
   const dx=_tpHead.x-_tpPrev.x, dz=_tpHead.z-_tpPrev.z; const speed=Math.hypot(dx,dz)/Math.max(dt,1e-4); _tpPrev.copy(_tpHead);
   if(avatar.root){   // l'avatar (Xbot ~3MB) può non essere ancora caricato: protezione
     avatar.root.position.set(_tpHead.x,_tpHead.y-EYE,_tpHead.z);
-    avatar.root.rotation.y = playerRig.rotation.y + Math.PI;   // l'avatar GUARDA dove guardi tu: trascinando ne ruoti la direzione (camera dietro, rigida)
+    // orientamento avatar: se cammina guarda la DIREZIONE DI MOVIMENTO (niente scivolata obliqua in W+A/D);
+    // se fermo guarda dove guardi tu (così trascinando ne ruoti comunque la direzione). Con smoothing.
+    const target = (speed > 0.3) ? Math.atan2(dx, dz) : (playerRig.rotation.y + Math.PI);
+    let d = target - _tpYaw; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
+    _tpYaw += d * Math.min(1, dt*12);
+    avatar.root.rotation.y = _tpYaw;
     setAvatarAnim(speed>6?'run':(speed>0.5?'walk':'idle')); if(avatar.mixer) avatar.mixer.update(dt);
   }
   camera.getWorldDirection(_tpFwd); let dist=3.4;
