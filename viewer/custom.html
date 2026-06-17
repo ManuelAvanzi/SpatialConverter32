@@ -413,6 +413,26 @@ function openMenu(){
 function closeMenu(){ if (editorMesh) editorMesh.visible = false; _menuOpen = false; }
 function toggleMenu(){ if (_menuOpen) closeMenu(); else openMenu(); }
 
+// ── feedback sonoro: "click" sintetico (Web Audio, nessun file) sui pulsanti del pannello VR ──
+// Suona su PC e in sessione VR (l'AudioContext esce dagli altoparlanti del visore). Si avvia/riprende al primo gesto.
+let _audioCtx = null;
+function playClick(soft){
+  try{
+    if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(_audioCtx.state === 'suspended') _audioCtx.resume();
+    const a=_audioCtx, t=a.currentTime;
+    const o=a.createOscillator(), g=a.createGain();
+    o.type='square'; o.frequency.setValueAtTime(soft ? 540 : 880, t); o.frequency.exponentialRampToValueAtTime(soft ? 360 : 600, t+0.05);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(soft ? 0.10 : 0.16, t+0.004); g.gain.exponentialRampToValueAtTime(0.0001, t+0.06);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.07);
+  }catch(e){}
+}
+// un solo listener delegato (capture) sul pannello: cattura il click PRIMA che il rebuild rimuova il bottone
+document.getElementById('vrpanel').addEventListener('click', e=>{
+  const b=e.target.closest('button'); const chk=e.target.matches('input[type=checkbox]');
+  if(b || chk) playClick(b && b.classList.contains('vrp-chip'));   // chip = click "soft", pulsanti azione = click pieno
+}, true);
+
 // ── LOCOMOZIONE VR: stick sx = muovi · stick dx = rotazione a scatti · A/X (basso) = salto/doppio salto · B/Y (alto) = menu ──
 const _hdir=new THREE.Vector3(), _hright=new THREE.Vector3(), _UP=new THREE.Vector3(0,1,0);
 const _before=new THREE.Vector3(), _after=new THREE.Vector3();
