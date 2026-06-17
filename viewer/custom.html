@@ -153,6 +153,29 @@
   body.ed-hidden #editor, body.ed-hidden #topbar, body.ed-hidden #scene-nav,
   body.ed-hidden #prompt, body.ed-hidden #cross, body.ed-hidden #vrbtn{display:none !important}
   body.ed-hidden #ed-hideui{background:rgba(74,163,255,.25);border-color:rgba(74,163,255,.6);color:#cfe6ff}
+  /* ＋ contenuti visitatore (play) — come i progetti standard */
+  #add-fab{position:fixed;right:18px;bottom:18px;z-index:40;display:none;width:52px;height:52px;border-radius:50%;cursor:pointer;
+    border:none;background:var(--acc);color:#04111f;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+  #add-fab svg{width:26px;height:26px}
+  #add-menu{position:fixed;right:18px;bottom:80px;z-index:41;display:none;width:240px;background:var(--pan);backdrop-filter:blur(10px);
+    border:1px solid var(--bord);border-radius:12px;padding:6px;box-sizing:border-box}
+  #add-menu.open{display:block}
+  #add-menu .am-row{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:#dfeaf6}
+  #add-menu .am-row:hover{background:rgba(255,255,255,.08)}
+  #add-menu .am-row svg{width:18px;height:18px;color:var(--acc);flex:none}
+  #add-menu .am-badge{margin-left:auto;font-size:10px;color:var(--mut);background:rgba(255,255,255,.06);border-radius:6px;padding:2px 6px}
+  #uo-list-btn{position:fixed;right:80px;bottom:18px;z-index:40;display:none;width:44px;height:44px;border-radius:12px;cursor:pointer;
+    border:1px solid var(--bord);background:rgba(10,16,26,.92);color:var(--txt);align-items:center;justify-content:center}
+  #uo-list-btn svg{width:20px;height:20px}
+  #uo-list{position:fixed;right:18px;bottom:130px;z-index:41;width:260px;max-height:50vh;overflow:auto;display:none;
+    background:var(--pan);backdrop-filter:blur(10px);border:1px solid var(--bord);border-radius:12px;padding:12px}
+  #uo-list.open{display:block}
+  #uo-list h4{margin:0 0 9px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  #uo-list .uol-empty{font-size:12px;color:var(--mut);text-align:center;padding:10px}
+  #uo-list .uol-row{display:flex;align-items:center;gap:8px;padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.06);border-radius:6px;cursor:pointer;font-size:13px}
+  #uo-list .uol-row:hover{background:rgba(255,255,255,.06)}
+  #uo-list .uol-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #uo-list .uol-del{flex:none;cursor:pointer;border:1px solid rgba(255,60,60,.4);background:rgba(255,60,60,.16);color:#ff8a8a;border-radius:6px;padding:3px 8px;font-size:12px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script type="importmap">
@@ -244,6 +267,17 @@
 <div id="prompt"><span class="k">F</span> · <span id="prompttxt"></span></div>
 <div id="toast"></div>
 <div id="vrbtn"></div>
+
+<!-- ＋ contenuti del visitatore (come i progetti standard): in play ognuno aggiunge i propri contenuti -->
+<button id="add-fab" title="Aggiungi un contenuto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+<div id="add-menu">
+  <div class="am-row" data-add="model"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 8z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Modello 3D<span class="am-badge">GLB</span></div>
+  <div class="am-row" data-add="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Immagine<span class="am-badge">JPG/PNG</span></div>
+</div>
+<button id="uo-list-btn" title="I miei contenuti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
+<div id="uo-list"><h4>I miei contenuti</h4><div id="uo-list-body"></div></div>
+<input type="file" id="uo-in-model" accept=".glb,.gltf,model/gltf-binary" style="display:none">
+<input type="file" id="uo-in-image" accept="image/*" style="display:none">
 
 <script type="module">
 import * as THREE from 'three';
@@ -767,6 +801,7 @@ async function loadProject(){
   setProgress(98,'Quasi pronto…');
   hideLoader();
   enableVR();   // SOLO ora la scena è pronta → mostra "Entra in VR" e abilita la sessione immersiva
+  try{ await initUO(); }catch(e){ console.error('[UO] init', e); }   // carica i contenuti del visitatore (＋)
 }
 async function rebuild(keepPose){
   ctx.time=_time;
@@ -881,7 +916,9 @@ function setMode(preview){
   $('#medit').classList.toggle('hidden', preview);           // gerarchia modelli: solo in EDITOR
   $('#ed-hideui').style.display = preview ? 'none' : 'inline-flex';
   if(typeof ctx!=='undefined' && ctx) ctx.editing = EDIT && !preview;   // il progetto nasconde l'HUD di gioco in editor
-  if(preview && typeof deselect==='function') deselect();    // entrando in anteprima: stacca il gizmo
+  if(preview && typeof deselect==='function') deselect();    // entrando in anteprima: stacca il gizmo dell'editor
+  if(!preview && typeof uoDeselect==='function') uoDeselect();   // entrando in editor: stacca il gizmo dei contenuti visitatore
+  if(typeof uoShowFab==='function') uoShowFab(preview);          // il ＋ contenuti è per il PLAY (visitatore)
   const sn = $('#scene-nav'); if(sn) sn.style.display = preview ? 'flex' : 'none';  // nav avatar/aerea: solo in ANTEPRIMA
   // EDITOR → camera ORBITALE libera (come l'editor standard: orbita/zoom/pan per muoverti e posizionare); ANTEPRIMA → giocatore in 1ª persona
   if(!preview){ if(thirdPerson) toggleThirdPerson(); if(!overhead) setOverhead(true); }
@@ -891,7 +928,7 @@ function setMode(preview){
 }
 function buildTopbar(){
   const tb=$('#topbar'), sn=$('#scene-nav');
-  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; return; }
+  if(!EDIT){ tb.style.display='none'; $('#editor').classList.add('hidden'); $('#medit').classList.add('hidden'); $('#ed-hideui').style.display='none'; previewMode=true; document.body.classList.add('play-mode'); if(sn) sn.style.display='flex'; if(typeof uoShowFab==='function') uoShowFab(true); return; }
   const _bExit=document.createElement('button'); _bExit.textContent='← Esci'; _bExit.title='Esci dall\'editor e torna alla dashboard';
   _bExit.onclick=()=>{ if(_dirty && !confirm('Ci sono modifiche non salvate. Uscire comunque?')) return; location.href='admin.html'; };
   _bEd=document.createElement('button'); _bEd.textContent='✏ Editor';
@@ -915,7 +952,7 @@ scene.add(_gizmoHelper);
 transformControls.addEventListener('dragging-changed', e=>{
   CUST.dragging = e.value;
   if(orbit) orbit.enabled = !e.value;                       // in vista aerea: non orbitare mentre trascini il gizmo
-  if(!e.value && CUST.sel){ writeTransform(CUST.sel); markDirty(); }
+  if(!e.value){ if(CUST.sel){ writeTransform(CUST.sel); markDirty(); } if(typeof UO!=='undefined' && UO.sel){ uoSave(); } }
 });
 transformControls.addEventListener('objectChange', ()=>{ if(CUST.sel) fillInspectorFields(CUST.sel); });
 
@@ -1066,6 +1103,62 @@ addEventListener('keydown', e=>{ if(!EDIT) return; const t=e.target; if(t&&/INPU
   else if((e.code==='Delete'||e.code==='Backspace')&&CUST.sel){ e.preventDefault(); deleteSel(); }
 });
 
+// ═══════════ "+" CONTENUTI DEL VISITATORE (oggetti utente) — come i progetti standard ═══════════
+// In PLAY (link visitatore o Anteprima) ognuno aggiunge i PROPRI contenuti col ＋; salvati nel suo browser (localStorage + IndexedDB).
+const UO = { list: [], seq: 0, sel: null };
+function UOK(){ return 'mr-uo::'+(SLUG||DEV||'?'); }
+function uoIdb(){ return new Promise((res,rej)=>{ const rq=indexedDB.open('mr-uo-files',1); rq.onupgradeneeded=()=>rq.result.createObjectStore('files'); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
+async function uoPut(k,b){ const db=await uoIdb(); return new Promise((res,rej)=>{ const tx=db.transaction('files','readwrite'); tx.objectStore('files').put(b,k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+async function uoGet(k){ const db=await uoIdb(); return new Promise((res,rej)=>{ const rq=db.transaction('files').objectStore('files').get(k); rq.onsuccess=()=>res(rq.result||null); rq.onerror=()=>rej(rq.error); }); }
+async function uoDelFile(k){ try{ const db=await uoIdb(); db.transaction('files','readwrite').objectStore('files').delete(k); }catch{} }
+async function uoResolveSrc(src){ if(!src)return null; if(src.startsWith('idb:')){ const b=await uoGet(src.slice(4)); return b?URL.createObjectURL(b):null; } return src; }
+function uoSpawnPose(){ const cam=viewCam(); const head=cam.getWorldPosition(new THREE.Vector3()); const dir=cam.getWorldDirection(new THREE.Vector3()); dir.y=0; if(dir.lengthSq()<1e-4)dir.set(0,0,-1); dir.normalize();
+  const p=head.clone().addScaledVector(dir,3); let y=Math.max(0.05, head.y-1.6);
+  if(colliders.length){ const rc=new THREE.Raycaster(new THREE.Vector3(p.x,p.y+200,p.z), new THREE.Vector3(0,-1,0)); rc.far=600; const h=rc.intersectObjects(colliders,true)[0]; if(h)y=h.point.y; }
+  return { pos:[p.x,y,p.z], rot:[0, Math.atan2(head.x-p.x, head.z-p.z), 0], scale:[1,1,1] }; }
+function uoSerialize(){ return UO.list.map(o=>({ id:o.id, type:o.type, name:o.name, src:o.src,
+  pos:o.group?o.group.position.toArray():(o.pos||[0,0,0]), rot:o.group?[o.group.rotation.x,o.group.rotation.y,o.group.rotation.z]:[0,0,0], scale:o.group?o.group.scale.toArray():[1,1,1] })); }
+function uoSave(){ try{ localStorage.setItem(UOK(), JSON.stringify(uoSerialize())); }catch(e){ console.error(e); } renderUoList(); }
+async function addUO(data, fresh){
+  const o={ id:data.id||('uo'+(UO.seq++)+'_'+data.type), type:data.type, name:data.name||data.type, src:data.src||null, group:null, meshes:[] };
+  const g=new THREE.Group(); g.userData.uo=o; o.group=g; g.position.fromArray(data.pos||[0,1,0]); if(data.rot)g.rotation.set(data.rot[0],data.rot[1],data.rot[2]); if(data.scale)g.scale.fromArray(data.scale); scene.add(g);
+  UO.list.push(o);
+  try{ if(o.type==='image') await buildUoImage(o); else if(o.type==='model') await buildUoModel(o); }catch(e){ console.error('[UO] build', e); }
+  o.meshes=[]; g.traverse(m=>{ if(m.isMesh) o.meshes.push(m); });
+  if(fresh){ uoSave(); uoSelect(o); }
+  renderUoList(); return o;
+}
+async function buildUoImage(o){ const url=await uoResolveSrc(o.src); if(!url)return; const tex=await new Promise((res,rej)=> new THREE.TextureLoader().load(url,res,undefined,rej)).catch(()=>null); if(!tex)return; tex.colorSpace=THREE.SRGBColorSpace;
+  const ar=(tex.image && tex.image.width/tex.image.height)||1.5, h=2.2, w=h*ar;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tex, side:THREE.DoubleSide, transparent:true})); m.position.y=h/2+0.1; o.group.add(m); }
+async function buildUoModel(o){ const url=await uoResolveSrc(o.src); if(!url)return; const gltf=await _loader.loadAsync(url); const m=gltf.scene;
+  const s=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); m.scale.setScalar(2/Math.max(s.x,s.y,s.z,0.001));
+  m.position.y -= new THREE.Box3().setFromObject(m).min.y; m.traverse(x=>{ if(x.isMesh){x.castShadow=true;x.receiveShadow=true;} }); o.group.add(m); }
+function removeUO(o){ if(UO.sel===o){ transformControls.detach(); UO.sel=null; } if(o.group){ scene.remove(o.group);
+    o.group.traverse(m=>{ if(m.geometry)m.geometry.dispose(); if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(mm=>{ if(mm.map)mm.map.dispose(); mm.dispose(); }); }); }
+  if(o.src && o.src.startsWith('idb:')) uoDelFile(o.src.slice(4)); const i=UO.list.indexOf(o); if(i>=0)UO.list.splice(i,1); uoSave(); }
+function uoSelect(o){ if(!o.group)return; UO.sel=o; if(typeof CUST!=='undefined')CUST.sel=null; transformControls.camera=viewCam(); transformControls.attach(o.group); transformControls.setMode('translate'); }
+function uoDeselect(){ if(UO.sel){ transformControls.detach(); UO.sel=null; } }
+function renderUoList(){ const body=$('#uo-list-body'), btn=$('#uo-list-btn'); if(!body)return;
+  if(btn) btn.style.display = (UO.list.length && previewMode) ? 'flex' : 'none';
+  if(!UO.list.length){ body.innerHTML='<div class="uol-empty">Nessun contenuto. Aggiungilo col ＋.</div>'; $('#uo-list').classList.remove('open'); return; }
+  body.innerHTML='';
+  UO.list.forEach(o=>{ const row=document.createElement('div'); row.className='uol-row';
+    row.innerHTML='<span class="uol-nm"></span><button class="uol-del" title="Elimina">✕</button>'; row.querySelector('.uol-nm').textContent=o.name;
+    row.querySelector('.uol-del').onclick=ev=>{ ev.stopPropagation(); removeUO(o); };
+    row.addEventListener('click',()=> uoSelect(o)); body.appendChild(row); }); }
+async function uoAddFile(type, file){ if(!file)return; if(file.size>16*1024*1024){ toast('File troppo grande (max ~16 MB)'); return; }
+  const key='f'+(UO.seq)+'_'+(file.name||'').replace(/[^a-z0-9.]/gi,'').slice(-20); try{ await uoPut(key,file); }catch(e){ console.error(e); toast('Salvataggio fallito'); return; }
+  await addUO(Object.assign({ type, name:file.name.replace(/\.[^.]+$/,''), src:'idb:'+key }, uoSpawnPose()), true); toast('Aggiunto: '+file.name); }
+function uoShowFab(show){ const f=$('#add-fab'); if(f) f.style.display=show?'flex':'none'; if(!show){ $('#add-menu').classList.remove('open'); $('#uo-list').classList.remove('open'); } renderUoList(); }
+if($('#add-fab')) $('#add-fab').addEventListener('click', ()=> $('#add-menu').classList.toggle('open'));
+if($('#uo-list-btn')) $('#uo-list-btn').addEventListener('click', ()=> $('#uo-list').classList.toggle('open'));
+document.querySelectorAll('#add-menu .am-row').forEach(r=> r.addEventListener('click', ()=>{ $('#add-menu').classList.remove('open');
+  const t=r.dataset.add; if(t==='model') $('#uo-in-model').click(); else if(t==='image') $('#uo-in-image').click(); }));
+if($('#uo-in-model')) $('#uo-in-model').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('model', f); });
+if($('#uo-in-image')) $('#uo-in-image').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) uoAddFile('image', f); });
+async function initUO(){ let saved=[]; try{ saved=JSON.parse(localStorage.getItem(UOK())||'[]'); }catch{} for(const d of saved){ try{ await addUO(d,false); }catch(e){console.error(e);} } renderUoList(); }
+
 // ─────────── loop ───────────
 let _last=0,_frames=0,_acc=0,_fps=0;
 renderer.setAnimationLoop(ts=>{
@@ -1073,7 +1166,7 @@ renderer.setAnimationLoop(ts=>{
   // tutto il pre-render in try/catch: un errore NON deve mai congelare la scena (render sempre eseguito)
   try{
     moveAvatar(dt); vrLocomotion(dt); if(renderer.xr.isPresenting) updateTeleport();
-    if(CUST.sel) transformControls.camera = viewCam();   // il gizmo segue la vista attiva (aerea/1ª/3ª persona)
+    if(CUST.sel || UO.sel) transformControls.camera = viewCam();   // il gizmo segue la vista attiva (aerea/1ª/3ª persona)
     if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
       if(api.update){ try{ api.update(dt,_time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e);} }
       updateInteractables(_time.elapsed); }
