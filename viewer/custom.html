@@ -221,6 +221,7 @@
 <div id="scene-nav">
   <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button id="nav-person" title="Prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+  <button id="nav-spawn" title="Imposta qui il punto di partenza e salva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Parti da qui</span></button>
 </div>
 <div id="editor">
   <h1>Editor · progetto custom</h1>
@@ -753,6 +754,7 @@ function updateNav(dt){
 }
 if($('#nav-aerial')) $('#nav-aerial').addEventListener('click',toggleOverhead);
 if($('#nav-person')) $('#nav-person').addEventListener('click',toggleThirdPerson);
+if($('#nav-spawn')) $('#nav-spawn').addEventListener('click', setSpawnHere);
 addEventListener('keydown',e=>{ if(e.repeat) return; if(e.code==='KeyV') toggleThirdPerson(); if(e.code==='KeyO') toggleOverhead(); });
 
 // ─────────── input "menu" ───────────
@@ -867,7 +869,7 @@ async function rebuild(keepPose){
   api = newApi;
   if(!keepPose){ _time={dt:0,elapsed:0,frame:0}; ctx.time=_time; }
   scene.add(api.root); colliders=api.colliders||[]; buildInteractables(api.interactables);
-  const e=(api.entrances&&api.entrances[0])|| (savedSpawn()) || {position:[0,0,8],yaw:0};
+  const e= savedSpawn() || (api.entrances&&api.entrances[0]) || {position:[0,0,8],yaw:0};   // lo spawn salvato dall'autore ("Parti da qui"/"Usa la mia posizione") ha la PRIORITÀ sull'entrata del progetto
   _spawn = e;   // memorizzato per il respawn dopo una caduta nel vuoto
   if(!keepPose){ playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; groundPlayer(); }  // i cambi-impostazione NON riportano allo spawn
   $('#spawninfo').textContent = 'entrata: ['+ (e.position.map(n=>+n.toFixed(1)).join(', ')) +']';
@@ -960,7 +962,11 @@ function syncQualityUI(){ const r=$('#q-range'), v=$('#q-val'); if(r) r.value=QU
 if($('#q-range')) $('#q-range').addEventListener('input', e=>{ QUALITY=parseInt(e.target.value,10); $('#q-val').textContent=QUALITY_LABELS[QUALITY]; applyQuality(); markDirty(); });
 $('#usehere').addEventListener('click', ()=>{ const p=playerRig.position; _spawnOverride={position:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)],yaw:+playerRig.rotation.y.toFixed(3)}; $('#spawninfo').textContent='entrata: ['+_spawnOverride.position.join(', ')+'] (non salvata)'; markDirty(); });
 let _spawnOverride=null;
-function savedSpawn(){ if(_spawnOverride) return _spawnOverride; const sc=projectRecord&&projectRecord.sceneConfig; return sc&&sc.customSpawn||null; }
+function savedSpawn(){ if(_spawnOverride) return _spawnOverride; const sc=projectRecord&&projectRecord.sceneConfig; return (sc&&sc.customSpawn) || readLocalKey('customSpawn') || null; }
+// "Parti da qui" (barra Anteprima): cattura posizione+orientamento attuali del giocatore come punto di partenza e SALVA subito.
+function setSpawnHere(){ const p=playerRig.position; _spawnOverride={ position:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)], yaw:+playerRig.rotation.y.toFixed(3) };
+  const si=$('#spawninfo'); if(si) si.textContent='entrata: ['+_spawnOverride.position.join(', ')+']'; markDirty();
+  doSave().then(()=>toast('Punto di partenza impostato e salvato ✓')).catch(e=>toast('Impostato; salvataggio fallito: '+e.message)); }
 
 // salva / pubblica (server se SLUG, altrimenti localStorage in dev)
 function LKEY(){ return 'mr-custom::'+(SLUG||DEV); }
