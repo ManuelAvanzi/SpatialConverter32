@@ -60,6 +60,14 @@
   #scene-nav button:hover{background:rgba(255,255,255,.12)}
   #scene-nav button.on{background:rgba(74,163,255,.22);border-color:rgba(74,163,255,.6);color:var(--acc)}
   #scene-nav svg{width:15px;height:15px}
+  /* locomozione mobile: joystick movimento (sx) + prompt rotazione schermo */
+  #cust-move{position:fixed;bottom:24px;left:24px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);z-index:30;display:none;touch-action:none;-webkit-user-select:none;user-select:none}
+  #cust-move .knob{position:absolute;top:50%;left:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(74,163,255,.6);border:1px solid rgba(255,255,255,.35);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  #rotate-prompt{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(7,12,19,.97);color:#dfe8f3;text-align:center;padding:24px;font-family:"Segoe UI",system-ui,sans-serif}
+  #rotate-prompt svg{width:64px;height:64px;color:#5a9fd4;animation:rotHint 1.9s ease-in-out infinite}
+  #rotate-prompt .rp-t{font-size:18px;font-weight:600}
+  #rotate-prompt .rp-s{font-size:13px;color:#8ea2b8;max-width:280px;line-height:1.5}
+  @keyframes rotHint{0%,55%{transform:rotate(0)}80%,100%{transform:rotate(-90deg)}}
   /* schermata di caricamento (come l'editor normale): l'editor/play appare solo a scena pronta */
   #loader{position:fixed;inset:0;overflow:hidden;background:#0d0d1a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;z-index:100;color:#fff;padding-bottom:12vh;transition:opacity .5s}
   #loader-bg{position:absolute;inset:0;z-index:0;background:#0d0d1a center center / cover no-repeat;opacity:.5;transform:scale(1.04);animation:loaderKB 26s ease-in-out infinite alternate}
@@ -221,6 +229,7 @@
 <div id="scene-nav">
   <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button id="nav-person" title="Prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+  <button id="nav-setspawn" title="Imposta qui il punto di partenza del visitatore (solo editor)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1.5-1 4-1 4.5 2 7 2 4-1 4-1V4s-1.5 1-4 1-4.5-2-7-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg><span>Imposta partenza</span></button>
 </div>
 <div id="editor">
   <h1>Editor · progetto custom</h1>
@@ -294,6 +303,8 @@
 <div id="prompt"><span class="k">F</span> · <span id="prompttxt"></span></div>
 <div id="toast"></div>
 <div id="vrbtn"></div>
+<div id="cust-move"><div class="knob"></div></div>
+<div id="rotate-prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div class="rp-t">Ruota il telefono</div><div class="rp-s">Mettilo in orizzontale per un'esperienza migliore.</div></div>
 
 <!-- ＋ contenuti del visitatore (come i progetti standard): in play ognuno aggiunge i propri contenuti -->
 <button id="add-fab" title="Aggiungi un contenuto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -657,7 +668,7 @@ addEventListener('mousemove', e=>{ if(!dragging||overhead) return;
   pitch = Math.max(-1.4, Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x = pitch; }, true);
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
 const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
-let colliders=[], _vyD=0, _onGroundD=true, _fallT=0, _spawn=null, _clickTeleport=false;
+let colliders=[], _vyD=0, _onGroundD=true, _fallT=0, _spawn=null, _clickTeleport=false, _joyMX=0, _joyMZ=0, _hasTouch=false;
 function respawn(silent){ const e=_spawn||{position:[0,0,8],yaw:0}; playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; _vyD=0; _onGroundD=true; _fallT=0; _vy=0; _jumps=0; groundPlayer(); if(!silent) toast('Sei caduto — ritorno al punto di partenza'); }
 function goToSpawn(){ respawn(true); toast('Tornato al punto di partenza'); }
 // salto desktop con BARRA SPAZIATRICE (+ gravità) — come l'editor standard
@@ -674,6 +685,7 @@ function moveAvatar(dt){ if(renderer.xr.isPresenting||overhead) return;   // in 
   if(keys['KeyW']||keys['ArrowUp']) mz+=1; if(keys['KeyS']||keys['ArrowDown']) mz-=1;
   if(keys['KeyD']||keys['ArrowRight']) mx+=1; if(keys['KeyA']||keys['ArrowLeft']) mx-=1;
   if(mx||mz){ const inv=sp/Math.hypot(mx,mz); playerRig.position.addScaledVector(_fwd, mz*inv); playerRig.position.addScaledVector(_rgt, mx*inv); }
+  if(_joyMX||_joyMZ){ playerRig.position.addScaledVector(_fwd, _joyMZ*sp); playerRig.position.addScaledVector(_rgt, _joyMX*sp); }   // joystick mobile (analogico: l'inclinazione = velocità)
   // gravità + salto + grounding (raycast sui collider), come lo standard
   const fy=floorUnder();
   if(_onGroundD){ if(fy!=null){ playerRig.position.y=fy; _fallT=0; } else { _onGroundD=false; _vyD=0; } }
@@ -683,6 +695,31 @@ function moveAvatar(dt){ if(renderer.xr.isPresenting||overhead) return;   // in 
   }
 }
 function groundPlayer(){ const fy=floorUnder(); if(fy!=null) playerRig.position.y=fy; _vyD=0; _onGroundD=true; }
+
+// ─────────── locomozione MOBILE: joystick (muovi) + trascinamento dito (ruota) + prompt rotazione — come l'editor standard ───────────
+_hasTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+(function setupMoveJoy(){ const joy=$('#cust-move'); const knob=joy&&joy.querySelector('.knob'); if(!joy||!knob) return; const R=48; let jid=null;
+  const setFrom=t=>{ const r=joy.getBoundingClientRect(); let dx=t.clientX-(r.left+r.width/2), dy=t.clientY-(r.top+r.height/2); const len=Math.hypot(dx,dy); if(len>R){dx=dx/len*R;dy=dy/len*R;} knob.style.transform=`translate(${dx}px,${dy}px)`; _joyMX=dx/R; _joyMZ=-dy/R; };   // su = avanti
+  const reset=()=>{ jid=null; _joyMX=0; _joyMZ=0; knob.style.transform='translate(0,0)'; };
+  joy.addEventListener('touchstart',e=>{ e.preventDefault(); e.stopPropagation(); jid=e.changedTouches[0].identifier; setFrom(e.changedTouches[0]); },{passive:false});
+  joy.addEventListener('touchmove',e=>{ e.preventDefault(); e.stopPropagation(); for(const t of e.changedTouches) if(t.identifier===jid) setFrom(t); },{passive:false});
+  const end=e=>{ for(const t of e.changedTouches) if(t.identifier===jid) reset(); };
+  joy.addEventListener('touchend',end); joy.addEventListener('touchcancel',end);
+})();
+// rotazione: un dito che trascina sul canvas ruota la vista (come il drag-look desktop). I joystick hanno stopPropagation → non interferiscono.
+let _ltId=null, _ltPrev={x:0,y:0};
+renderer.domElement.addEventListener('touchstart',e=>{ if(overhead||renderer.xr.isPresenting||_ltId!==null) return; const t=e.changedTouches[0]; _ltId=t.identifier; _ltPrev={x:t.clientX,y:t.clientY}; },{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{ if(overhead||renderer.xr.isPresenting||_ltId===null) return; let t=null; for(const c of e.changedTouches) if(c.identifier===_ltId) t=c; if(!t) return;
+  const dx=t.clientX-_ltPrev.x, dy=t.clientY-_ltPrev.y; _ltPrev={x:t.clientX,y:t.clientY};
+  playerRig.rotation.y -= dx*LOOK_SPEED; pitch=Math.max(-1.4,Math.min(1.4, pitch - dy*LOOK_SPEED)); camera.rotation.x=pitch; },{passive:true});
+const _ltEnd=e=>{ for(const c of e.changedTouches) if(c.identifier===_ltId) _ltId=null; };
+renderer.domElement.addEventListener('touchend',_ltEnd); renderer.domElement.addEventListener('touchcancel',_ltEnd);
+// visibilità joystick: solo touch, in play 1ª/3ª persona (non vista aerea, non VR, non editor-overhead)
+let _tnLast=null;
+function refreshTouchNav(){ const show = _hasTouch && !overhead && !renderer.xr.isPresenting && !(EDIT && !previewMode); if(show===_tnLast) return; _tnLast=show; const m=$('#cust-move'); if(m) m.style.display = show?'block':'none'; }
+// prompt "ruota in orizzontale": solo su smartphone in verticale
+function refreshRotate(){ const r=$('#rotate-prompt'); if(!r) return; const phonePortrait = _hasTouch && Math.min(window.innerWidth,window.innerHeight)<600 && window.matchMedia('(orientation: portrait)').matches; r.style.display = phonePortrait?'flex':'none'; }
+addEventListener('resize',refreshRotate); addEventListener('orientationchange',refreshRotate); refreshRotate();
 
 // ─────────── navigazione: Vista aerea (OrbitControls libero) + Terza persona (avatar) ───────────
 let thirdPerson=false, overhead=false, followCam=null, overheadCam=null, orbit=null;
@@ -757,6 +794,12 @@ function updateNav(dt){
 }
 if($('#nav-aerial')) $('#nav-aerial').addEventListener('click',toggleOverhead);
 if($('#nav-person')) $('#nav-person').addEventListener('click',toggleThirdPerson);
+// "Imposta partenza" — SOLO editor (il visitatore non lo vede): cattura posizione+orientamento correnti come punto di partenza e salva.
+if(!EDIT){ const _ss=$('#nav-setspawn'); if(_ss) _ss.style.display='none'; }
+if($('#nav-setspawn')) $('#nav-setspawn').addEventListener('click', ()=>{ const p=playerRig.position;
+  _spawnOverride={ position:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)], yaw:+playerRig.rotation.y.toFixed(3) };
+  const si=$('#spawninfo'); if(si) si.textContent='entrata: ['+_spawnOverride.position.join(', ')+']'; markDirty();
+  doSave().then(()=>toast('Punto di partenza impostato e salvato ✓')).catch(e=>toast('Impostato; salvataggio fallito: '+e.message)); });
 addEventListener('keydown',e=>{ if(e.repeat) return; if(e.code==='KeyV') toggleThirdPerson(); if(e.code==='KeyO') toggleOverhead(); });
 
 // ─────────── input "menu" ───────────
@@ -1339,7 +1382,7 @@ renderer.setAnimationLoop(ts=>{
   const dt=_last?Math.min((ts-_last)/1000,0.05):0; _last=ts;
   // tutto il pre-render in try/catch: un errore NON deve mai congelare la scena (render sempre eseguito)
   try{
-    moveAvatar(dt); vrLocomotion(dt); if(renderer.xr.isPresenting) updateTeleport();
+    moveAvatar(dt); vrLocomotion(dt); refreshTouchNav(); if(renderer.xr.isPresenting) updateTeleport();
     if(CUST.sel || UO.sel) transformControls.camera = viewCam();   // il gizmo segue la vista attiva (aerea/1ª/3ª persona)
     if(_water && _water.visible) _water.material.uniforms.time.value += dt;   // onde animate (Water shader)
     if(api){ _time.dt=dt; _time.elapsed+=dt; _time.frame++;
