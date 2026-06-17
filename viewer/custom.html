@@ -84,8 +84,12 @@
   #vrpanel #vrp-save{background:#2e9e63}
   #vrpanel #vrp-pub{background:#2b6fb0}
   /* menu del progetto in VR (fasi + testi), dichiarato via ctx.ui.setMenu */
-  #vrpanel{width:430px}
+  #vrpanel{width:780px}
   #vrpanel .vrp-subtitle{font-size:14px;color:#8ea8c4;margin:-12px 0 16px}
+  #vrpanel .vrp-cols{display:flex;gap:26px;align-items:flex-start}
+  #vrpanel .vrp-col-l{flex:1.3}
+  #vrpanel .vrp-col-r{flex:1}
+  #vrpanel .vrp-spawn{width:100%;padding:12px 0;font-size:15px;font-weight:600;border:2px solid #5a4a22;background:#241f12;color:#e6cf93;border-radius:12px;cursor:pointer;margin-bottom:14px}
   #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
   #vrpanel .vrp-chip{font-size:14px;padding:8px 12px;border-radius:12px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
   #vrpanel .vrp-chip.on{background:#2b6fb0;border-color:#54a0e0;color:#fff}
@@ -323,10 +327,12 @@ function buildVrPanel(){
   const tt = document.querySelector('#vrpanel .vrp-title'); if(tt) tt.textContent = (_vrMenu && _vrMenu.title) ? _vrMenu.title : 'Impostazioni';
   const box = document.getElementById('vrp-settings'); box.innerHTML='';
   const el = (tag, cls, txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
-  // menu del progetto (pulsanti fase + testi della fase corrente + controlli) — dichiarato via ctx.ui.setMenu
-  if(_vrMenu){
-    if(_vrMenu.subtitle) box.appendChild(el('div','vrp-subtitle',_vrMenu.subtitle));
-    let activeIdx = -1; if(_vrMenu.active){ try{ activeIdx = _vrMenu.active(); }catch(e){} }
+  const hasMenu = !!_vrMenu;
+  // intestazione + chip delle fasi (a tutta larghezza, in alto)
+  if(hasMenu && _vrMenu.subtitle) box.appendChild(el('div','vrp-subtitle',_vrMenu.subtitle));
+  let activeIdx = -1;
+  if(hasMenu){
+    if(_vrMenu.active){ try{ activeIdx = _vrMenu.active(); }catch(e){} }
     if(_vrMenu.buttons && _vrMenu.buttons.length){
       const grid=el('div','vrp-chips');
       _vrMenu.buttons.forEach((b,i)=>{ const c=el('button','vrp-chip'+(i===activeIdx?' on':''),b.label);
@@ -334,42 +340,48 @@ function buildVrPanel(){
         grid.appendChild(c); });
       box.appendChild(grid);
     }
-    if(_vrMenu.body){ let d={}; try{ d=_vrMenu.body()||{}; }catch(e){}
-      if(d.titolo) box.appendChild(el('div','vrp-fase-tit',d.titolo));
-      if(d.descr)  box.appendChild(el('div','vrp-fase-desc',d.descr));
-      if(d.figure && d.figure.length){ const f=el('div','vrp-figs'); d.figure.forEach(x=> f.appendChild(el('span','vrp-fig',x))); box.appendChild(f); }
-      if(d.dati)   box.appendChild(el('div','vrp-dati',d.dati));
-      if(d.stato)  box.appendChild(el('div','vrp-fase-stato',d.stato));
-    }
-    // controlli di riproduzione (pausa/riprendi · ricomincia · velocità)
-    const C = _vrMenu.controls;
-    if(C){
-      const ctrl=el('div','vrp-ctrl');
-      if(C.onToggle){ let playing=true; try{ playing=!!C.playing(); }catch(e){}
-        const pb=el('button','vrp-ctrl-btn'+(playing?'':' go'), playing?'⏸ Pausa':'▶ Riprendi');
-        pb.addEventListener('click',()=>{ try{ C.onToggle(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(pb); }
-      if(C.onRestart){ const rb=el('button',null,'↺ Ricomincia');
-        rb.addEventListener('click',()=>{ try{ C.onRestart(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(rb); }
-      if(ctrl.children.length) box.appendChild(ctrl);
-      if(C.speed){ let sv=1; try{ sv=C.speed.get(); }catch(e){}
-        const row=el('div','vrp-set');
-        row.innerHTML=`<div class="vrp-lab"><span>Velocità della manovra</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min??0.2}" max="${C.speed.max??3}" step="${C.speed.step??0.1}" value="${sv}">`;
-        const inp=row.querySelector('input'), b=row.querySelector('b');
-        inp.addEventListener('input',()=>{ const n=parseFloat(inp.value); b.textContent=n+'×'; try{ C.speed.onChange(n); }catch(e){} });
-        inp.addEventListener('change',()=> refreshVrMesh());
-        box.appendChild(row); }
-    }
-    box.appendChild(el('div','vrp-sep'));
   }
-  // ── sezione Impostazioni: Qualità (piattaforma) + settings del manifest (progetto) ──
-  box.appendChild(el('div','vrp-seclab','Impostazioni'));
+  // corpo a DUE COLONNE: SX = testi della fase · DX = controlli + impostazioni (sviluppo orizzontale)
+  const cols=el('div','vrp-cols'); const L=el('div','vrp-col-l'), R=el('div','vrp-col-r'); cols.append(L,R); box.appendChild(cols);
+  // — colonna SX: testo della fase corrente —
+  if(hasMenu && _vrMenu.body){ let d={}; try{ d=_vrMenu.body()||{}; }catch(e){}
+    if(d.titolo) L.appendChild(el('div','vrp-fase-tit',d.titolo));
+    if(d.descr)  L.appendChild(el('div','vrp-fase-desc',d.descr));
+    if(d.figure && d.figure.length){ const f=el('div','vrp-figs'); d.figure.forEach(x=> f.appendChild(el('span','vrp-fig',x))); L.appendChild(f); }
+    if(d.dati)   L.appendChild(el('div','vrp-dati',d.dati));
+    if(d.stato)  L.appendChild(el('div','vrp-fase-stato',d.stato));
+  }
+  // — colonna DX: controlli di riproduzione + punto di partenza + impostazioni —
+  const C = hasMenu ? _vrMenu.controls : null;
+  if(C){
+    const ctrl=el('div','vrp-ctrl');
+    if(C.onToggle){ let playing=true; try{ playing=!!C.playing(); }catch(e){}
+      const pb=el('button', playing?null:'go', playing?'⏸ Pausa':'▶ Riprendi');
+      pb.addEventListener('click',()=>{ try{ C.onToggle(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(pb); }
+    if(C.onRestart){ const rb=el('button',null,'↺ Ricomincia');
+      rb.addEventListener('click',()=>{ try{ C.onRestart(); }catch(e){console.error(e);} refreshVrMesh(); }); ctrl.appendChild(rb); }
+    if(ctrl.children.length) R.appendChild(ctrl);
+  }
+  // pulsante di PIATTAFORMA: riporta il giocatore all'entrata (sempre disponibile)
+  { const sp=el('button','vrp-spawn','↩ Punto di partenza');
+    sp.addEventListener('click',()=>{ goToSpawn(); closeMenu(); }); R.appendChild(sp); }
+  // velocità della manovra (live, niente rebuild)
+  if(C && C.speed){ let sv=1; try{ sv=C.speed.get(); }catch(e){}
+    const row=el('div','vrp-set');
+    row.innerHTML=`<div class="vrp-lab"><span>Velocità della manovra</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min??0.2}" max="${C.speed.max??3}" step="${C.speed.step??0.1}" value="${sv}">`;
+    const inp=row.querySelector('input'), b=row.querySelector('b');
+    inp.addEventListener('input',()=>{ const n=parseFloat(inp.value); b.textContent=n+'×'; try{ C.speed.onChange(n); }catch(e){} });
+    inp.addEventListener('change',()=> refreshVrMesh());
+    R.appendChild(row); }
+  R.appendChild(el('div','vrp-sep'));
+  R.appendChild(el('div','vrp-seclab','Impostazioni'));
   // Qualità del rendering — sempre presente, di proprietà della piattaforma
   { const row=el('div','vrp-set');
     row.innerHTML=`<div class="vrp-lab"><span>Qualità grafica</span> <b>${QUALITY_LABELS[QUALITY]}</b></div><input type="range" min="1" max="3" step="1" value="${QUALITY}">`;
     const inp=row.querySelector('input'), b=row.querySelector('b');
     inp.addEventListener('input',()=>{ QUALITY=parseInt(inp.value,10); b.textContent=QUALITY_LABELS[QUALITY]; applyQuality(); markDirty(); });
     inp.addEventListener('change',()=> refreshVrMesh());
-    box.appendChild(row); }
+    R.appendChild(row); }
   const sets = (manifest && manifest.settings) || [];
   sets.forEach(s=>{ const val=ctx.settings[s.key]; const row=el('div','vrp-set');
     if(s.type==='int'||s.type==='float'){ const step=s.type==='int'?1:0.1;
@@ -379,14 +391,14 @@ function buildVrPanel(){
       inp.addEventListener('change',()=> refreshVrMesh());
     } else if(s.type==='bool'){ row.innerHTML=`<label class="vrp-lab"><span>${s.label||s.key}</span> <input type="checkbox" ${val?'checked':''}></label>`;
       row.querySelector('input').addEventListener('change',e=>{ ctx.settings[s.key]=e.target.checked; markDirty(); scheduleRebuild(); refreshVrMesh(); }); }
-    box.appendChild(row); });
+    R.appendChild(row); });
 }
 // (ri)crea l'HTMLMesh dal pannello dedicato → cattura i valori correnti
 function ensureEditorMesh(){
   buildVrPanel();
   if (editorMesh){ uiGroup.remove(editorMesh); try{ editorMesh.material.map.dispose(); editorMesh.material.dispose(); editorMesh.geometry.dispose(); }catch{} editorMesh=null; }
   editorMesh = new HTMLMesh(document.getElementById('vrpanel'));
-  editorMesh.scale.setScalar(0.5);
+  editorMesh.scale.setScalar(0.45);   // pannello largo (780px) a sviluppo orizzontale → scala un filo ridotta per stare nel FOV
   uiGroup.add(editorMesh);
   return editorMesh;
 }
@@ -394,7 +406,7 @@ function menuOpen(){ return _menuOpen && editorMesh && editorMesh.visible; }
 function openMenu(){
   const m = ensureEditorMesh();
   camera.getWorldPosition(_camPos); camera.getWorldDirection(_camDir); _camDir.y=0; if(_camDir.lengthSq()<1e-4)_camDir.set(0,0,-1); _camDir.normalize();
-  uiGroup.position.copy(_camPos).addScaledVector(_camDir, 1.1); uiGroup.position.y = _camPos.y;
+  uiGroup.position.copy(_camPos).addScaledVector(_camDir, 1.35); uiGroup.position.y = _camPos.y;
   uiGroup.lookAt(_camPos.x, uiGroup.position.y, _camPos.z);
   m.visible = true; _menuOpen = true; uiGroup.updateMatrixWorld(true);
 }
@@ -430,10 +442,11 @@ function vrLocomotion(dt){
   }
   if(anyUpper && !_menuBtnDown){ toggleMenu(); _menuBtnDown=true; } else if(!anyUpper) _menuBtnDown=false;
   if(anyLower && !_jumpDown){ if(_jumps<2){ _vy=4.8; _jumps++; } _jumpDown=true; } else if(!anyLower) _jumpDown=false;
-  // gravità + atterraggio
+  // gravità + atterraggio + respawn da caduta nel vuoto (come desktop: timer ~6s o caduta lunga)
   _vy -= 16*dt; playerRig.position.y += _vy*dt;
   const fy=floorY();
-  if(fy!=null && playerRig.position.y <= fy){ playerRig.position.y=fy; _vy=0; _jumps=0; }
+  if(fy!=null && playerRig.position.y <= fy){ playerRig.position.y=fy; _vy=0; _jumps=0; _fallT=0; }
+  else if(fy==null){ _fallT+=dt; if(_fallT>6 || playerRig.position.y < -120) respawn(); }
 }
 
 // ── TELETRASPORTO: tieni il GRIP, mira al pavimento (arco azzurro), rilascia per saltarci ──
@@ -482,7 +495,8 @@ addEventListener('mousemove', e=>{ if(!dragging||overhead) return;
 const _fwd=new THREE.Vector3(), _rgt=new THREE.Vector3();
 const _down=new THREE.Vector3(0,-1,0), _ray=new THREE.Raycaster(), _org=new THREE.Vector3();
 let colliders=[], _vyD=0, _onGroundD=true, _fallT=0, _spawn=null;
-function respawn(){ const e=_spawn||{position:[0,0,8],yaw:0}; playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; _vyD=0; _onGroundD=true; _fallT=0; groundPlayer(); toast('Sei caduto — ritorno al punto di partenza'); }
+function respawn(silent){ const e=_spawn||{position:[0,0,8],yaw:0}; playerRig.position.set(e.position[0],e.position[1],e.position[2]); playerRig.rotation.y=e.yaw||0; pitch=0; camera.rotation.x=0; _vyD=0; _onGroundD=true; _fallT=0; _vy=0; _jumps=0; groundPlayer(); if(!silent) toast('Sei caduto — ritorno al punto di partenza'); }
+function goToSpawn(){ respawn(true); toast('Tornato al punto di partenza'); }
 // salto desktop con BARRA SPAZIATRICE (+ gravità) — come l'editor standard
 addEventListener('keydown', e=>{ if(e.code!=='Space'||renderer.xr.isPresenting) return;
   const t=e.target; if(t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
