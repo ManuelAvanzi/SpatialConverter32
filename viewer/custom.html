@@ -229,6 +229,7 @@
 <div id="scene-nav">
   <button id="nav-aerial" title="Vista dall'alto (O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button id="nav-person" title="Prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+  <button id="nav-fs" title="Schermo intero"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg><span>Schermo intero</span></button>
   <button id="nav-setspawn" title="Imposta qui il punto di partenza del visitatore (solo editor)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1.5-1 4-1 4.5 2 7 2 4-1 4-1V4s-1.5 1-4 1-4.5-2-7-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg><span>Imposta partenza</span></button>
 </div>
 <div id="editor">
@@ -794,6 +795,14 @@ function updateNav(dt){
 }
 if($('#nav-aerial')) $('#nav-aerial').addEventListener('click',toggleOverhead);
 if($('#nav-person')) $('#nav-person').addEventListener('click',toggleThirdPerson);
+// schermo intero (toggle) — accanto a "Terza persona"; nascosto se il browser non lo supporta (es. iPhone)
+(function(){ const fb=$('#nav-fs'); if(!fb) return; const el=document.documentElement;
+  if(!(el.requestFullscreen||el.webkitRequestFullscreen)){ fb.style.display='none'; return; }
+  const active=()=> !!(document.fullscreenElement||document.webkitFullscreenElement);
+  const sync=()=>{ const on=active(); const i=fb.querySelector('.fs-in'), o=fb.querySelector('.fs-out'), s=fb.querySelector('span'); if(i)i.style.display=on?'none':''; if(o)o.style.display=on?'':'none'; if(s)s.textContent=on?'Esci':'Schermo intero'; fb.classList.toggle('on',on); };
+  fb.addEventListener('click',()=>{ try{ if(!active()){ (el.requestFullscreen||el.webkitRequestFullscreen).call(el); } else { (document.exitFullscreen||document.webkitExitFullscreen).call(document); } }catch(e){} });
+  document.addEventListener('fullscreenchange',sync); document.addEventListener('webkitfullscreenchange',sync); sync();
+})();
 // "Imposta partenza" — SOLO editor (il visitatore non lo vede): cattura posizione+orientamento correnti come punto di partenza e salva.
 if(!EDIT){ const _ss=$('#nav-setspawn'); if(_ss) _ss.style.display='none'; }
 if($('#nav-setspawn')) $('#nav-setspawn').addEventListener('click', ()=>{ const p=playerRig.position;
