@@ -67,6 +67,8 @@
   #rotate-prompt svg{width:64px;height:64px;color:#5a9fd4;animation:rotHint 1.9s ease-in-out infinite}
   #rotate-prompt .rp-t{font-size:18px;font-weight:600}
   #rotate-prompt .rp-s{font-size:13px;color:#8ea2b8;max-width:280px;line-height:1.5}
+  #rotate-prompt .rp-go{margin-top:6px;cursor:pointer;border:1px solid rgba(122,152,186,.4);background:rgba(122,152,186,.12);color:#dfe8f3;border-radius:9px;padding:10px 20px;font-size:14px}
+  #rotate-prompt .rp-go:hover{background:rgba(90,159,212,.22);border-color:rgba(90,159,212,.55)}
   @keyframes rotHint{0%,55%{transform:rotate(0)}80%,100%{transform:rotate(-90deg)}}
   /* schermata di caricamento (come l'editor normale): l'editor/play appare solo a scena pronta */
   #loader{position:fixed;inset:0;overflow:hidden;background:#0d0d1a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;z-index:100;color:#fff;padding-bottom:12vh;transition:opacity .5s}
@@ -305,7 +307,7 @@
 <div id="toast"></div>
 <div id="vrbtn"></div>
 <div id="cust-move"><div class="knob"></div></div>
-<div id="rotate-prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div class="rp-t">Ruota il telefono</div><div class="rp-s">Mettilo in orizzontale per un'esperienza migliore.</div></div>
+<div id="rotate-prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div class="rp-t">Ruota il telefono</div><div class="rp-s">Mettilo in orizzontale per un'esperienza migliore.</div><button class="rp-go">Continua comunque</button></div>
 
 <!-- ＋ contenuti del visitatore (come i progetti standard): in play ognuno aggiunge i propri contenuti -->
 <button id="add-fab" title="Aggiungi un contenuto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -719,7 +721,9 @@ renderer.domElement.addEventListener('touchend',_ltEnd); renderer.domElement.add
 let _tnLast=null;
 function refreshTouchNav(){ const show = _hasTouch && !overhead && !renderer.xr.isPresenting && !(EDIT && !previewMode); if(show===_tnLast) return; _tnLast=show; const m=$('#cust-move'); if(m) m.style.display = show?'block':'none'; }
 // prompt "ruota in orizzontale": solo su smartphone in verticale
-function refreshRotate(){ const r=$('#rotate-prompt'); if(!r) return; const phonePortrait = _hasTouch && Math.min(window.innerWidth,window.innerHeight)<600 && window.matchMedia('(orientation: portrait)').matches; r.style.display = phonePortrait?'flex':'none'; }
+let _rotateDismissed=false;   // "Continua comunque": l'utente è avvisato ma può usare la scena in verticale (non lo obblighiamo)
+function refreshRotate(){ const r=$('#rotate-prompt'); if(!r) return; const phonePortrait = !_rotateDismissed && _hasTouch && Math.min(window.innerWidth,window.innerHeight)<600 && window.matchMedia('(orientation: portrait)').matches; r.style.display = phonePortrait?'flex':'none'; }
+{ const _rg=$('#rotate-prompt .rp-go'); if(_rg) _rg.addEventListener('click',()=>{ _rotateDismissed=true; refreshRotate(); }); }
 addEventListener('resize',refreshRotate); addEventListener('orientationchange',refreshRotate); refreshRotate();
 
 // ─────────── navigazione: Vista aerea (OrbitControls libero) + Terza persona (avatar) ───────────
