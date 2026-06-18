@@ -918,7 +918,6 @@
 
 <!-- Pannello menu (modelli + spatial features) -->
 <div id="models-panel">
-  <div id="hierarchy-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="13" y2="12"/><line x1="3" y1="18" x2="9" y2="18"/></svg>Asset di scena</div>
   <div class="menu-tabs">
     <button class="menu-tab active" data-tab="models" title="Modelli" aria-label="Modelli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 8z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></button>
     <button class="menu-tab"        data-tab="spatial" title="Spatial" aria-label="Spatial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(28 12 12)"/></svg></button>
@@ -5311,6 +5310,7 @@ async function init() {
     const i = collidableMeshes.indexOf(_sceneFloor);
     if (_floorCb.checked && i === -1) collidableMeshes.push(_sceneFloor);
     else if (!_floorCb.checked && i !== -1) collidableMeshes.splice(i, 1);
+    renderFundamentals();   // aggiorna la riga "Pavimento" in cima all'outliner
   });
   // Click sul terreno = teletrasporto (stile Spatial)
   const _ctpCb = document.getElementById('set-clicktp');
@@ -5321,6 +5321,7 @@ async function init() {
   _gridCb.checked = !((SCENE_CONFIG.settings || {}).grid === false);
   _gridCb.addEventListener('change', () => {
     if (_sceneGrid) _sceneGrid.visible = _gridCb.checked;
+    renderFundamentals();   // aggiorna la riga "Griglia" in cima all'outliner
   });
   const _gridSizeSel = document.getElementById('set-grid-size');
   _gridSizeSel.value = String((SCENE_CONFIG.settings || {}).gridSize || 1);
@@ -5908,7 +5909,7 @@ async function loadManifestAndUpdatePanel(preloadedManifest) {
   list.innerHTML = '';
 
   // Legenda fissa
-  const legend = document.createElement('div');
+  const legend = document.createElement('div'); legend.id = 'models-legend';
   legend.style.cssText = 'display:flex;gap:10px;margin-bottom:8px;font-size:.7rem;opacity:.55;flex-wrap:wrap;';
   const legIco = c => `<span class="out-ico" style="color:${c};width:13px;height:13px;display:inline-flex;vertical-align:-2px">${SVG_CUBE}</span>`;
   legend.innerHTML =
@@ -6337,7 +6338,7 @@ function _inspectorProxyClick(sel) {
 
 function updateModelsHeader() {
   if (_modelsHeaderEl) _modelsHeaderEl.textContent =
-    usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : `Modelli del progetto (${gltfCharacters.length})`;
+    usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : 'Asset di scena';
 }
 
 // Cancella un modello/personaggio dalla scena con UNDO (Ctrl+Z lo ripristina).
@@ -7189,6 +7190,8 @@ const SVG_PDF = _SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0
 const SVG_PORTAL = _SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>');
 const SVG_360 = _SVG('<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/>');
 const UO_ICON = t => ({ model: SVG_CUBE, image: SVG_IMG, bg360: SVG_360, youtube: SVG_VIDEO, mp4: SVG_VIDEO, pdf: SVG_PDF, portal: SVG_PORTAL }[t] || SVG_CUBE);
+const SVG_GRID = _SVG('<rect x="3" y="3" width="18" height="18" rx="1"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>');
+const SVG_FLOOR = _SVG('<path d="M2 16l10-5 10 5-10 5z"/><path d="M2 16v-1.6l10-5 10 5V16"/>');
 
 // Aggiunge i personaggi al pannello "Modelli" con 🎯 goto e ▶/⏹ pausa
 function addCharactersToPanel() {
@@ -7201,9 +7204,10 @@ function addCharactersToPanel() {
   header.className = 'char-panel-row';
   header.style.cssText = 'font-size:.72rem;color:#8ea0b8;margin:12px 0 6px;'
     + 'text-transform:uppercase;letter-spacing:.05em;font-weight:600;';
-  header.textContent = usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : `Modelli del progetto (${gltfCharacters.length})`;
+  header.textContent = usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : 'Asset di scena';
   list.appendChild(header);
   _modelsHeaderEl = header;
+  renderFundamentals();   // entrata / griglia / pavimento in cima, sotto l'header (gestiti dalle Opzioni)
 
   for (const ch of gltfCharacters) appendCharacterRow(ch, list, true);
 }
@@ -7326,7 +7330,37 @@ function highlightOutliner(obj) {
 // Guardia su proprietà della funzione (hoisted, niente TDZ se chiamata da codice che precede).
 function scheduleExtras() {
   clearTimeout(scheduleExtras._t);
-  scheduleExtras._t = setTimeout(rebuildSceneExtras, 60);
+  scheduleExtras._t = setTimeout(() => { rebuildSceneExtras(); renderFundamentals(); }, 60);
+}
+// "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena"): entrata, griglia,
+// pavimento se presenti. NON si gestiscono qui (toggle in tab Opzioni / strumento entrata) — la riga porta lì.
+function makeBaseRow({ name, icon, color, onClick }) {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row base-row';
+  item.title = 'Gestito dalle impostazioni di scena';
+  item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; onClick(); });
+  return item;
+}
+function renderFundamentals() {
+  const list = document.getElementById('models-list');
+  if (!list) return;
+  list.querySelectorAll('.base-row').forEach(el => el.remove());
+  if (!_modelsHeaderEl || _modelsHeaderEl.parentNode !== list) {   // header assente (es. 0 modelli) → crealo, così i fondamentali compaiono SEMPRE
+    const h = document.createElement('div');
+    h.className = 'char-panel-row';
+    h.style.cssText = 'font-size:.72rem;color:#8ea0b8;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;';
+    h.textContent = usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : 'Asset di scena';
+    const _leg = document.getElementById('models-legend');
+    if (_leg && _leg.parentNode === list) _leg.after(h); else list.insertBefore(h, list.firstChild);
+    _modelsHeaderEl = h;
+  }
+  let ref = _modelsHeaderEl;
+  const add = r => { const it = makeBaseRow(r); ref.after(it); ref = it; };
+  const ep = entrances[0];
+  if (ep) add({ name: ep.group.userData.gizmoName || 'Punto d\'ingresso', icon: SVG_ENTRANCE, color: '#4aff8a', onClick: () => selectGeneric(ep.group) });
+  if (_sceneGrid && _sceneGrid.visible) add({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8', onClick: () => switchMenuTab('settings') });
+  if (_sceneFloor && _sceneFloor.visible) add({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', onClick: () => switchMenuTab('settings') });
 }
 function rebuildSceneExtras() {
   const list = document.getElementById('scene-extras');
@@ -7340,9 +7374,7 @@ function rebuildSceneExtras() {
       onSelect: selectSea,
       onDelete: () => { setSeaEnvironment(false); document.querySelectorAll('.env-btn').forEach(b => b.classList.toggle('active', b.dataset.env === 'none')); markDirty(); } });
   }
-  if (entrances.length) { head('Punti d\'ingresso');
-    for (const ep of entrances) appendExtraRow(list, { name: ep.group.userData.gizmoName || `Entrance ${ep.id}`, icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, onSelect: () => selectGeneric(ep.group), onDelete: () => removeEntrance(ep) });
-  }
+  // I punti d'ingresso ora compaiono come "fondamentali" in cima all'outliner (vedi renderFundamentals).
   if (teleports.length) { head('Teleport');
     for (const tp of teleports) appendExtraRow(list, { name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) });
   }
