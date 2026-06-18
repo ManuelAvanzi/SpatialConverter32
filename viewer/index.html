@@ -311,6 +311,14 @@
       letter-spacing: .05em; font-size: .64rem; margin-bottom: 5px; }
     #scene-vitals .sv-row { display: flex; justify-content: space-between; gap: 14px; line-height: 1.55; }
     body.play-mode #scene-vitals { display: none !important; }
+    /* Guida ai parametri: righe hoverabili + tooltip esplicativo */
+    body.guide-on #scene-vitals .sv-row { pointer-events: auto; cursor: help; border-radius: 4px; padding: 0 3px; margin: 0 -3px; }
+    body.guide-on #scene-vitals .sv-row:hover { background: rgba(74,158,255,.16); }
+    #vit-tip { position: fixed; z-index: 200; width: 220px; max-width: calc(100vw - 16px); pointer-events: none; display: none;
+      background: #1b2230; border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
+      padding: 8px 10px; font-size: .72rem; line-height: 1.5; color: #dde5f0;
+      box-shadow: 0 10px 26px rgba(0,0,0,.55); }
+    #vit-tip .vt-h { display: block; color: #cfe6ff; font-weight: 700; margin-bottom: 3px; }
 
     /* Telefoni: pannelli a tutta larghezza, griglia a 2 colonne, tap target pieni */
     @media (max-width: 600px) {
@@ -926,6 +934,7 @@
 
 <!-- Scene Vitals (solo editor) -->
 <div id="scene-vitals"></div>
+<div id="vit-tip"></div>   <!-- tooltip "Guida ai parametri" sui valori di Scene Vitals -->
 
 <!-- Quest checklist (play + anteprima editor) -->
 <div id="quest-checklist"></div>
@@ -1009,7 +1018,8 @@
     <div class="sf-hint">Come in Spatial: clicca un punto con un collider per spostartici. Salvato col progetto.</div>
     <label class="set-row"><input type="checkbox" id="set-wireframe"> Wireframe dei modelli</label>
     <label class="set-row"><input type="checkbox" id="set-vitals" checked> Pannello Scene Vitals</label>
-    <div class="sf-hint">Wireframe e Vitals sono strumenti di lavoro: non vengono salvati.</div>
+    <label class="set-row"><input type="checkbox" id="set-guide"> Guida ai parametri</label>
+    <div class="sf-hint">Con la Guida attiva, passa il mouse sui valori di Scene Vitals per sapere cosa indicano e come evitare che la scena scatti o diventi pesante. Wireframe, Vitals e Guida non vengono salvati.</div>
   </div>
   <div id="tab-models" class="menu-tab-content active">
     <button id="btn-upload-model" class="export-cfg-btn" style="display:none">📂 Carica contenuti (.glb)</button>
@@ -5380,13 +5390,51 @@ async function init() {
       const heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—';
       vit.innerHTML =
           `<div class="sv-title">Scene Vitals</div>`
-        + `<div class="sv-row"><span>FPS</span><b style="color:${fps < 30 ? '#ff7a6a' : fps < 50 ? '#ffce8a' : '#9fe8b6'}">${fps}</b></div>`
-        + `<div class="sv-row"><span>Draw call</span><b style="color:${sev(inf.render.calls, 300, 800)}">${inf.render.calls}</b></div>`
-        + `<div class="sv-row"><span>Triangoli (frame)</span><b style="color:${sev(inf.render.triangles, 1e6, 4e6)}">${fmt(inf.render.triangles)}</b></div>`
-        + `<div class="sv-row"><span>Vertici scena</span><b style="color:${sev(sceneVerts, 1e6, 5e6)}">${fmt(sceneVerts)}</b></div>`
-        + `<div class="sv-row"><span>Geometrie · Texture</span><b>${inf.memory.geometries} · ${inf.memory.textures}</b></div>`
-        + `<div class="sv-row"><span>Memoria JS</span><b>${heap}</b></div>`;
+        + `<div class="sv-row" data-vit="fps"><span>FPS</span><b style="color:${fps < 30 ? '#ff7a6a' : fps < 50 ? '#ffce8a' : '#9fe8b6'}">${fps}</b></div>`
+        + `<div class="sv-row" data-vit="calls"><span>Draw call</span><b style="color:${sev(inf.render.calls, 300, 800)}">${inf.render.calls}</b></div>`
+        + `<div class="sv-row" data-vit="tris"><span>Triangoli (frame)</span><b style="color:${sev(inf.render.triangles, 1e6, 4e6)}">${fmt(inf.render.triangles)}</b></div>`
+        + `<div class="sv-row" data-vit="verts"><span>Vertici scena</span><b style="color:${sev(sceneVerts, 1e6, 5e6)}">${fmt(sceneVerts)}</b></div>`
+        + `<div class="sv-row" data-vit="geotex"><span>Geometrie · Texture</span><b>${inf.memory.geometries} · ${inf.memory.textures}</b></div>`
+        + `<div class="sv-row" data-vit="heap"><span>Memoria JS</span><b>${heap}</b></div>`;
     }, 800);
+
+    // ── Guida ai parametri: tooltip esplicativo al passaggio del mouse sui valori ──
+    const VIT_GUIDE = {
+      fps:    { t: 'FPS', d: 'Fotogrammi al secondo. Sopra 50 è fluido, sotto 30 la scena scatta. Se cala: riduci ombre, luci e modelli pesanti.' },
+      calls:  { t: 'Draw call', d: 'Disegni inviati alla GPU per frame. Tante draw call rallentano: accorpa i modelli e riusa gli stessi materiali. Oltre ~800 è critico.' },
+      tris:   { t: 'Triangoli per frame', d: 'Triangoli disegnati a ogni frame. Mesh troppo dettagliate pesano: usa modelli ottimizzati. Oltre qualche milione la scena rallenta.' },
+      verts:  { t: 'Vertici scena', d: 'Vertici totali in scena. Più sono, più RAM e GPU servono: tieni i modelli leggeri ed evita duplicati inutili.' },
+      geotex: { t: 'Geometrie · Texture', d: 'Geometrie e texture in memoria GPU. Texture grandi o numerose pesano molto: ridimensionale (≤ 2K) e riusale tra i modelli.' },
+      heap:   { t: 'Memoria JS', d: 'RAM usata dalla pagina. Se cresce di continuo senza scendere c\'è una perdita (memory leak): ricarica o togli oggetti che non usi.' },
+    };
+    const tip = document.getElementById('vit-tip');
+    const guideCb = document.getElementById('set-guide');
+    let guideOn = localStorage.getItem('mr-vitals-guide') === '1';
+    const hideVitTip = () => { tip.style.display = 'none'; };
+    const applyGuide = on => { guideOn = on; document.body.classList.toggle('guide-on', on); if (!on) hideVitTip(); };
+    if (guideCb) {
+      guideCb.checked = guideOn;
+      applyGuide(guideOn);
+      guideCb.addEventListener('change', () => { localStorage.setItem('mr-vitals-guide', guideCb.checked ? '1' : '0'); applyGuide(guideCb.checked); });
+    }
+    function showVitTip(key, x, y) {
+      const g = VIT_GUIDE[key]; if (!g) return;
+      tip.innerHTML = `<span class="vt-h">${g.t}</span>${g.d}`;
+      tip.style.display = 'block';
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      let px = x + 16, py = y - h - 8;                          // sopra-destra del cursore…
+      if (px + w > window.innerWidth - 8) px = x - w - 16;      // …a sinistra se sfora
+      if (py < 8) py = y + 18;                                  // …sotto se sfora in alto
+      tip.style.left = Math.max(8, px) + 'px';
+      tip.style.top = Math.max(8, py) + 'px';
+    }
+    // Delega su document: robusto al rebuild (ogni 800ms) e al pointer-events del pannello.
+    document.addEventListener('mousemove', e => {
+      if (!guideOn) return;
+      const row = e.target.closest ? e.target.closest('#scene-vitals .sv-row[data-vit]') : null;
+      if (row) showVitTip(row.dataset.vit, e.clientX, e.clientY);
+      else if (tip.style.display !== 'none') hideVitTip();
+    });
   }
 
   // ── Audio di sottofondo ───────────────────────────────────────────────────
