@@ -597,6 +597,18 @@
     #coord-editor .ce-prop.active { background: rgba(74,158,255,.28); border-color: rgba(74,158,255,.5); color: #cfe6ff; }
     #coord-editor .ce-props-label { font-size: .62rem; text-transform: uppercase; letter-spacing: .06em;
       color: #8ea0b8; font-weight: 700; margin-top: 10px; }
+    /* Componente Animazione (modelli con clip) */
+    #coord-editor #anim-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
+    #coord-editor .anim-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    #coord-editor .anim-toggle { width: 32px; height: 27px; flex: none; border: 1px solid rgba(74,158,255,.5);
+      background: rgba(74,158,255,.22); color: #cfe6ff; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    #coord-editor .anim-toggle:hover { background: rgba(74,158,255,.34); }
+    #coord-editor .anim-toggle.paused { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #8ea0b8; }
+    #coord-editor .anim-toggle svg { width: 13px; height: 13px; }
+    #coord-editor .anim-state { font-size: .74rem; color: #aeb9c8; }
+    #coord-editor .anim-lbl { width: 56px; flex: none; font-size: .68rem; color: #9fb2c8; }
+    #coord-editor .anim-speed { flex: 1; min-width: 0; accent-color: #4a9eff; cursor: pointer; }
+    #coord-editor .anim-val { width: 38px; flex: none; text-align: right; font-size: .7rem; color: #aeb9c8; font-family: monospace; }
     /* Header oggetto: checkbox "attivo" + icona + nome (stile Unity) */
     #coord-editor .insp-head { display: flex; align-items: center; gap: 8px;
       padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 10px; }
@@ -1205,7 +1217,19 @@
   <div id="ce-props-label" class="ce-props-label" style="display:none">Caratteristiche</div>
   <div id="ce-props" class="ce-props" style="display:none">
     <button id="ce-prop-collider" class="ce-prop" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">Solido</button>
-    <button id="ce-prop-anim" class="ce-prop" title="Pausa / riprendi animazione">Animazione</button>
+  </div>
+  <!-- Componente Animazione (solo modelli con clip) -->
+  <div id="anim-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Animazione</div>
+    <div class="anim-row">
+      <button id="anim-toggle" class="anim-toggle" title="Riproduci / Pausa"></button>
+      <span id="anim-state" class="anim-state"></span>
+    </div>
+    <div class="anim-row">
+      <span class="anim-lbl">Velocità</span>
+      <input id="anim-speed" class="anim-speed" type="range" min="0" max="2" step="0.05" value="1">
+      <span id="anim-speed-val" class="anim-val">1×</span>
+    </div>
   </div>
   </div>
 </div>
@@ -3332,8 +3356,8 @@ function playInteractableAnim(name) {
     ch.action.reset();
     ch.action.setLoop(THREE.LoopRepeat);
     ch.action.play();
-    // sincronizza il bottone play/pausa nel pannello Modelli, se presente
-    if (ch._playBtn) { ch._playBtn.classList.add('playing'); ch._playBtn.textContent = '⏹'; }
+    // se è l'oggetto selezionato, riallinea il pannello "Animazione" dell'Inspector
+    if (_inspectorModel === ch) syncAnimToggle(ch);
   } else {
     console.warn('Animazione non trovata:', name);
   }
@@ -6270,14 +6294,32 @@ function refreshInspectorProps() {
   if (act) act.checked = gizmoTarget ? gizmoTarget.visible : true;
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
+  const animComp = document.getElementById('anim-comp');
   if (!box) return;
   const ch = _inspectorModel;
-  if (!ch) { box.style.display = 'none'; if (lbl) lbl.style.display = 'none'; return; }
+  if (!ch) { box.style.display = 'none'; if (lbl) lbl.style.display = 'none'; if (animComp) animComp.style.display = 'none'; return; }
   box.style.display = 'flex'; if (lbl) lbl.style.display = 'block';
   const cbtn = document.getElementById('ce-prop-collider');
-  const abtn = document.getElementById('ce-prop-anim');
   if (cbtn) cbtn.classList.toggle('active', colliderRoots.has(ch.root));
-  if (abtn) { if (ch.action) { abtn.style.display = ''; abtn.classList.toggle('active', !ch.action.paused); } else abtn.style.display = 'none'; }
+  // Pannello "Animazione": solo per i modelli con una clip
+  if (animComp) {
+    if (ch.action) {
+      animComp.style.display = 'block';
+      syncAnimToggle(ch);
+      const sp = document.getElementById('anim-speed'); const v = ch.action.timeScale ?? 1;
+      sp.value = v; document.getElementById('anim-speed-val').textContent = _fmtSpeed(v);
+    } else animComp.style.display = 'none';
+  }
+}
+function _fmtSpeed(v) { return (Math.round(v * 100) / 100) + '×'; }
+// Riallinea il pulsante play/pausa e l'etichetta di stato del pannello "Animazione".
+function syncAnimToggle(ch) {
+  const btn = document.getElementById('anim-toggle'); const st = document.getElementById('anim-state');
+  if (!btn || !ch || !ch.action) return;
+  const playing = !ch.action.paused;
+  btn.innerHTML = playing ? SVG_PAUSE : SVG_PLAY;
+  btn.classList.toggle('paused', !playing);
+  if (st) st.textContent = playing ? 'In riproduzione' : 'In pausa';
 }
 
 // "Spegni / accendi" un modello (come setActive in Unity): non solo invisibile,
@@ -6580,7 +6622,17 @@ function setupCoordEditor() {
   document.getElementById('ce-prop-collider').addEventListener('click', () => {
     if (_inspectorModel) { toggleCollider(_inspectorModel.root, null); markDirty(); refreshInspectorProps(); }
   });
-  document.getElementById('ce-prop-anim').addEventListener('click', () => _inspectorProxyClick('.play-btn'));
+  // Pannello "Animazione" (sotto Transform): play/pausa + velocità del modello selezionato
+  document.getElementById('anim-toggle').addEventListener('click', () => {
+    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    ch.action.paused = !ch.action.paused;
+    syncAnimToggle(ch); markDirty();
+  });
+  document.getElementById('anim-speed').addEventListener('input', e => {
+    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    const v = +e.target.value; ch.action.timeScale = v;
+    document.getElementById('anim-speed-val').textContent = _fmtSpeed(v);
+  });
 }
 
 // ─── Pannello Illuminazione ───────────────────────────────────────────────────
@@ -7209,8 +7261,8 @@ function appendCharacterRow(ch, list, restoreCollider) {
     `<span class="out-ico" style="color:${ch.action ? '#4a9eff' : '#4aff8a'}" title="${ch.action ? 'Modello animato' : 'Mesh statica'}">${SVG_CUBE}</span>`
     + `<span class="model-name">${ch.name}</span>`
     + `<button class="vis-btn"      title="Mostra / nascondi nell'editor">${SVG_EYE}</button>`
-    + (ch.action ? `<button class="play-btn playing" title="Pausa/Riprendi">${SVG_PAUSE}</button>` : '')
     + `<button class="delete-btn"   title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
+    // l'animazione (play/pausa/velocità) si gestisce nell'Inspector → pannello "Animazione" sotto Transform
 
   // Click sulla riga = seleziona soltanto (gizmo + contorno giallo). Per inquadrare: tasto F.
   item.addEventListener('click', () => { selectProjectModel(ch); });
@@ -7226,17 +7278,6 @@ function appendCharacterRow(ch, list, restoreCollider) {
     vb.classList.toggle('off', !ch.root.visible);
     vb.innerHTML = ch.root.visible ? SVG_EYE : SVG_EYE_OFF;
   });
-
-  const pb = item.querySelector('.play-btn');
-  if (pb) {
-    ch._playBtn = pb;
-    pb.addEventListener('click', e => {
-      e.stopPropagation();
-      ch.action.paused = !ch.action.paused;
-      pb.classList.toggle('playing', !ch.action.paused);
-      pb.innerHTML = ch.action.paused ? SVG_PLAY : SVG_PAUSE;
-    });
-  }
 
   item.querySelector('.delete-btn').addEventListener('click', e => {
     e.stopPropagation();
