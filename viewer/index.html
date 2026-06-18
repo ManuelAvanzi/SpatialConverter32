@@ -968,14 +968,12 @@
   </div>
   <div id="tab-settings" class="menu-tab-content">
     <h3>Impostazioni scena</h3>
-    <label class="set-row"><input type="checkbox" id="set-floor" checked> Pavimento</label>
-    <label class="set-row"><input type="checkbox" id="set-grid" checked> Griglia a terra</label>
     <div class="set-row"><span style="flex:1">Metratura griglia</span>
       <select id="set-grid-size" class="ia-anim" style="flex:0 0 90px">
         <option value="1">1 m</option><option value="2">2 m</option>
         <option value="5">5 m</option><option value="10">10 m</option>
       </select></div>
-    <div class="sf-hint">Griglia e metratura sono salvate col progetto (valgono anche in play).</div>
+    <div class="sf-hint">Pavimento e griglia si mostrano/nascondono dalla lista "Asset di scena". La metratura è salvata col progetto (vale anche in play).</div>
     <label class="set-row"><input type="checkbox" id="set-clicktp"> Click sul terreno = teletrasporto</label>
     <div class="sf-hint">Come in Spatial: clicca un punto con un collider per spostartici. Salvato col progetto.</div>
     <label class="set-row"><input type="checkbox" id="set-wireframe"> Wireframe dei modelli</label>
@@ -5300,33 +5298,17 @@ async function init() {
   setupLightingPanel();
   setupLightSections();   // Preset ambiente + Illuminazione = sezioni a scomparsa (stile tab Spatial)
 
-  // ── Tab Opzioni: pavimento, griglia, metratura, wireframe, vitals ────────
-  const _floorCb = document.getElementById('set-floor');
-  _floorCb.checked = !((SCENE_CONFIG.settings || {}).floor === false);
-  _floorCb.addEventListener('change', () => {
-    if (!_sceneFloor) return;
-    _sceneFloor.visible = _floorCb.checked;
-    // togliere il pavimento = togliere la superficie calpestabile (si cade nel vuoto)
-    const i = collidableMeshes.indexOf(_sceneFloor);
-    if (_floorCb.checked && i === -1) collidableMeshes.push(_sceneFloor);
-    else if (!_floorCb.checked && i !== -1) collidableMeshes.splice(i, 1);
-    renderFundamentals();   // aggiorna la riga "Pavimento" in cima all'outliner
-  });
+  // ── Tab Opzioni: metratura griglia, click-teleport, wireframe, vitals ────
+  // Pavimento e griglia si mostrano/nascondono dalla lista "Asset di scena" (occhio sulla riga).
   // Click sul terreno = teletrasporto (stile Spatial)
   const _ctpCb = document.getElementById('set-clicktp');
   _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
   _ctpCb.checked = _clickTeleport;
   _ctpCb.addEventListener('change', () => { _clickTeleport = _ctpCb.checked; });
-  const _gridCb = document.getElementById('set-grid');
-  _gridCb.checked = !((SCENE_CONFIG.settings || {}).grid === false);
-  _gridCb.addEventListener('change', () => {
-    if (_sceneGrid) _sceneGrid.visible = _gridCb.checked;
-    renderFundamentals();   // aggiorna la riga "Griglia" in cima all'outliner
-  });
   const _gridSizeSel = document.getElementById('set-grid-size');
   _gridSizeSel.value = String((SCENE_CONFIG.settings || {}).gridSize || 1);
   _gridSizeSel.addEventListener('change', () => {
-    if (_sceneGrid) { rebuildSceneGrid(+_gridSizeSel.value); _sceneGrid.visible = _gridCb.checked; }
+    if (_sceneGrid) rebuildSceneGrid(+_gridSizeSel.value);   // preserva la visibilità corrente
     else _gridCellSize = +_gridSizeSel.value;
   });
   document.getElementById('set-wireframe').addEventListener('change',
@@ -7270,8 +7252,8 @@ function appendCharacterRow(ch, list, restoreCollider) {
 // con la sua icona e selezionabile come i modelli GLB. Vive in #scene-extras, accanto a #models-list.
 function _escOutliner(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
 
-// Riga generica di un'entità non-modello.
-function appendExtraRow(list, { name, icon, color, obj, onSelect, onDelete }) {
+// Costruisce (senza inserire) la riga generica di un'entità non-modello.
+function buildExtraRow({ name, icon, color, obj, onSelect, onDelete }) {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row';
   item._obj = obj;                       // chiave per highlightOutliner
@@ -7285,9 +7267,10 @@ function appendExtraRow(list, { name, icon, color, obj, onSelect, onDelete }) {
   item.querySelector('.vis-btn').addEventListener('click', e => { e.stopPropagation(); onSelect(); frameSafe(obj); });
   const db = item.querySelector('.delete-btn');
   if (db) db.addEventListener('click', e => { e.stopPropagation(); onDelete(); });
-  list.appendChild(item);
   return item;
 }
+// Riga generica di un'entità non-modello, aggiunta in coda a `list`.
+function appendExtraRow(list, opts) { const it = buildExtraRow(opts); list.appendChild(it); return it; }
 
 // Inquadra in sicurezza: il Mare è un piano 8000² → frameObject darebbe uno zoom assurdo.
 function frameSafe(obj) {
@@ -7322,7 +7305,7 @@ function highlightOutliner(obj) {
   if (!obj) return;
   const ch = gltfCharacters.find(c => c.root === obj);
   if (ch && ch._row) { ch._row.classList.add('selected'); return; }
-  document.querySelectorAll('#scene-extras .outliner-row').forEach(r => { if (r._obj === obj) r.classList.add('selected'); });
+  document.querySelectorAll('#models-list .outliner-row, #scene-extras .outliner-row').forEach(r => { if (r._obj === obj) r.classList.add('selected'); });
 }
 
 // Ricostruisce la lista delle entità non-modello (debounce con setTimeout: coalescce i burst
@@ -7332,14 +7315,31 @@ function scheduleExtras() {
   clearTimeout(scheduleExtras._t);
   scheduleExtras._t = setTimeout(() => { rebuildSceneExtras(); renderFundamentals(); }, 60);
 }
-// "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena"): entrata, griglia,
-// pavimento se presenti. NON si gestiscono qui (toggle in tab Opzioni / strumento entrata) — la riga porta lì.
-function makeBaseRow({ name, icon, color, onClick }) {
+// Mostra/nascondi il pavimento della scena vuota: è anche la superficie calpestabile,
+// quindi sincronizza i collidabili (toglierlo = si cade nel vuoto). Ritorna lo stato.
+function setFloorVisible(v) {
+  if (!_sceneFloor) return false;
+  _sceneFloor.visible = v;
+  const i = collidableMeshes.indexOf(_sceneFloor);
+  if (v && i === -1) collidableMeshes.push(_sceneFloor);
+  else if (!v && i !== -1) collidableMeshes.splice(i, 1);
+  markDirty();
+  return v;
+}
+// "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena").
+// `vis` (opzionale) = { get, toggle } → mostra un occhio per accendere/spegnere dalla riga.
+function makeBaseRow({ name, icon, color, onClick, vis }) {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row base-row';
-  item.title = 'Gestito dalle impostazioni di scena';
-  item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`;
-  item.addEventListener('click', e => { if (e.target.closest('button')) return; onClick(); });
+  item.title = vis ? 'Mostra / nascondi nella scena' : 'Gestito dalle impostazioni di scena';
+  item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`
+    + (vis ? `<button class="vis-btn" title="Mostra / nascondi nella scena">${vis.get() ? SVG_EYE : SVG_EYE_OFF}</button>` : '');
+  if (onClick) item.addEventListener('click', e => { if (e.target.closest('button')) return; onClick(); });
+  const vb = item.querySelector('.vis-btn');
+  if (vb) {
+    if (!vis.get()) vb.classList.add('off');
+    vb.addEventListener('click', e => { e.stopPropagation(); const v = vis.toggle(); vb.classList.toggle('off', !v); vb.innerHTML = v ? SVG_EYE : SVG_EYE_OFF; });
+  }
   return item;
 }
 function renderFundamentals() {
@@ -7359,8 +7359,21 @@ function renderFundamentals() {
   const add = r => { const it = makeBaseRow(r); ref.after(it); ref = it; };
   const ep = entrances[0];
   if (ep) add({ name: ep.group.userData.gizmoName || 'Punto d\'ingresso', icon: SVG_ENTRANCE, color: '#4aff8a', onClick: () => selectGeneric(ep.group) });
-  if (_sceneGrid && _sceneGrid.visible) add({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8', onClick: () => switchMenuTab('settings') });
-  if (_sceneFloor && _sceneFloor.visible) add({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', onClick: () => switchMenuTab('settings') });
+  // Griglia e pavimento: si accendono/spengono qui (occhio sulla riga), non più dalle Opzioni.
+  if (_sceneGrid) add({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8',
+    vis: { get: () => _sceneGrid.visible, toggle: () => { _sceneGrid.visible = !_sceneGrid.visible; markDirty(); return _sceneGrid.visible; } } });
+  if (_sceneFloor) add({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8',
+    vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } });
+  // Ambiente (Mare): sopra l'elenco dei modelli, subito sotto i fondamentali.
+  if (_waterMesh && _waterMesh.parent) {
+    const ah = document.createElement('div'); ah.className = 'outliner-head base-row'; ah.textContent = 'Ambiente';
+    ref.after(ah); ref = ah;
+    const row = buildExtraRow({ name: 'Mare', icon: SVG_WAVE, color: '#3fb6e6', obj: _waterMesh, onSelect: selectSea,
+      onDelete: () => { setSeaEnvironment(false); document.querySelectorAll('.env-btn').forEach(b => b.classList.toggle('active', b.dataset.env === 'none')); markDirty(); } });
+    row.classList.add('base-row');   // così renderFundamentals la rigenera ad ogni rebuild
+    ref.after(row); ref = row;
+  }
+  highlightOutliner(gizmoTarget);
 }
 function rebuildSceneExtras() {
   const list = document.getElementById('scene-extras');
@@ -7368,13 +7381,8 @@ function rebuildSceneExtras() {
   list.innerHTML = '';
   const head = label => { const h = document.createElement('div'); h.className = 'outliner-head'; h.textContent = label; list.appendChild(h); };
 
-  if (_waterMesh && _waterMesh.parent) {
-    head('Ambiente');
-    appendExtraRow(list, { name: 'Mare', icon: SVG_WAVE, color: '#3fb6e6', obj: _waterMesh,
-      onSelect: selectSea,
-      onDelete: () => { setSeaEnvironment(false); document.querySelectorAll('.env-btn').forEach(b => b.classList.toggle('active', b.dataset.env === 'none')); markDirty(); } });
-  }
-  // I punti d'ingresso ora compaiono come "fondamentali" in cima all'outliner (vedi renderFundamentals).
+  // Ambiente (Mare) e punti d'ingresso ora compaiono in cima all'outliner, sopra i modelli
+  // (vedi renderFundamentals): restano "fondamentali" della scena, sopra l'elenco dei modelli.
   if (teleports.length) { head('Teleport');
     for (const tp of teleports) appendExtraRow(list, { name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) });
   }
