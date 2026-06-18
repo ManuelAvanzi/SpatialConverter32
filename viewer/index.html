@@ -7328,10 +7328,11 @@ function setFloorVisible(v) {
 }
 // "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena").
 // `vis` (opzionale) = { get, toggle } → mostra un occhio per accendere/spegnere dalla riga.
-function makeBaseRow({ name, icon, color, onClick, vis }) {
+function makeBaseRow({ name, icon, color, onClick, vis, obj }) {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row base-row';
-  item.title = vis ? 'Mostra / nascondi nella scena' : 'Gestito dalle impostazioni di scena';
+  if (obj) item._obj = obj;   // così highlightOutliner evidenzia la riga quando l'oggetto è selezionato
+  item.title = onClick ? 'Clicca per selezionare nella scena' : (vis ? 'Mostra / nascondi nella scena' : 'Gestito dalle impostazioni di scena');
   item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`
     + (vis ? `<button class="vis-btn" title="Mostra / nascondi nella scena">${vis.get() ? SVG_EYE : SVG_EYE_OFF}</button>` : '');
   if (onClick) item.addEventListener('click', e => { if (e.target.closest('button')) return; onClick(); });
@@ -7362,7 +7363,8 @@ function renderFundamentals() {
   // Griglia e pavimento: si accendono/spengono qui (occhio sulla riga), non più dalle Opzioni.
   if (_sceneGrid) add({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8',
     vis: { get: () => _sceneGrid.visible, toggle: () => { _sceneGrid.visible = !_sceneGrid.visible; markDirty(); return _sceneGrid.visible; } } });
-  if (_sceneFloor) add({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8',
+  if (_sceneFloor) add({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', obj: _sceneFloor,
+    onClick: () => selectGeneric(_sceneFloor, 'Pavimento'),
     vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } });
   // Ambiente (Mare): sopra l'elenco dei modelli, subito sotto i fondamentali.
   if (_waterMesh && _waterMesh.parent) {
