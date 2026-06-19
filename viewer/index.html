@@ -1115,8 +1115,7 @@
       <input type="range" id="lp-sun-azim" min="0" max="360" step="1" value="45" class="lp-slider">
       <span id="lp-sun-azim-val" class="lp-val">45°</span>
     </div>
-    <button id="lp-sun-anim" style="width:100%;margin-top:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#dde5f0;border-radius:6px;padding:6px;cursor:pointer;font-size:.78rem">☀ Anima il sole</button>
-    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina Elevazione/Azimut — o premi “Anima” — per ruotare il sole e veder muovere le ombre in tempo reale.</div>
+    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina Elevazione/Azimut per spostare il sole nella scena e veder muovere le ombre in tempo reale.</div>
   </div>
 
   <div class="lp-section">
@@ -1317,8 +1316,6 @@ let scene, camera, renderer;
 let ambientLight = null;   // accessibile dal pannello illuminazione
 let dirLight     = null;   // sole direzionale
 let _sunSprite   = null;   // disco del SOLE visibile in scena (solo editor) — mostra dove punta la luce
-let _sunAnimOn   = false;  // animazione "Twinmotion": l'azimut ruota e le ombre si spostano
-let _sunAnimStep = null;   // (delta)=>void impostata da setupLightingPanel
 let _waterMesh = null, _waterNormals = null;   // preset ambiente "Mare"
 let _seaSpeed = 1;                              // moltiplicatore velocità onde (slider)
 const SEA_DEFAULTS = { level: 0, color: '#06283c', distortion: 3.6, size: 1, speed: 1, posX: 0, posZ: 0 };
@@ -6736,29 +6733,6 @@ function setupLightingPanel() {
     dirLight.position.set(d * Math.cos(e) * Math.sin(a), d * Math.sin(e), d * Math.cos(e) * Math.cos(a));
     if (_sunSprite) _sunSprite.position.copy(dirLight.position).setLength(230);   // sole nel "cielo"
   }
-  // ricava elevazione/azimut dalla posizione corrente del sole (per ripartire senza salti)
-  function sunAnglesFromLight() {
-    const p = dirLight.position, r = p.length() || 1;
-    _sunElev = Math.max(5, Math.min(90, Math.asin(p.y / r) * 180 / Math.PI));
-    _sunAzim = (Math.atan2(p.x, p.z) * 180 / Math.PI + 360) % 360;
-  }
-  function syncSunSliders() {
-    const ev = document.getElementById('lp-sun-elev'), az = document.getElementById('lp-sun-azim');
-    if (ev) { ev.value = Math.round(_sunElev); document.getElementById('lp-sun-elev-val').textContent = Math.round(_sunElev) + '°'; }
-    if (az) { az.value = Math.round(_sunAzim); document.getElementById('lp-sun-azim-val').textContent = Math.round(_sunAzim) + '°'; }
-  }
-  // Avvia/ferma l'animazione del sole (Twinmotion): l'azimut ruota nel loop e le ombre si spostano.
-  function setSunAnim(on) {
-    _sunAnimOn = on;
-    if (on) sunAnglesFromLight();                 // riparti dalla posizione corrente (niente salto)
-    const b = document.getElementById('lp-sun-anim');
-    if (b) { b.textContent = on ? '⏸ Ferma il sole' : '☀ Anima il sole';
-      b.style.background  = on ? 'rgba(255,212,0,.22)' : 'rgba(255,255,255,.08)';
-      b.style.color       = on ? '#ffd400' : '#dde5f0';
-      b.style.borderColor = on ? 'rgba(255,212,0,.5)'  : 'rgba(255,255,255,.15)'; }
-  }
-  // passo per-frame (chiamato dal loop solo quando _sunAnimOn): ~16°/s sull'azimut
-  _sunAnimStep = (dt) => { _sunAzim = (_sunAzim + 16 * dt) % 360; updateSunPos(_sunElev, _sunAzim); syncSunSliders(); };
 
   function applyPreset(p) {
     const bgCol = new THREE.Color(p.bg);
@@ -6850,20 +6824,15 @@ function setupLightingPanel() {
   });
   document.getElementById('lp-sun-col').addEventListener('input', e => dirLight.color.set(e.target.value));
   document.getElementById('lp-sun-elev').addEventListener('input', e => {
-    setSunAnim(false);                              // il drag manuale ferma l'animazione
     _sunElev = +e.target.value;
     document.getElementById('lp-sun-elev-val').textContent = _sunElev + '°';
     updateSunPos(_sunElev, _sunAzim);
   });
   document.getElementById('lp-sun-azim').addEventListener('input', e => {
-    setSunAnim(false);
     _sunAzim = +e.target.value;
     document.getElementById('lp-sun-azim-val').textContent = _sunAzim + '°';
     updateSunPos(_sunElev, _sunAzim);
   });
-  // ☀ Anima il sole — toggle (tool transitorio, non salvato): l'azimut ruota e le ombre si muovono
-  const _sunAnimBtn = document.getElementById('lp-sun-anim');
-  if (_sunAnimBtn) _sunAnimBtn.addEventListener('click', () => setSunAnim(!_sunAnimOn));
 
   // Esposizione
   document.getElementById('lp-exposure').addEventListener('input', e => {
@@ -8160,7 +8129,6 @@ function animate(timestamp, frame) {
   const delta = clock.getDelta();
   const t = clock.getElapsedTime();
   if (_waterMesh && _waterMesh.parent) _waterMesh.material.uniforms['time'].value += delta * _seaSpeed;   // onde del mare
-  if (_sunAnimOn && _sunAnimStep) _sunAnimStep(delta);   // "Anima sole": ruota l'azimut → ombre in movimento (costo shadow-map solo mentre attivo)
   if (_sunSprite) _sunSprite.visible = !inPlay();         // disco del sole visibile solo in editor
 
   // OrbitControls (vista aerea)
