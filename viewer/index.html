@@ -471,6 +471,8 @@
       border-bottom: 1px solid rgba(255,255,255,.1);
     }
     .tb-spacer { flex: 1 1 0; }
+    #proj-title { font-size: .9rem; font-weight: 700; color: #eef2f8; letter-spacing: .01em;
+      max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
     /* play/stop ancorati al centro esatto della barra, indipendenti dai gruppi laterali */
     #preview-controls { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 7px; }
     /* Navigazione (Vista aerea / Terza persona): in alto a sinistra dentro la scena */
@@ -493,11 +495,14 @@
     .tool-btn.exit:hover { background: rgba(255,90,90,.40); }
     /* Anteprima: arancione brand; quando attiva (Esci anteprima) diventa rossa */
     /* Play (Anteprima) + Stop affiancati, solo icona, larghezza fissa → restano centrati */
-    .tool-btn.preview { background: rgba(249,115,22,.9); border-color: #f97316; color: #fff; flex: none; width: 42px; padding: 6px 0; justify-content: center; }
+    .tool-btn.preview { background: rgba(249,115,22,.92); border-color: #f97316; color: #fff; flex: none; width: 52px; padding: 8px 0; justify-content: center; }
     .tool-btn.preview:hover:not(:disabled) { background: rgba(249,115,22,1); }
-    .tool-btn.stop { background: rgba(217,67,67,.92); border-color: #d94343; color: #fff; flex: none; width: 42px; padding: 6px 0; justify-content: center; }
+    .tool-btn.stop { background: rgba(217,67,67,.92); border-color: #d94343; color: #fff; flex: none; width: 52px; padding: 8px 0; justify-content: center; }
     .tool-btn.stop:hover:not(:disabled) { background: rgba(217,67,67,1); }
-    .tool-btn.preview:disabled, .tool-btn.stop:disabled { opacity: .35; cursor: default; }
+    .tool-btn.preview svg, .tool-btn.stop svg { width: 19px; height: 19px; opacity: 1; }
+    /* Spento/acceso: il COLORE lo imposta updatePreviewButtons inline (robusto); qui solo cursore e icona */
+    .tool-btn.preview:disabled, .tool-btn.stop:disabled { cursor: default; }
+    .tool-btn.preview:disabled svg, .tool-btn.stop:disabled svg { opacity: .4; }
     /* Asterisco "modifiche non salvate" sul pulsante Salva */
     #save-star { display: none; color: #ffd400; font-weight: 800; font-size: .95rem; line-height: 1; margin-left: 1px; }
     .tool-btn.save.has-changes #save-star { display: inline; }
@@ -509,8 +514,7 @@
     body.preview-mode #coord-editor, body.preview-mode #scene-vitals {
       opacity: .35; pointer-events: none; transition: opacity .2s;
     }
-    /* il bottone Anteprima resta vivo per poter uscire */
-    body.preview-mode #btn-preview { opacity: 1; pointer-events: auto; }
+    /* (lo stato acceso/spento di Play e Stop è gestito inline da updatePreviewButtons) */
     /* Anteprima è un concetto da editor: in play vero non esiste */
     body.play-mode #btn-preview { display: none; }
     /* Vista aerea e Prima/Terza persona: NON servono in edit (sei già dall'alto da editor),
@@ -1061,6 +1065,7 @@
 
 <!-- Toolbar -->
 <div id="toolbar">
+  <span id="proj-title" title="Progetto corrente"></span>
   <button class="tool-btn" id="btn-levels"    title="Stato dei livelli" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Simulazioni</span></button>
   <button class="tool-btn" id="btn-audio"     title="Audio di sottofondo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Audio</span></button>
   <div class="tb-spacer"></div>
@@ -1518,6 +1523,7 @@ async function loadSceneConfig() {
         CURRENT_PROJECT = await r.json();
         SCENE_CONFIG = CURRENT_PROJECT.sceneConfig || { version: 1 };
         document.title = `${CURRENT_PROJECT.name} — MetaReality`;
+        { const pt = document.getElementById('proj-title'); if (pt) pt.textContent = CURRENT_PROJECT.name || ''; }   // titolo in alto a sinistra
       }
     } catch {}
     return SCENE_CONFIG;   // se non accessibile (bozza/404) → scena vuota, NON i contenuti del 32
@@ -2318,11 +2324,19 @@ function togglePreview() {
   updatePreviewButtons();
   showNotification(_previewMode ? '▶ Anteprima — provi come un visitatore' : '✏️ Torni a costruire');
 }
-// Play cliccabile solo fuori anteprima, Stop solo in anteprima (restano entrambi al centro)
+// Play ACCESO solo fuori anteprima, Stop ACCESO solo in anteprima. L'altro è spento (grigio).
+// Stato impostato inline (robusto rispetto alla cascata CSS in modalità anteprima).
 function updatePreviewButtons() {
-  const p = document.getElementById('btn-preview'), s = document.getElementById('btn-stop');
-  if (p) p.disabled = _previewMode;
-  if (s) s.disabled = !_previewMode;
+  _setPlayStop(document.getElementById('btn-preview'), !_previewMode, 'rgba(249,115,22,.95)', '#f97316');
+  _setPlayStop(document.getElementById('btn-stop'),    _previewMode,  'rgba(217,67,67,.95)',  '#d94343');
+}
+function _setPlayStop(btn, active, bg, border) {
+  if (!btn) return;
+  btn.disabled = !active;
+  btn.style.background  = active ? bg : 'rgba(255,255,255,.05)';
+  btn.style.borderColor = active ? border : 'rgba(255,255,255,.12)';
+  btn.style.color       = active ? '#fff' : 'rgba(255,255,255,.32)';
+  btn.style.opacity     = '1';
 }
 
 function applySpawn() {
