@@ -317,11 +317,11 @@
     /* Guida ai parametri: righe hoverabili + tooltip esplicativo */
     body.guide-on #scene-vitals .sv-row { pointer-events: auto; cursor: help; border-radius: 4px; padding: 0 3px; margin: 0 -3px; }
     body.guide-on #scene-vitals .sv-row:hover { background: rgba(74,158,255,.16); }
-    #vit-tip { position: fixed; z-index: 200; width: 220px; max-width: calc(100vw - 16px); pointer-events: none; display: none;
-      background: #1b2230; border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
-      padding: 8px 10px; font-size: .72rem; line-height: 1.5; color: #dde5f0;
-      box-shadow: 0 10px 26px rgba(0,0,0,.55); }
-    #vit-tip .vt-h { display: block; color: #cfe6ff; font-weight: 700; margin-bottom: 3px; }
+    #vit-tip { position: fixed; z-index: 200; width: 230px; max-width: calc(100vw - 16px); pointer-events: none; display: none;
+      background: #fdf2c0; border: 1px solid #e3c34f; border-radius: 8px;
+      padding: 8px 10px; font-size: .72rem; line-height: 1.5; color: #4a3c0a;
+      box-shadow: 0 10px 26px rgba(60,45,0,.32); }
+    #vit-tip .vt-h { display: block; color: #2f2604; font-weight: 700; margin-bottom: 3px; }
 
     /* Telefoni: pannelli a tutta larghezza, griglia a 2 colonne, tap target pieni */
     @media (max-width: 600px) {
@@ -5066,11 +5066,26 @@ async function init() {
   _gizmoScene = new THREE.Scene();
   // compat: nelle versioni recenti il gizmo si aggiunge via getHelper()
   _gizmoScene.add(transformControls.getHelper ? transformControls.getHelper() : transformControls);
+  // L'entrata è valida solo SOPRA una superficie solida (collider): il mare/vuoto non lo è.
+  let _entrPrePos = null;
+  const _isEntrance = obj => entrances.some(en => en.group === obj);
+  const _colliderBelow = pos => {
+    const r = new THREE.Raycaster(new THREE.Vector3(pos.x, pos.y + 0.5, pos.z), new THREE.Vector3(0, -1, 0), 0, 200);
+    return r.intersectObjects(collidableMeshes, false).length > 0;
+  };
   transformControls.addEventListener('dragging-changed', e => {
     gizmoDragging = e.value;
     if (orbitControls) orbitControls.enabled = !e.value; // non ruotare mentre sposti (vista aerea)
-    if (e.value && gizmoTarget) captureUndo(gizmoTarget);          // snapshot prima del drag (undo)
-    if (!e.value && gizmoTarget) persistGizmoTarget(gizmoTarget);  // al rilascio: salva
+    if (e.value && gizmoTarget) { captureUndo(gizmoTarget); if (_isEntrance(gizmoTarget)) _entrPrePos = gizmoTarget.position.clone(); }   // snapshot
+    if (!e.value && gizmoTarget) {
+      // entrata su un punto senza collider (es. sul mare) → riportala dove stava
+      if (_isEntrance(gizmoTarget) && collidableMeshes.length && !_colliderBelow(gizmoTarget.position)) {
+        if (_entrPrePos) gizmoTarget.position.copy(_entrPrePos);
+        updateCoordEditorFields(gizmoTarget);
+        showNotification('⚠ L\'entrata deve stare su una superficie solida — riportata indietro');
+      }
+      persistGizmoTarget(gizmoTarget);  // al rilascio: salva
+    }
   });
   // mentre trascini il gizmo, aggiorna i campi X/Y/Z
   transformControls.addEventListener('objectChange', () => {
@@ -5423,6 +5438,8 @@ async function init() {
       verts:  { t: 'Vertici scena', d: 'Vertici totali in scena. Più sono, più RAM e GPU servono: tieni i modelli leggeri ed evita duplicati inutili.' },
       geotex: { t: 'Geometrie · Texture', d: 'Geometrie e texture in memoria GPU. Texture grandi o numerose pesano molto: ridimensionale (≤ 2K) e riusale tra i modelli.' },
       heap:   { t: 'Memoria JS', d: 'RAM usata dalla pagina. Se cresce di continuo senza scendere c\'è una perdita (memory leak): ricarica o togli oggetti che non usi.' },
+      // Voci della gerarchia (data-guide)
+      entrance: { t: 'Punto di partenza (Entrance)', d: 'Da qui parte il visitatore quando entra. Va messo SOPRA una superficie solida (pavimento o modello con collider): sul mare o nel vuoto non è valido e l\'editor lo riporta indietro.' },
     };
     const tip = document.getElementById('vit-tip');
     const guideCb = document.getElementById('set-guide');
@@ -5445,11 +5462,11 @@ async function init() {
       tip.style.left = Math.max(8, px) + 'px';
       tip.style.top = Math.max(8, py) + 'px';
     }
-    // Delega su document: robusto al rebuild (ogni 800ms) e al pointer-events del pannello.
+    // Delega su document: vale per i valori di Scene Vitals (data-vit) e per le voci della gerarchia (data-guide).
     document.addEventListener('mousemove', e => {
       if (!guideOn) return;
-      const row = e.target.closest ? e.target.closest('#scene-vitals .sv-row[data-vit]') : null;
-      if (row) showVitTip(row.dataset.vit, e.clientX, e.clientY);
+      const el = e.target.closest ? e.target.closest('#scene-vitals .sv-row[data-vit], [data-guide]') : null;
+      if (el) showVitTip(el.dataset.vit || el.dataset.guide, e.clientX, e.clientY);
       else if (tip.style.display !== 'none') hideVitTip();
     });
   }
@@ -7777,10 +7794,11 @@ function setFloorVisible(v) {
 }
 // "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena").
 // `vis` (opzionale) = { get, toggle } → mostra un occhio per accendere/spegnere dalla riga.
-function makeBaseRow({ name, icon, color, onClick, vis, obj }) {
+function makeBaseRow({ name, icon, color, onClick, vis, obj, guide }) {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row base-row';
   if (obj) item._obj = obj;   // così highlightOutliner evidenzia la riga quando l'oggetto è selezionato
+  if (guide) item.dataset.guide = guide;   // testo guida (tooltip "Guida ai parametri") al passaggio del mouse
   item.title = onClick ? 'Clicca per selezionare nella scena' : (vis ? 'Mostra / nascondi nella scena' : 'Gestito dalle impostazioni di scena');
   item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`
     + (vis ? `<button class="vis-btn" title="Mostra / nascondi nella scena">${vis.get() ? SVG_EYE : SVG_EYE_OFF}</button>` : '');
@@ -7865,7 +7883,7 @@ function rebuildModelsList() {
 
   // 1) Fondamentali (sempre in cima, fuori dalle tendine)
   const ep = entrances[0];
-  if (ep) after(makeBaseRow({ name: ep.group.userData.gizmoName || "Punto d'ingresso", icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, onClick: () => selectGeneric(ep.group) }));
+  if (ep) after(makeBaseRow({ name: ep.group.userData.gizmoName || "Punto d'ingresso", icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, guide: 'entrance', onClick: () => selectGeneric(ep.group) }));
   if (_sceneGrid) after(makeBaseRow({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8',
     vis: { get: () => _sceneGrid.visible, toggle: () => { _sceneGrid.visible = !_sceneGrid.visible; markDirty(); return _sceneGrid.visible; } } }));
   if (_sceneFloor) after(makeBaseRow({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', obj: _sceneFloor,
