@@ -1261,6 +1261,16 @@
   </div>
   <!-- Componente Illuminazione: il #lighting-panel viene spostato qui al boot; visibile solo selezionando la riga "Illuminazione" -->
   <div id="light-comp" style="display:none"></div>
+  <!-- Componente Luce (point/spot/neon) — visibile solo quando è selezionata una luce -->
+  <div id="lightobj-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Luce</div>
+    <div class="lp-row"><label>Colore</label><input type="color" id="lo-color" class="lp-color"></div>
+    <div class="lp-row"><label>Intensità</label><input type="range" id="lo-int" min="0" max="40" step="0.5" class="lp-slider"><span id="lo-int-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="range"><label>Portata</label><input type="range" id="lo-range" min="1" max="80" step="1" class="lp-slider"><span id="lo-range-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="angle"><label>Angolo</label><input type="range" id="lo-angle" min="5" max="80" step="1" class="lp-slider"><span id="lo-angle-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="penumbra"><label>Sfumatura</label><input type="range" id="lo-pen" min="0" max="1" step="0.05" class="lp-slider"><span id="lo-pen-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="length"><label>Lunghezza</label><input type="range" id="lo-len" min="0.5" max="20" step="0.5" class="lp-slider"><span id="lo-len-val" class="lp-val"></span></div>
+  </div>
   </div>
 </div>
 
@@ -1293,6 +1303,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';   // clone modelli (anche animati/skinned)
 import { Water } from 'three/addons/objects/Water.js';   // preset ambiente "Mare"
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';   // barra neon (RectAreaLight)
+RectAreaLightUniformsLib.init();
 
 // ─── Modalità: editor (?edit nell'URL) o play (default, per gli utenti) ──────
 // In play: niente strumenti di editing, niente scrittura su localStorage,
@@ -4140,7 +4152,7 @@ function renderUoPlayList() {
   const body = document.getElementById('uo-list-body'); if (!body) return;
   body.innerHTML = '';
   // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Le forme stanno in OGGETTI.
-  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape');
+  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape' && o.type !== 'light');
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
@@ -4218,6 +4230,7 @@ async function addUserObject(data, opts = {}) {
     if (o.type === 'image') await buildUoImage(o);
     else if (o.type === 'model') await buildUoModel(o, opts.fresh);
     else if (o.type === 'shape') buildUoShape(o);
+    else if (o.type === 'light') buildUoLight(o);
     else if (o.type === 'pdf') await buildUoPdf(o);
     else if (o.type === 'youtube') buildUoYoutube(o);
     else if (o.type === 'mp4') await buildUoMp4(o);
@@ -4786,11 +4799,11 @@ function hideUoPill() {
   document.getElementById('uo-pill').classList.remove('open');
 }
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
-const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma' };
+const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma', light: 'Luce' };
 function renderUserObjectList() {
   const list = document.getElementById('userobj-list'); if (!list) return;
   list.innerHTML = '';
-  const items = userObjects.filter(o => !o.own && o.type !== 'shape');   // le forme stanno in OGGETTI
+  const items = userObjects.filter(o => !o.own && o.type !== 'shape' && o.type !== 'light');   // le forme stanno in OGGETTI
   const head = document.querySelector('#tab-spatial .sec[data-sec="userobj"] .sec-count');
   if (head) head.textContent = items.length || '';
   if (!items.length) { list.innerHTML = '<div class="sf-hint">Nessun oggetto. Usa il ＋ in basso a destra.</div>'; return; }
@@ -5354,6 +5367,7 @@ async function init() {
   _lp.style.display = 'block';
   setupLightingPanel();
   setupLightSections();   // Preset ambiente + Illuminazione = sezioni a scomparsa (stile tab Spatial)
+  setupLightControls();   // controlli del pannello "Luce" dell'Inspector (point/spot/neon)
 
   // ── Tab Opzioni: metratura griglia, click-teleport, wireframe, vitals ────
   // Pavimento e griglia si mostrano/nascondono dalla lista "Asset di scena" (occhio sulla riga).
@@ -6389,6 +6403,13 @@ function refreshInspectorProps() {
     const isSea = !!(gizmoTarget && _waterMesh && gizmoTarget === _waterMesh);
     seaComp.style.display = isSea ? 'block' : 'none';
     if (isSea) syncSeaUI();
+  }
+  // Pannello "Luce" (point/spot/neon): visibile solo quando è selezionata una luce
+  const loComp = document.getElementById('lightobj-comp');
+  if (loComp) {
+    const uoL = gizmoTarget && userObjects.find(u => u.group === gizmoTarget && u.type === 'light');
+    loComp.style.display = uoL ? 'block' : 'none';
+    if (uoL) syncLightUI(uoL);
   }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
@@ -7459,6 +7480,126 @@ function makePrimitiveMesh(shape) {
 function buildUoShape(o) {
   o.group.add(makePrimitiveMesh((o.extra && o.extra.shape) || 'cube'));
 }
+
+// ── Luci di scena: Point · Spot · Barra neon (user-object 'light', persistite in extra) ──
+const LIGHT_LABEL = { point: 'Point light', spot: 'Spot light', neon: 'Barra neon' };
+const LIGHT_DEFAULTS = {
+  point: { kind: 'point', color: '#fff1d6', intensity: 9,  range: 14 },
+  spot:  { kind: 'spot',  color: '#fff1d6', intensity: 14, range: 20, angle: 35, penumbra: 0.35 },
+  neon:  { kind: 'neon',  color: '#bfe6ff', intensity: 6,  length: 4 },
+};
+// Crea la luce THREE + un "corpo" emissivo visibile (lampadina/barra) dentro il gruppo dell'oggetto.
+function buildUoLight(o) {
+  const e = o.extra || (o.extra = {}); const kind = e.kind || 'point';
+  const col = new THREE.Color(e.color || '#ffffff');
+  const fixMat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+  let light, fixture;
+  if (kind === 'spot') {
+    light = new THREE.SpotLight(col, e.intensity ?? 14, e.range ?? 20, THREE.MathUtils.degToRad(e.angle ?? 35), e.penumbra ?? 0.35, 1.4);
+    light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.camera.far = 60;
+    const tgt = new THREE.Object3D(); tgt.position.set(0, -1, 0); o.group.add(tgt); light.target = tgt;   // punta in basso; ruota col gizmo
+    o.group.add(light);
+    fixture = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), fixMat);
+    o._cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 22, 1, true),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
+    o._cone.position.y = -0.6; o.group.add(o._cone);
+  } else if (kind === 'neon') {
+    const len = e.length ?? 4;
+    light = new THREE.RectAreaLight(col, e.intensity ?? 6, len, 0.12);
+    light.rotation.x = -Math.PI / 2;   // barra orizzontale che emette verso il basso (orienta col gizmo)
+    o.group.add(light);
+    fixture = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fixMat);
+  } else {   // point
+    light = new THREE.PointLight(col, e.intensity ?? 9, e.range ?? 14, 1.6);   // niente ombre di default (le point-shadow sono costose)
+    o.group.add(light);
+    fixture = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), fixMat);
+  }
+  o._light = light; o._fixMat = fixMat; o._fixture = fixture; o.group.add(fixture);
+}
+// Applica i parametri (extra) alla luce + al corpo emissivo (effetto live).
+function applyLightParams(o) {
+  const e = o.extra, l = o._light; if (!l) return;
+  const col = new THREE.Color(e.color || '#ffffff');
+  l.color.set(col); if (o._fixMat) o._fixMat.color.set(col); if (o._cone) o._cone.material.color.set(col);
+  if (e.intensity != null) l.intensity = e.intensity;
+  if (e.kind === 'spot') { if (e.range != null) l.distance = e.range; if (e.angle != null) l.angle = THREE.MathUtils.degToRad(e.angle); if (e.penumbra != null) l.penumbra = e.penumbra; }
+  else if (e.kind === 'neon') { if (e.length != null) { l.width = e.length; if (o._fixture) { o._fixture.geometry.dispose(); o._fixture.geometry = new THREE.BoxGeometry(e.length, 0.1, 0.1); } } }
+  else { if (e.range != null) l.distance = e.range; }
+}
+// Aggiunge una luce (Point/Spot/Neon) e la seleziona.
+async function addLight(kind) {
+  const def = Object.assign({}, LIGHT_DEFAULTS[kind] || LIGHT_DEFAULTS.point);
+  const p = _spawnPoint(); p[1] = 3;   // un po' in alto
+  await addUserObject({ type: 'light', name: LIGHT_LABEL[kind] || 'Luce', extra: def, pos: p }, { fresh: true, own: false });
+}
+// Menu "+" della categoria ILLUMINAZIONE: aggiunge una luce.
+function openLightMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  for (const kind of ['point', 'spot', 'neon']) {
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico">${SVG_SUN}</span>${LIGHT_LABEL[kind]}`;
+    row.addEventListener('click', () => { closePrimitiveMenu(); addLight(kind); });
+    menu.appendChild(row);
+  }
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
+// Riga di una luce nell'outliner (categoria Illuminazione): occhio + cestino.
+function buildLightObjRow(o) {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row';
+  item._obj = o.group; item.title = 'Clicca per selezionare nella scena';
+  const visible = o.group.visible !== false;
+  item.innerHTML =
+    `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span>`
+    + `<span class="model-name">${_escOutliner(o.name || LIGHT_LABEL[o.extra && o.extra.kind] || 'Luce')}</span>`
+    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectUserObject(o); });
+  const vb = item.querySelector('.vis-btn'); if (!visible) vb.classList.add('off');
+  vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
+  item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteUserObjectWithUndo(o); });
+  return item;
+}
+// Luce attualmente selezionata (per i controlli dell'Inspector)
+function _selLight() { return gizmoTarget && userObjects.find(u => u.group === gizmoTarget && u.type === 'light'); }
+// Sincronizza i controlli "Luce" dell'Inspector con la luce selezionata (mostra solo i parametri del tipo).
+function syncLightUI(o) {
+  const e = o.extra || {}; const kind = e.kind || 'point';
+  const set = (id, v) => { const el = document.getElementById(id); if (el != null && el) el.value = v; };
+  const lbl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('lo-color', e.color || '#ffffff');
+  set('lo-int', e.intensity ?? 8); lbl('lo-int-val', (e.intensity ?? 8).toFixed(1));
+  set('lo-range', e.range ?? 14); lbl('lo-range-val', (e.range ?? 14) + ' m');
+  set('lo-angle', e.angle ?? 35); lbl('lo-angle-val', (e.angle ?? 35) + '°');
+  set('lo-pen', e.penumbra ?? 0.35); lbl('lo-pen-val', (e.penumbra ?? 0.35).toFixed(2));
+  set('lo-len', e.length ?? 4); lbl('lo-len-val', (e.length ?? 4).toFixed(1) + ' m');
+  const show = { range: kind === 'point' || kind === 'spot', angle: kind === 'spot', penumbra: kind === 'spot', length: kind === 'neon' };
+  document.querySelectorAll('#lightobj-comp .lp-row[data-lk]').forEach(r => { r.style.display = show[r.dataset.lk] ? 'flex' : 'none'; });
+}
+// Collega i controlli "Luce" (una volta): ogni modifica va sulla luce selezionata + salva.
+function setupLightControls() {
+  const bind = (id, key, fmt, parse) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.addEventListener('input', () => {
+      const o = _selLight(); if (!o) return;
+      o.extra[key] = parse ? parse(el.value) : parseFloat(el.value);
+      const lv = document.getElementById(id + '-val'); if (lv && fmt) lv.textContent = fmt(o.extra[key]);
+      applyLightParams(o); saveUserObjectsDebounced();
+    });
+  };
+  const cEl = document.getElementById('lo-color');
+  if (cEl) cEl.addEventListener('input', () => { const o = _selLight(); if (!o) return; o.extra.color = cEl.value; applyLightParams(o); saveUserObjectsDebounced(); });
+  bind('lo-int', 'intensity', v => v.toFixed(1));
+  bind('lo-range', 'range', v => v + ' m');
+  bind('lo-angle', 'angle', v => v + '°');
+  bind('lo-pen', 'penumbra', v => v.toFixed(2));
+  bind('lo-len', 'length', v => v.toFixed(1) + ' m');
+}
 // Punto di spawn: ~3 m davanti alla camera, a terra
 function _spawnPoint() {
   try {
@@ -7704,7 +7845,7 @@ function rebuildSceneExtras() {
     for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
   }
   // Contenuti = user-object media (immagini/video/PDF/portal). Le "forme" stanno in OGGETTI.
-  const uobjs = userObjects.filter(o => o.group && o.type !== 'shape');
+  const uobjs = userObjects.filter(o => o.group && o.type !== 'shape' && o.type !== 'light');
   if (uobjs.length) { head('Contenuti', 'contenuti');
     for (const o of uobjs) appendExtraRow(list, { name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
       onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o) });
@@ -7731,13 +7872,14 @@ function rebuildModelsList() {
     onClick: () => selectGeneric(_sceneFloor, 'Pavimento'),
     vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } }));
 
-  // 2) Illuminazione — categoria sempre presente con "+" (preset cielo); riga "Illuminazione" → params nell'Inspector.
-  after(makeCatHead({ label: 'Illuminazione', key: 'illuminazione', onPlus: openLightingMenu }));
-  after(buildLightingRow());
-
-  // 3) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
+  // 2) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
   after(makeCatHead({ label: 'Ambiente', key: 'ambiente', onPlus: openAmbienteMenu }));
   if (_waterMesh && _waterMesh.parent) after(buildSeaRow());
+
+  // 3) Illuminazione — sotto Ambiente, prima di Oggetti. Riga "Illuminazione" (scena) + "+" per le luci + le luci aggiunte.
+  after(makeCatHead({ label: 'Illuminazione', key: 'illuminazione', onPlus: openLightMenu }));
+  after(buildLightingRow());
+  for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
   // 3) OGGETTI = mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
