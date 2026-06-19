@@ -1052,10 +1052,12 @@ function readLocalSettings(){ try{ const o=JSON.parse(localStorage.getItem(LKEY(
 function readLocalEnv(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customEnv; }catch{ return null; } }
 function readLocalQuality(){ try{ const o=JSON.parse(localStorage.getItem(LKEY())||'null'); return o&&o.customQuality; }catch{ return null; } }
 async function doSave(){
+  if(CUST.sel) writeTransform(CUST.sel);               // blinda: cattura la posizione LIVE dell'oggetto selezionato (anche senza fine-drag)
   const payload = { customSettings: Object.assign({}, ctx.settings), customEnv: Object.assign({}, env), customQuality: QUALITY, vrMenuButton:_menuButton, customClickTeleport:_clickTeleport, customAvatar:Object.assign({}, _avatarColors) };
   if(CUST.edits) payload.customEdits = CUST.edits;     // posizioni/rimozioni/aggiunte dal gizmo
   payload.customBg360 = _bg360Data || null;            // foto 360° di sfondo (null = nessuna)
-  if(_spawnOverride) payload.customSpawn=_spawnOverride;
+  const _sp = _spawnOverride || savedSpawn();          // punto di partenza: salva quello impostato ORA o quello già salvato
+  if(_sp) payload.customSpawn = _sp;
   if(SLUG){
     const sc = Object.assign({version:1}, (projectRecord&&projectRecord.sceneConfig)||{}, { custom:true, customEntry: manifest.entry||'entry.js' }, payload);
     const r = await fetch('/api/projects/'+encodeURIComponent(SLUG),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({sceneConfig:sc})});
