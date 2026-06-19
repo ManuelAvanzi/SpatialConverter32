@@ -965,45 +965,7 @@
     <button class="menu-tab"        data-tab="settings" title="Opzioni" aria-label="Opzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
   <div id="tab-light" class="menu-tab-content">
-    <div class="sec" data-sec="env">
-      <h3 class="sec-head">Preset ambiente <span class="sec-arrow">▾</span></h3>
-      <div class="sec-body">
-      <div class="lp-presets">
-        <button class="preset-btn env-btn" data-env="sea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px"><path d="M2 6c2 0 2 1.6 4 1.6S8 6 10 6s2 1.6 4 1.6S16 6 18 6s2 1.6 4 1.6"/><path d="M2 12c2 0 2 1.6 4 1.6S8 12 10 12s2 1.6 4 1.6S16 12 18 12s2 1.6 4 1.6"/><path d="M2 18c2 0 2 1.6 4 1.6S8 18 10 18s2 1.6 4 1.6S16 18 18 18s2 1.6 4 1.6"/></svg>Mare</button>
-        <button class="preset-btn env-btn active" data-env="none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>Nessuno</button>
-      </div>
-      <div class="sf-hint">Mare = piano d'acqua animato. Regola i parametri qui sotto; salvati col progetto.</div>
-      <div id="sea-params" style="display:none">
-        <div class="lp-section-title" style="margin-top:10px">Parametri mare</div>
-        <div class="lp-row">
-          <label>Livello</label>
-          <input type="range" id="sea-level" min="-30" max="30" step="0.5" value="0" class="lp-slider">
-          <span id="sea-level-val" class="lp-val">0 m</span>
-        </div>
-        <div class="lp-row">
-          <label>Colore</label>
-          <input type="color" id="sea-color" value="#06283c" class="lp-color">
-          <span class="lp-val" style="opacity:.35">acqua</span>
-        </div>
-        <div class="lp-row">
-          <label>Increspatura</label>
-          <input type="range" id="sea-distort" min="0" max="8" step="0.1" value="3.6" class="lp-slider">
-          <span id="sea-distort-val" class="lp-val">3.6</span>
-        </div>
-        <div class="lp-row">
-          <label>Scala onde</label>
-          <input type="range" id="sea-size" min="0.5" max="10" step="0.1" value="1" class="lp-slider">
-          <span id="sea-size-val" class="lp-val">1.0</span>
-        </div>
-        <div class="lp-row">
-          <label>Velocità</label>
-          <input type="range" id="sea-speed" min="0" max="3" step="0.05" value="1" class="lp-slider">
-          <span id="sea-speed-val" class="lp-val">1.00</span>
-        </div>
-        <button class="preset-btn" id="sea-reset" style="width:100%;margin-top:6px">Ripristina valori demo</button>
-      </div>
-      </div>
-    </div>
+    <!-- Il Mare si aggiunge dal "+" della categoria AMBIENTE (outliner) e si regola dall'Inspector (pannello "Mare" sotto Transform). -->
     <!-- #lighting-panel adottato qui sotto al boot -->
   </div>
   <div id="tab-settings" class="menu-tab-content">
@@ -1259,6 +1221,38 @@
       <span class="anim-lbl">Velocità</span>
       <input id="anim-speed" class="anim-speed" type="range" min="0" max="2" step="0.05" value="1">
       <span id="anim-speed-val" class="anim-val">1×</span>
+    </div>
+  </div>
+  <!-- Componente Mare (caratteristiche acqua) — visibile solo quando è selezionato il Mare -->
+  <div id="sea-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c2 0 2 1.6 4 1.6S8 6 10 6s2 1.6 4 1.6S16 6 18 6s2 1.6 4 1.6"/><path d="M2 12c2 0 2 1.6 4 1.6S8 12 10 12s2 1.6 4 1.6S16 12 18 12s2 1.6 4 1.6"/><path d="M2 18c2 0 2 1.6 4 1.6S8 18 10 18s2 1.6 4 1.6S16 18 18 18s2 1.6 4 1.6"/></svg>Mare / Acqua</div>
+    <div id="sea-params">
+      <div class="lp-row">
+        <label>Livello</label>
+        <input type="range" id="sea-level" min="-30" max="30" step="0.5" value="0" class="lp-slider">
+        <span id="sea-level-val" class="lp-val">0 m</span>
+      </div>
+      <div class="lp-row">
+        <label>Colore</label>
+        <input type="color" id="sea-color" value="#06283c" class="lp-color">
+        <span class="lp-val" style="opacity:.35">acqua</span>
+      </div>
+      <div class="lp-row">
+        <label>Increspatura</label>
+        <input type="range" id="sea-distort" min="0" max="8" step="0.1" value="3.6" class="lp-slider">
+        <span id="sea-distort-val" class="lp-val">3.6</span>
+      </div>
+      <div class="lp-row">
+        <label>Scala onde</label>
+        <input type="range" id="sea-size" min="0.5" max="10" step="0.1" value="1" class="lp-slider">
+        <span id="sea-size-val" class="lp-val">1.0</span>
+      </div>
+      <div class="lp-row">
+        <label>Velocità</label>
+        <input type="range" id="sea-speed" min="0" max="3" step="0.05" value="1" class="lp-slider">
+        <span id="sea-speed-val" class="lp-val">1.00</span>
+      </div>
+      <button class="preset-btn" id="sea-reset" style="width:100%;margin-top:6px">Ripristina valori demo</button>
     </div>
   </div>
   </div>
@@ -6364,6 +6358,13 @@ function hideCoordEditor() {
 function refreshInspectorProps() {
   const act = document.getElementById('insp-active');
   if (act) act.checked = gizmoTarget ? gizmoTarget.visible : true;
+  // Pannello "Mare" (caratteristiche acqua): visibile solo quando è selezionato il piano d'acqua
+  const seaComp = document.getElementById('sea-comp');
+  if (seaComp) {
+    const isSea = !!(gizmoTarget && _waterMesh && gizmoTarget === _waterMesh);
+    seaComp.style.display = isSea ? 'block' : 'none';
+    if (isSea) syncSeaUI();
+  }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
   const animComp = document.getElementById('anim-comp');
@@ -7503,6 +7504,29 @@ function closePrimitiveMenu() {
   const m = document.getElementById('prim-menu'); if (m) m.remove();
   document.removeEventListener('mousedown', _primOutside);
 }
+// Menu "+" della categoria AMBIENTE (per ora: solo Mare). Riusa il popover delle primitive.
+function openAmbienteMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  const has = !!(_waterMesh && _waterMesh.parent);
+  const row = document.createElement('div'); row.className = 'prim-row';
+  row.innerHTML = `<span class="prim-ico">${SVG_WAVE}</span>Mare` + (has ? `<span style="margin-left:auto;opacity:.5;font-size:.7rem">già presente</span>` : '');
+  if (has) row.style.opacity = '.55';
+  row.addEventListener('click', () => { closePrimitiveMenu(); if (!has) addSea(); });
+  menu.appendChild(row);
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
+// Aggiunge il Mare (piano d'acqua) e lo seleziona → compare il pannello "Mare" nell'Inspector.
+function addSea() {
+  Object.assign(_seaParams, SEA_DEFAULTS);
+  setSeaEnvironment(true);
+  markDirty();
+  setTimeout(() => { if (typeof selectSea === 'function') selectSea(); }, 90);   // dopo il rebuild dell'outliner
+}
 
 // Costruisce (senza inserire) la riga generica di un'entità non-modello.
 function buildExtraRow({ name, icon, color, obj, onSelect, onDelete }) {
@@ -7675,11 +7699,9 @@ function rebuildModelsList() {
     onClick: () => selectGeneric(_sceneFloor, 'Pavimento'),
     vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } }));
 
-  // 2) Ambiente (Mare) — categoria a tendina; riga con occhio + cestino come gli oggetti
-  if (_waterMesh && _waterMesh.parent) {
-    after(makeCatHead({ label: 'Ambiente', key: 'ambiente' }));
-    after(buildSeaRow());
-  }
+  // 2) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
+  after(makeCatHead({ label: 'Ambiente', key: 'ambiente', onPlus: openAmbienteMenu }));
+  if (_waterMesh && _waterMesh.parent) after(buildSeaRow());
 
   // 3) OGGETTI = mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
