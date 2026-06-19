@@ -299,6 +299,9 @@
     #lighting-panel.in-sidebar { position: static !important; display: block !important;
       width: auto !important; max-height: none !important; background: transparent !important;
       border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+    /* Pannello Illuminazione spostato nell'Inspector: niente header collassabile ridondante */
+    #light-comp .sec-head { display: none !important; }
+    #light-comp .sec-body { display: block !important; }
     .set-row { display: flex; align-items: center; gap: 9px; font-size: .82rem; color: #dde5f0;
       padding: 8px 2px; cursor: pointer; user-select: none; }
     .set-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #4a9eff; cursor: pointer; }
@@ -314,11 +317,11 @@
     /* Guida ai parametri: righe hoverabili + tooltip esplicativo */
     body.guide-on #scene-vitals .sv-row { pointer-events: auto; cursor: help; border-radius: 4px; padding: 0 3px; margin: 0 -3px; }
     body.guide-on #scene-vitals .sv-row:hover { background: rgba(74,158,255,.16); }
-    #vit-tip { position: fixed; z-index: 200; width: 220px; max-width: calc(100vw - 16px); pointer-events: none; display: none;
-      background: #1b2230; border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
-      padding: 8px 10px; font-size: .72rem; line-height: 1.5; color: #dde5f0;
-      box-shadow: 0 10px 26px rgba(0,0,0,.55); }
-    #vit-tip .vt-h { display: block; color: #cfe6ff; font-weight: 700; margin-bottom: 3px; }
+    #vit-tip { position: fixed; z-index: 200; width: 230px; max-width: calc(100vw - 16px); pointer-events: none; display: none;
+      background: #fdf2c0; border: 1px solid #e3c34f; border-radius: 8px;
+      padding: 8px 10px; font-size: .72rem; line-height: 1.5; color: #4a3c0a;
+      box-shadow: 0 10px 26px rgba(60,45,0,.32); }
+    #vit-tip .vt-h { display: block; color: #2f2604; font-weight: 700; margin-bottom: 3px; }
 
     /* Telefoni: pannelli a tutta larghezza, griglia a 2 colonne, tap target pieni */
     @media (max-width: 600px) {
@@ -961,7 +964,7 @@
   <div class="menu-tabs">
     <button class="menu-tab active" data-tab="models" title="Modelli" aria-label="Modelli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></button>
     <button class="menu-tab"        data-tab="spatial" title="Spatial" aria-label="Spatial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(28 12 12)"/></svg></button>
-    <button class="menu-tab"        data-tab="light" title="Scena" aria-label="Scena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="m4 20 6-11 4 6 2-3.5 4 8.5"/><circle cx="17.5" cy="6.5" r="2"/></svg></button>
+    <button class="menu-tab" style="display:none" data-tab="light" title="Scena" aria-label="Scena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="m4 20 6-11 4 6 2-3.5 4 8.5"/><circle cx="17.5" cy="6.5" r="2"/></svg></button>
     <button class="menu-tab"        data-tab="settings" title="Opzioni" aria-label="Opzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
   <div id="tab-light" class="menu-tab-content">
@@ -1188,6 +1191,7 @@
     <svg class="insp-cube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
     <span id="ce-name" class="ce-title">oggetto</span>
   </div>
+  <div id="insp-transform">
   <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>Transform</div>
   <div class="tr-row active" data-mode="translate"><span class="tr-lbl" title="Modo Sposta">Posizione</span>
     <span class="tr-f"><i class="ax x">X</i><input id="pos-x" type="number" step="0.1"></span>
@@ -1204,6 +1208,7 @@
     <span class="tr-f"><i class="ax y">Y</i><input id="scl-y" type="number" step="0.1"></span>
     <span class="tr-f"><i class="ax z">Z</i><input id="scl-z" type="number" step="0.1"></span>
     <button id="scl-link" class="tr-link active" title="Scala uniforme (blocca proporzioni)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 0 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg></button>
+  </div>
   </div>
   <div id="ce-props-label" class="ce-props-label" style="display:none">Caratteristiche</div>
   <div id="ce-props" class="ce-props" style="display:none">
@@ -1254,6 +1259,18 @@
       <button class="preset-btn" id="sea-reset" style="width:100%;margin-top:6px">Ripristina valori demo</button>
     </div>
   </div>
+  <!-- Componente Illuminazione: il #lighting-panel viene spostato qui al boot; visibile solo selezionando la riga "Illuminazione" -->
+  <div id="light-comp" style="display:none"></div>
+  <!-- Componente Luce (point/spot/neon) — visibile solo quando è selezionata una luce -->
+  <div id="lightobj-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Luce</div>
+    <div class="lp-row"><label>Colore</label><input type="color" id="lo-color" class="lp-color"></div>
+    <div class="lp-row"><label>Intensità</label><input type="range" id="lo-int" min="0" max="40" step="0.5" class="lp-slider"><span id="lo-int-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="range"><label>Portata</label><input type="range" id="lo-range" min="1" max="80" step="1" class="lp-slider"><span id="lo-range-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="angle"><label>Angolo</label><input type="range" id="lo-angle" min="5" max="80" step="1" class="lp-slider"><span id="lo-angle-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="penumbra"><label>Sfumatura</label><input type="range" id="lo-pen" min="0" max="1" step="0.05" class="lp-slider"><span id="lo-pen-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="length"><label>Lunghezza</label><input type="range" id="lo-len" min="0.5" max="20" step="0.5" class="lp-slider"><span id="lo-len-val" class="lp-val"></span></div>
+  </div>
   </div>
 </div>
 
@@ -1286,6 +1303,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';   // clone modelli (anche animati/skinned)
 import { Water } from 'three/addons/objects/Water.js';   // preset ambiente "Mare"
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';   // barra neon (RectAreaLight)
+RectAreaLightUniformsLib.init();
 
 // ─── Modalità: editor (?edit nell'URL) o play (default, per gli utenti) ──────
 // In play: niente strumenti di editing, niente scrittura su localStorage,
@@ -1418,6 +1437,7 @@ function setSceneWireframe(on) {
 let transformControls = null;
 let gizmoTarget = null;            // oggetto attualmente agganciato al gizmo
 let _inspectorModel = null;       // gltfCharacter selezionato (per la sezione Caratteristiche dell'Inspector)
+let _lightingSel = false;         // true quando nell'Inspector è selezionata l'"Illuminazione" (niente Transform)
 let _scaleLinked = true;          // scala uniforme: modificando un asse cambiano tutti (icona catena, stile Unity)
 const _removedModels = new Set(); // modelli cancellati (persistiti in scene-config: "removed")
 let _dirty = false;               // ci sono modifiche non salvate? (asterisco sul pulsante Salva)
@@ -4132,7 +4152,7 @@ function renderUoPlayList() {
   const body = document.getElementById('uo-list-body'); if (!body) return;
   body.innerHTML = '';
   // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Le forme stanno in OGGETTI.
-  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape');
+  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape' && o.type !== 'light');
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
@@ -4210,6 +4230,7 @@ async function addUserObject(data, opts = {}) {
     if (o.type === 'image') await buildUoImage(o);
     else if (o.type === 'model') await buildUoModel(o, opts.fresh);
     else if (o.type === 'shape') buildUoShape(o);
+    else if (o.type === 'light') buildUoLight(o);
     else if (o.type === 'pdf') await buildUoPdf(o);
     else if (o.type === 'youtube') buildUoYoutube(o);
     else if (o.type === 'mp4') await buildUoMp4(o);
@@ -4778,11 +4799,11 @@ function hideUoPill() {
   document.getElementById('uo-pill').classList.remove('open');
 }
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
-const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma' };
+const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma', light: 'Luce' };
 function renderUserObjectList() {
   const list = document.getElementById('userobj-list'); if (!list) return;
   list.innerHTML = '';
-  const items = userObjects.filter(o => !o.own && o.type !== 'shape');   // le forme stanno in OGGETTI
+  const items = userObjects.filter(o => !o.own && o.type !== 'shape' && o.type !== 'light');   // le forme stanno in OGGETTI
   const head = document.querySelector('#tab-spatial .sec[data-sec="userobj"] .sec-count');
   if (head) head.textContent = items.length || '';
   if (!items.length) { list.innerHTML = '<div class="sf-hint">Nessun oggetto. Usa il ＋ in basso a destra.</div>'; return; }
@@ -5045,11 +5066,26 @@ async function init() {
   _gizmoScene = new THREE.Scene();
   // compat: nelle versioni recenti il gizmo si aggiunge via getHelper()
   _gizmoScene.add(transformControls.getHelper ? transformControls.getHelper() : transformControls);
+  // L'entrata è valida solo SOPRA una superficie solida (collider): il mare/vuoto non lo è.
+  let _entrPrePos = null;
+  const _isEntrance = obj => entrances.some(en => en.group === obj);
+  const _colliderBelow = pos => {
+    const r = new THREE.Raycaster(new THREE.Vector3(pos.x, pos.y + 0.5, pos.z), new THREE.Vector3(0, -1, 0), 0, 200);
+    return r.intersectObjects(collidableMeshes, false).length > 0;
+  };
   transformControls.addEventListener('dragging-changed', e => {
     gizmoDragging = e.value;
     if (orbitControls) orbitControls.enabled = !e.value; // non ruotare mentre sposti (vista aerea)
-    if (e.value && gizmoTarget) captureUndo(gizmoTarget);          // snapshot prima del drag (undo)
-    if (!e.value && gizmoTarget) persistGizmoTarget(gizmoTarget);  // al rilascio: salva
+    if (e.value && gizmoTarget) { captureUndo(gizmoTarget); if (_isEntrance(gizmoTarget)) _entrPrePos = gizmoTarget.position.clone(); }   // snapshot
+    if (!e.value && gizmoTarget) {
+      // entrata su un punto senza collider (es. sul mare) → riportala dove stava
+      if (_isEntrance(gizmoTarget) && collidableMeshes.length && !_colliderBelow(gizmoTarget.position)) {
+        if (_entrPrePos) gizmoTarget.position.copy(_entrPrePos);
+        updateCoordEditorFields(gizmoTarget);
+        showNotification('⚠ L\'entrata deve stare su una superficie solida — riportata indietro');
+      }
+      persistGizmoTarget(gizmoTarget);  // al rilascio: salva
+    }
   });
   // mentre trascini il gizmo, aggiorna i campi X/Y/Z
   transformControls.addEventListener('objectChange', () => {
@@ -5341,11 +5377,12 @@ async function init() {
 
   // ── Illuminazione: il pannello vive nella sidebar (tab Luce) ─────────────
   const _lp = document.getElementById('lighting-panel');
-  document.getElementById('tab-light').appendChild(_lp);
+  document.getElementById('light-comp').appendChild(_lp);   // pannello luci → Inspector (categoria "Illuminazione")
   _lp.classList.add('in-sidebar');
   _lp.style.display = 'block';
   setupLightingPanel();
   setupLightSections();   // Preset ambiente + Illuminazione = sezioni a scomparsa (stile tab Spatial)
+  setupLightControls();   // controlli del pannello "Luce" dell'Inspector (point/spot/neon)
 
   // ── Tab Opzioni: metratura griglia, click-teleport, wireframe, vitals ────
   // Pavimento e griglia si mostrano/nascondono dalla lista "Asset di scena" (occhio sulla riga).
@@ -5401,6 +5438,8 @@ async function init() {
       verts:  { t: 'Vertici scena', d: 'Vertici totali in scena. Più sono, più RAM e GPU servono: tieni i modelli leggeri ed evita duplicati inutili.' },
       geotex: { t: 'Geometrie · Texture', d: 'Geometrie e texture in memoria GPU. Texture grandi o numerose pesano molto: ridimensionale (≤ 2K) e riusale tra i modelli.' },
       heap:   { t: 'Memoria JS', d: 'RAM usata dalla pagina. Se cresce di continuo senza scendere c\'è una perdita (memory leak): ricarica o togli oggetti che non usi.' },
+      // Voci della gerarchia (data-guide)
+      entrance: { t: 'Punto di partenza (Entrance)', d: 'Da qui parte il visitatore quando entra. Va messo SOPRA una superficie solida (pavimento o modello con collider): sul mare o nel vuoto non è valido e l\'editor lo riporta indietro.' },
     };
     const tip = document.getElementById('vit-tip');
     const guideCb = document.getElementById('set-guide');
@@ -5423,11 +5462,11 @@ async function init() {
       tip.style.left = Math.max(8, px) + 'px';
       tip.style.top = Math.max(8, py) + 'px';
     }
-    // Delega su document: robusto al rebuild (ogni 800ms) e al pointer-events del pannello.
+    // Delega su document: vale per i valori di Scene Vitals (data-vit) e per le voci della gerarchia (data-guide).
     document.addEventListener('mousemove', e => {
       if (!guideOn) return;
-      const row = e.target.closest ? e.target.closest('#scene-vitals .sv-row[data-vit]') : null;
-      if (row) showVitTip(row.dataset.vit, e.clientX, e.clientY);
+      const el = e.target.closest ? e.target.closest('#scene-vitals .sv-row[data-vit], [data-guide]') : null;
+      if (el) showVitTip(el.dataset.vit || el.dataset.guide, e.clientX, e.clientY);
       else if (tip.style.display !== 'none') hideVitTip();
     });
   }
@@ -6333,7 +6372,15 @@ function updateCoordEditorFields(obj) {
   setV('rot-z', THREE.MathUtils.radToDeg(obj.rotation.z));
   setV('scl-x', obj.scale.x); setV('scl-y', obj.scale.y); setV('scl-z', obj.scale.z);
 }
+// Modalità dell'Inspector: 'object' (Transform + caratteristiche) oppure 'lighting' (solo pannello luci).
+function _setInspMode(lighting) {
+  _lightingSel = lighting;
+  const it = document.getElementById('insp-transform'); if (it) it.style.display = lighting ? 'none' : '';
+  const ia = document.getElementById('insp-active');    if (ia) ia.style.display    = lighting ? 'none' : '';
+  const lc = document.getElementById('light-comp');     if (lc) lc.style.display    = lighting ? 'block' : 'none';
+}
 function showCoordEditor(obj, name) {
+  _setInspMode(false);                       // selezione oggetto → mostra il Transform, nasconde il pannello luci
   document.getElementById('ce-name').textContent = name || 'oggetto';
   updateCoordEditorFields(obj);
   setGizmoMode('translate');   // ogni volta riparte da Sposta
@@ -6343,11 +6390,23 @@ function showCoordEditor(obj, name) {
   _inspectorModel = null;                    // niente caratteristiche di default (le imposta selectProjectModel)
   refreshInspectorProps();
 }
+// Seleziona l'ILLUMINAZIONE: niente gizmo/Transform, mostra il pannello luci nell'Inspector.
+function selectLighting() {
+  if (transformControls) transformControls.detach();
+  gizmoTarget = null; _inspectorModel = null;
+  document.getElementById('insp-content').style.display = 'block';
+  document.getElementById('insp-empty').style.display = 'none';
+  document.getElementById('ce-name').textContent = 'Illuminazione scena';
+  _setInspMode(true);
+  refreshInspectorProps();                   // nasconde caratteristiche/animazione/mare (gizmoTarget nullo)
+  highlightOutliner(null);                   // evidenzia la riga "Illuminazione" (gestito via _lightingSel)
+}
 // "Chiude" l'Inspector mostrando lo stato vuoto (il pannello resta sempre aperto, stile Unity)
 function hideCoordEditor() {
   document.getElementById('insp-content').style.display = 'none';
   document.getElementById('insp-empty').style.display = 'block';
   _inspectorModel = null;
+  _setInspMode(false);
 }
 
 // Header + sezione "Caratteristiche" dell'Inspector. Il checkbox "attivo" riflette
@@ -6361,6 +6420,13 @@ function refreshInspectorProps() {
     const isSea = !!(gizmoTarget && _waterMesh && gizmoTarget === _waterMesh);
     seaComp.style.display = isSea ? 'block' : 'none';
     if (isSea) syncSeaUI();
+  }
+  // Pannello "Luce" (point/spot/neon): visibile solo quando è selezionata una luce
+  const loComp = document.getElementById('lightobj-comp');
+  if (loComp) {
+    const uoL = gizmoTarget && userObjects.find(u => u.group === gizmoTarget && u.type === 'light');
+    loComp.style.display = uoL ? 'block' : 'none';
+    if (uoL) syncLightUI(uoL);
   }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
@@ -7292,6 +7358,7 @@ const SVG_CHECK = _SVG('<polyline points="20 6 9 17 4 12"/>');
 // Icone per tipo nell'outliner "Asset di scena" (tutte a tratto, niente emoji)
 const SVG_CUBE = _SVG('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>');
 const SVG_WAVE = _SVG('<path d="M2 7c2 0 2 1.6 4 1.6S8 7 10 7s2 1.6 4 1.6S16 7 18 7s2 1.6 4 1.6"/><path d="M2 12c2 0 2 1.6 4 1.6S8 12 10 12s2 1.6 4 1.6S16 12 18 12s2 1.6 4 1.6"/><path d="M2 17c2 0 2 1.6 4 1.6S8 17 10 17s2 1.6 4 1.6S16 17 18 17s2 1.6 4 1.6"/>');
+const SVG_SUN  = _SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
 const SVG_ENTRANCE = _SVG('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>');
 const SVG_TELEPORT = _SVG('<ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v4c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M9 14l3 6 3-6"/>');
 const SVG_HAND = _SVG('<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2a8 8 0 0 1-5.66-2.34L3 17a2 2 0 0 1 2.83-2.83L7 15.3"/>');
@@ -7430,6 +7497,126 @@ function makePrimitiveMesh(shape) {
 function buildUoShape(o) {
   o.group.add(makePrimitiveMesh((o.extra && o.extra.shape) || 'cube'));
 }
+
+// ── Luci di scena: Point · Spot · Barra neon (user-object 'light', persistite in extra) ──
+const LIGHT_LABEL = { point: 'Point light', spot: 'Spot light', neon: 'Barra neon' };
+const LIGHT_DEFAULTS = {
+  point: { kind: 'point', color: '#fff1d6', intensity: 9,  range: 14 },
+  spot:  { kind: 'spot',  color: '#fff1d6', intensity: 14, range: 20, angle: 35, penumbra: 0.35 },
+  neon:  { kind: 'neon',  color: '#bfe6ff', intensity: 6,  length: 4 },
+};
+// Crea la luce THREE + un "corpo" emissivo visibile (lampadina/barra) dentro il gruppo dell'oggetto.
+function buildUoLight(o) {
+  const e = o.extra || (o.extra = {}); const kind = e.kind || 'point';
+  const col = new THREE.Color(e.color || '#ffffff');
+  const fixMat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+  let light, fixture;
+  if (kind === 'spot') {
+    light = new THREE.SpotLight(col, e.intensity ?? 14, e.range ?? 20, THREE.MathUtils.degToRad(e.angle ?? 35), e.penumbra ?? 0.35, 1.4);
+    light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.camera.far = 60;
+    const tgt = new THREE.Object3D(); tgt.position.set(0, -1, 0); o.group.add(tgt); light.target = tgt;   // punta in basso; ruota col gizmo
+    o.group.add(light);
+    fixture = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), fixMat);
+    o._cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 22, 1, true),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
+    o._cone.position.y = -0.6; o.group.add(o._cone);
+  } else if (kind === 'neon') {
+    const len = e.length ?? 4;
+    light = new THREE.RectAreaLight(col, e.intensity ?? 6, len, 0.12);
+    light.rotation.x = -Math.PI / 2;   // barra orizzontale che emette verso il basso (orienta col gizmo)
+    o.group.add(light);
+    fixture = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fixMat);
+  } else {   // point
+    light = new THREE.PointLight(col, e.intensity ?? 9, e.range ?? 14, 1.6);   // niente ombre di default (le point-shadow sono costose)
+    o.group.add(light);
+    fixture = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), fixMat);
+  }
+  o._light = light; o._fixMat = fixMat; o._fixture = fixture; o.group.add(fixture);
+}
+// Applica i parametri (extra) alla luce + al corpo emissivo (effetto live).
+function applyLightParams(o) {
+  const e = o.extra, l = o._light; if (!l) return;
+  const col = new THREE.Color(e.color || '#ffffff');
+  l.color.set(col); if (o._fixMat) o._fixMat.color.set(col); if (o._cone) o._cone.material.color.set(col);
+  if (e.intensity != null) l.intensity = e.intensity;
+  if (e.kind === 'spot') { if (e.range != null) l.distance = e.range; if (e.angle != null) l.angle = THREE.MathUtils.degToRad(e.angle); if (e.penumbra != null) l.penumbra = e.penumbra; }
+  else if (e.kind === 'neon') { if (e.length != null) { l.width = e.length; if (o._fixture) { o._fixture.geometry.dispose(); o._fixture.geometry = new THREE.BoxGeometry(e.length, 0.1, 0.1); } } }
+  else { if (e.range != null) l.distance = e.range; }
+}
+// Aggiunge una luce (Point/Spot/Neon) e la seleziona.
+async function addLight(kind) {
+  const def = Object.assign({}, LIGHT_DEFAULTS[kind] || LIGHT_DEFAULTS.point);
+  const p = _spawnPoint(); p[1] = 3;   // un po' in alto
+  await addUserObject({ type: 'light', name: LIGHT_LABEL[kind] || 'Luce', extra: def, pos: p }, { fresh: true, own: false });
+}
+// Menu "+" della categoria ILLUMINAZIONE: aggiunge una luce.
+function openLightMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  for (const kind of ['point', 'spot', 'neon']) {
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico">${SVG_SUN}</span>${LIGHT_LABEL[kind]}`;
+    row.addEventListener('click', () => { closePrimitiveMenu(); addLight(kind); });
+    menu.appendChild(row);
+  }
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
+// Riga di una luce nell'outliner (categoria Illuminazione): occhio + cestino.
+function buildLightObjRow(o) {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row';
+  item._obj = o.group; item.title = 'Clicca per selezionare nella scena';
+  const visible = o.group.visible !== false;
+  item.innerHTML =
+    `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span>`
+    + `<span class="model-name">${_escOutliner(o.name || LIGHT_LABEL[o.extra && o.extra.kind] || 'Luce')}</span>`
+    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectUserObject(o); });
+  const vb = item.querySelector('.vis-btn'); if (!visible) vb.classList.add('off');
+  vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
+  item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteUserObjectWithUndo(o); });
+  return item;
+}
+// Luce attualmente selezionata (per i controlli dell'Inspector)
+function _selLight() { return gizmoTarget && userObjects.find(u => u.group === gizmoTarget && u.type === 'light'); }
+// Sincronizza i controlli "Luce" dell'Inspector con la luce selezionata (mostra solo i parametri del tipo).
+function syncLightUI(o) {
+  const e = o.extra || {}; const kind = e.kind || 'point';
+  const set = (id, v) => { const el = document.getElementById(id); if (el != null && el) el.value = v; };
+  const lbl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('lo-color', e.color || '#ffffff');
+  set('lo-int', e.intensity ?? 8); lbl('lo-int-val', (e.intensity ?? 8).toFixed(1));
+  set('lo-range', e.range ?? 14); lbl('lo-range-val', (e.range ?? 14) + ' m');
+  set('lo-angle', e.angle ?? 35); lbl('lo-angle-val', (e.angle ?? 35) + '°');
+  set('lo-pen', e.penumbra ?? 0.35); lbl('lo-pen-val', (e.penumbra ?? 0.35).toFixed(2));
+  set('lo-len', e.length ?? 4); lbl('lo-len-val', (e.length ?? 4).toFixed(1) + ' m');
+  const show = { range: kind === 'point' || kind === 'spot', angle: kind === 'spot', penumbra: kind === 'spot', length: kind === 'neon' };
+  document.querySelectorAll('#lightobj-comp .lp-row[data-lk]').forEach(r => { r.style.display = show[r.dataset.lk] ? 'flex' : 'none'; });
+}
+// Collega i controlli "Luce" (una volta): ogni modifica va sulla luce selezionata + salva.
+function setupLightControls() {
+  const bind = (id, key, fmt, parse) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.addEventListener('input', () => {
+      const o = _selLight(); if (!o) return;
+      o.extra[key] = parse ? parse(el.value) : parseFloat(el.value);
+      const lv = document.getElementById(id + '-val'); if (lv && fmt) lv.textContent = fmt(o.extra[key]);
+      applyLightParams(o); saveUserObjectsDebounced();
+    });
+  };
+  const cEl = document.getElementById('lo-color');
+  if (cEl) cEl.addEventListener('input', () => { const o = _selLight(); if (!o) return; o.extra.color = cEl.value; applyLightParams(o); saveUserObjectsDebounced(); });
+  bind('lo-int', 'intensity', v => v.toFixed(1));
+  bind('lo-range', 'range', v => v + ' m');
+  bind('lo-angle', 'angle', v => v + '°');
+  bind('lo-pen', 'penumbra', v => v.toFixed(2));
+  bind('lo-len', 'length', v => v.toFixed(1) + ' m');
+}
 // Punto di spawn: ~3 m davanti alla camera, a terra
 function _spawnPoint() {
   try {
@@ -7497,6 +7684,39 @@ function addSea() {
   setTimeout(() => { if (typeof selectSea === 'function') selectSea(); }, 90);   // dopo il rebuild dell'outliner
 }
 
+// Riga "Illuminazione" dell'outliner → clic = mostra i parametri luce nell'Inspector.
+function buildLightingRow() {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row lighting-row';
+  item.title = "Clicca per gestire l'illuminazione (Inspector)";
+  item.innerHTML = `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span><span class="model-name">Illuminazione</span>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectLighting(); });
+  return item;
+}
+// Menu "+" della categoria ILLUMINAZIONE: applica un preset cielo.
+function openLightingMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  for (const [key, label] of [['day', '☀️ Giorno'], ['sunset', '🌅 Tramonto'], ['night', '🌙 Notte'], ['overcast', '☁️ Nuvoloso']]) {
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico">${SVG_SUN}</span>${label}`;
+    row.addEventListener('click', () => { closePrimitiveMenu(); applyLightingPreset(key); });
+    menu.appendChild(row);
+  }
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
+// Applica un preset cielo (riusa i pulsanti del pannello luci) e apre i parametri nell'Inspector.
+function applyLightingPreset(key) {
+  const btn = document.querySelector(`.preset-btn[data-preset="${key}"]`);
+  if (btn) btn.click();   // applyPreset + sincronizza l'UI dei controlli
+  markDirty();
+  selectLighting();
+}
+
 // Costruisce (senza inserire) la riga generica di un'entità non-modello.
 function buildExtraRow({ name, icon, color, obj, onSelect, onDelete }) {
   const item = document.createElement('div');
@@ -7547,6 +7767,7 @@ function selectSea() {
 function highlightOutliner(obj) {
   document.querySelectorAll('#models-list .model-item.selected, #scene-extras .model-item.selected')
     .forEach(r => r.classList.remove('selected'));
+  if (_lightingSel) { const lr = document.querySelector('#models-list .lighting-row'); if (lr) lr.classList.add('selected'); return; }
   if (!obj) return;
   const ch = gltfCharacters.find(c => c.root === obj);
   if (ch && ch._row) { ch._row.classList.add('selected'); return; }
@@ -7573,10 +7794,11 @@ function setFloorVisible(v) {
 }
 // "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena").
 // `vis` (opzionale) = { get, toggle } → mostra un occhio per accendere/spegnere dalla riga.
-function makeBaseRow({ name, icon, color, onClick, vis, obj }) {
+function makeBaseRow({ name, icon, color, onClick, vis, obj, guide }) {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row base-row';
   if (obj) item._obj = obj;   // così highlightOutliner evidenzia la riga quando l'oggetto è selezionato
+  if (guide) item.dataset.guide = guide;   // testo guida (tooltip "Guida ai parametri") al passaggio del mouse
   item.title = onClick ? 'Clicca per selezionare nella scena' : (vis ? 'Mostra / nascondi nella scena' : 'Gestito dalle impostazioni di scena');
   item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`
     + (vis ? `<button class="vis-btn" title="Mostra / nascondi nella scena">${vis.get() ? SVG_EYE : SVG_EYE_OFF}</button>` : '');
@@ -7641,7 +7863,7 @@ function rebuildSceneExtras() {
     for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
   }
   // Contenuti = user-object media (immagini/video/PDF/portal). Le "forme" stanno in OGGETTI.
-  const uobjs = userObjects.filter(o => o.group && o.type !== 'shape');
+  const uobjs = userObjects.filter(o => o.group && o.type !== 'shape' && o.type !== 'light');
   if (uobjs.length) { head('Contenuti', 'contenuti');
     for (const o of uobjs) appendExtraRow(list, { name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
       onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o) });
@@ -7661,7 +7883,7 @@ function rebuildModelsList() {
 
   // 1) Fondamentali (sempre in cima, fuori dalle tendine)
   const ep = entrances[0];
-  if (ep) after(makeBaseRow({ name: ep.group.userData.gizmoName || "Punto d'ingresso", icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, onClick: () => selectGeneric(ep.group) }));
+  if (ep) after(makeBaseRow({ name: ep.group.userData.gizmoName || "Punto d'ingresso", icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, guide: 'entrance', onClick: () => selectGeneric(ep.group) }));
   if (_sceneGrid) after(makeBaseRow({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8',
     vis: { get: () => _sceneGrid.visible, toggle: () => { _sceneGrid.visible = !_sceneGrid.visible; markDirty(); return _sceneGrid.visible; } } }));
   if (_sceneFloor) after(makeBaseRow({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', obj: _sceneFloor,
@@ -7671,6 +7893,11 @@ function rebuildModelsList() {
   // 2) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
   after(makeCatHead({ label: 'Ambiente', key: 'ambiente', onPlus: openAmbienteMenu }));
   if (_waterMesh && _waterMesh.parent) after(buildSeaRow());
+
+  // 3) Illuminazione — sotto Ambiente, prima di Oggetti. Riga "Illuminazione" (scena) + "+" per le luci + le luci aggiunte.
+  after(makeCatHead({ label: 'Illuminazione', key: 'illuminazione', onPlus: openLightMenu }));
+  after(buildLightingRow());
+  for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
   // 3) OGGETTI = mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
