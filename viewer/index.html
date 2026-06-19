@@ -299,6 +299,9 @@
     #lighting-panel.in-sidebar { position: static !important; display: block !important;
       width: auto !important; max-height: none !important; background: transparent !important;
       border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+    /* Pannello Illuminazione spostato nell'Inspector: niente header collassabile ridondante */
+    #light-comp .sec-head { display: none !important; }
+    #light-comp .sec-body { display: block !important; }
     .set-row { display: flex; align-items: center; gap: 9px; font-size: .82rem; color: #dde5f0;
       padding: 8px 2px; cursor: pointer; user-select: none; }
     .set-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #4a9eff; cursor: pointer; }
@@ -961,7 +964,7 @@
   <div class="menu-tabs">
     <button class="menu-tab active" data-tab="models" title="Modelli" aria-label="Modelli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></button>
     <button class="menu-tab"        data-tab="spatial" title="Spatial" aria-label="Spatial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(28 12 12)"/></svg></button>
-    <button class="menu-tab"        data-tab="light" title="Scena" aria-label="Scena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="m4 20 6-11 4 6 2-3.5 4 8.5"/><circle cx="17.5" cy="6.5" r="2"/></svg></button>
+    <button class="menu-tab" style="display:none" data-tab="light" title="Scena" aria-label="Scena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="m4 20 6-11 4 6 2-3.5 4 8.5"/><circle cx="17.5" cy="6.5" r="2"/></svg></button>
     <button class="menu-tab"        data-tab="settings" title="Opzioni" aria-label="Opzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
   <div id="tab-light" class="menu-tab-content">
@@ -1188,6 +1191,7 @@
     <svg class="insp-cube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
     <span id="ce-name" class="ce-title">oggetto</span>
   </div>
+  <div id="insp-transform">
   <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>Transform</div>
   <div class="tr-row active" data-mode="translate"><span class="tr-lbl" title="Modo Sposta">Posizione</span>
     <span class="tr-f"><i class="ax x">X</i><input id="pos-x" type="number" step="0.1"></span>
@@ -1204,6 +1208,7 @@
     <span class="tr-f"><i class="ax y">Y</i><input id="scl-y" type="number" step="0.1"></span>
     <span class="tr-f"><i class="ax z">Z</i><input id="scl-z" type="number" step="0.1"></span>
     <button id="scl-link" class="tr-link active" title="Scala uniforme (blocca proporzioni)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 0 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg></button>
+  </div>
   </div>
   <div id="ce-props-label" class="ce-props-label" style="display:none">Caratteristiche</div>
   <div id="ce-props" class="ce-props" style="display:none">
@@ -1254,6 +1259,8 @@
       <button class="preset-btn" id="sea-reset" style="width:100%;margin-top:6px">Ripristina valori demo</button>
     </div>
   </div>
+  <!-- Componente Illuminazione: il #lighting-panel viene spostato qui al boot; visibile solo selezionando la riga "Illuminazione" -->
+  <div id="light-comp" style="display:none"></div>
   </div>
 </div>
 
@@ -1418,6 +1425,7 @@ function setSceneWireframe(on) {
 let transformControls = null;
 let gizmoTarget = null;            // oggetto attualmente agganciato al gizmo
 let _inspectorModel = null;       // gltfCharacter selezionato (per la sezione Caratteristiche dell'Inspector)
+let _lightingSel = false;         // true quando nell'Inspector è selezionata l'"Illuminazione" (niente Transform)
 let _scaleLinked = true;          // scala uniforme: modificando un asse cambiano tutti (icona catena, stile Unity)
 const _removedModels = new Set(); // modelli cancellati (persistiti in scene-config: "removed")
 let _dirty = false;               // ci sono modifiche non salvate? (asterisco sul pulsante Salva)
@@ -5341,7 +5349,7 @@ async function init() {
 
   // ── Illuminazione: il pannello vive nella sidebar (tab Luce) ─────────────
   const _lp = document.getElementById('lighting-panel');
-  document.getElementById('tab-light').appendChild(_lp);
+  document.getElementById('light-comp').appendChild(_lp);   // pannello luci → Inspector (categoria "Illuminazione")
   _lp.classList.add('in-sidebar');
   _lp.style.display = 'block';
   setupLightingPanel();
@@ -6333,7 +6341,15 @@ function updateCoordEditorFields(obj) {
   setV('rot-z', THREE.MathUtils.radToDeg(obj.rotation.z));
   setV('scl-x', obj.scale.x); setV('scl-y', obj.scale.y); setV('scl-z', obj.scale.z);
 }
+// Modalità dell'Inspector: 'object' (Transform + caratteristiche) oppure 'lighting' (solo pannello luci).
+function _setInspMode(lighting) {
+  _lightingSel = lighting;
+  const it = document.getElementById('insp-transform'); if (it) it.style.display = lighting ? 'none' : '';
+  const ia = document.getElementById('insp-active');    if (ia) ia.style.display    = lighting ? 'none' : '';
+  const lc = document.getElementById('light-comp');     if (lc) lc.style.display    = lighting ? 'block' : 'none';
+}
 function showCoordEditor(obj, name) {
+  _setInspMode(false);                       // selezione oggetto → mostra il Transform, nasconde il pannello luci
   document.getElementById('ce-name').textContent = name || 'oggetto';
   updateCoordEditorFields(obj);
   setGizmoMode('translate');   // ogni volta riparte da Sposta
@@ -6343,11 +6359,23 @@ function showCoordEditor(obj, name) {
   _inspectorModel = null;                    // niente caratteristiche di default (le imposta selectProjectModel)
   refreshInspectorProps();
 }
+// Seleziona l'ILLUMINAZIONE: niente gizmo/Transform, mostra il pannello luci nell'Inspector.
+function selectLighting() {
+  if (transformControls) transformControls.detach();
+  gizmoTarget = null; _inspectorModel = null;
+  document.getElementById('insp-content').style.display = 'block';
+  document.getElementById('insp-empty').style.display = 'none';
+  document.getElementById('ce-name').textContent = 'Illuminazione scena';
+  _setInspMode(true);
+  refreshInspectorProps();                   // nasconde caratteristiche/animazione/mare (gizmoTarget nullo)
+  highlightOutliner(null);                   // evidenzia la riga "Illuminazione" (gestito via _lightingSel)
+}
 // "Chiude" l'Inspector mostrando lo stato vuoto (il pannello resta sempre aperto, stile Unity)
 function hideCoordEditor() {
   document.getElementById('insp-content').style.display = 'none';
   document.getElementById('insp-empty').style.display = 'block';
   _inspectorModel = null;
+  _setInspMode(false);
 }
 
 // Header + sezione "Caratteristiche" dell'Inspector. Il checkbox "attivo" riflette
@@ -7292,6 +7320,7 @@ const SVG_CHECK = _SVG('<polyline points="20 6 9 17 4 12"/>');
 // Icone per tipo nell'outliner "Asset di scena" (tutte a tratto, niente emoji)
 const SVG_CUBE = _SVG('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>');
 const SVG_WAVE = _SVG('<path d="M2 7c2 0 2 1.6 4 1.6S8 7 10 7s2 1.6 4 1.6S16 7 18 7s2 1.6 4 1.6"/><path d="M2 12c2 0 2 1.6 4 1.6S8 12 10 12s2 1.6 4 1.6S16 12 18 12s2 1.6 4 1.6"/><path d="M2 17c2 0 2 1.6 4 1.6S8 17 10 17s2 1.6 4 1.6S16 17 18 17s2 1.6 4 1.6"/>');
+const SVG_SUN  = _SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
 const SVG_ENTRANCE = _SVG('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>');
 const SVG_TELEPORT = _SVG('<ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v4c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M9 14l3 6 3-6"/>');
 const SVG_HAND = _SVG('<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2a8 8 0 0 1-5.66-2.34L3 17a2 2 0 0 1 2.83-2.83L7 15.3"/>');
@@ -7497,6 +7526,39 @@ function addSea() {
   setTimeout(() => { if (typeof selectSea === 'function') selectSea(); }, 90);   // dopo il rebuild dell'outliner
 }
 
+// Riga "Illuminazione" dell'outliner → clic = mostra i parametri luce nell'Inspector.
+function buildLightingRow() {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row lighting-row';
+  item.title = "Clicca per gestire l'illuminazione (Inspector)";
+  item.innerHTML = `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span><span class="model-name">Illuminazione</span>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectLighting(); });
+  return item;
+}
+// Menu "+" della categoria ILLUMINAZIONE: applica un preset cielo.
+function openLightingMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  for (const [key, label] of [['day', '☀️ Giorno'], ['sunset', '🌅 Tramonto'], ['night', '🌙 Notte'], ['overcast', '☁️ Nuvoloso']]) {
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico">${SVG_SUN}</span>${label}`;
+    row.addEventListener('click', () => { closePrimitiveMenu(); applyLightingPreset(key); });
+    menu.appendChild(row);
+  }
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
+// Applica un preset cielo (riusa i pulsanti del pannello luci) e apre i parametri nell'Inspector.
+function applyLightingPreset(key) {
+  const btn = document.querySelector(`.preset-btn[data-preset="${key}"]`);
+  if (btn) btn.click();   // applyPreset + sincronizza l'UI dei controlli
+  markDirty();
+  selectLighting();
+}
+
 // Costruisce (senza inserire) la riga generica di un'entità non-modello.
 function buildExtraRow({ name, icon, color, obj, onSelect, onDelete }) {
   const item = document.createElement('div');
@@ -7547,6 +7609,7 @@ function selectSea() {
 function highlightOutliner(obj) {
   document.querySelectorAll('#models-list .model-item.selected, #scene-extras .model-item.selected')
     .forEach(r => r.classList.remove('selected'));
+  if (_lightingSel) { const lr = document.querySelector('#models-list .lighting-row'); if (lr) lr.classList.add('selected'); return; }
   if (!obj) return;
   const ch = gltfCharacters.find(c => c.root === obj);
   if (ch && ch._row) { ch._row.classList.add('selected'); return; }
@@ -7668,7 +7731,11 @@ function rebuildModelsList() {
     onClick: () => selectGeneric(_sceneFloor, 'Pavimento'),
     vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } }));
 
-  // 2) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
+  // 2) Illuminazione — categoria sempre presente con "+" (preset cielo); riga "Illuminazione" → params nell'Inspector.
+  after(makeCatHead({ label: 'Illuminazione', key: 'illuminazione', onPlus: openLightingMenu }));
+  after(buildLightingRow());
+
+  // 3) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
   after(makeCatHead({ label: 'Ambiente', key: 'ambiente', onPlus: openAmbienteMenu }));
   if (_waterMesh && _waterMesh.parent) after(buildSeaRow());
 
