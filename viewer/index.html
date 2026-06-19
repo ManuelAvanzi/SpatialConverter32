@@ -1129,28 +1129,6 @@
       <button class="preset-btn"        data-preset="sunset">🌅 Tramonto</button>
       <button class="preset-btn"        data-preset="night">🌙 Notte</button>
       <button class="preset-btn"        data-preset="overcast">☁️ Nuvoloso</button>
-      <button class="preset-btn" data-preset="marine" style="grid-column:1/-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px"><circle cx="17" cy="7" r="3"/><path d="M2 14c2 0 2 1.6 4 1.6S8 14 10 14s2 1.6 4 1.6S16 14 18 14s2 1.6 4 1.6"/><path d="M2 19c2 0 2 1.6 4 1.6S8 19 10 19s2 1.6 4 1.6S16 19 18 19s2 1.6 4 1.6"/></svg>Marino (porto)</button>
-    </div>
-  </div>
-
-  <div class="lp-section">
-    <div class="lp-section-title">Sfondo</div>
-    <div class="lp-row">
-      <label>Colore</label>
-      <input type="color" id="lp-bg-color" value="#87ceeb" class="lp-color">
-    </div>
-  </div>
-
-  <div class="lp-section">
-    <div class="lp-section-title">Luce ambiente</div>
-    <div class="lp-row">
-      <label>Intensità</label>
-      <input type="range" id="lp-amb-int" min="0" max="3" step="0.05" value="0.6" class="lp-slider">
-      <span id="lp-amb-int-val" class="lp-val">0.60</span>
-    </div>
-    <div class="lp-row">
-      <label>Colore</label>
-      <input type="color" id="lp-amb-col" value="#ffffff" class="lp-color">
     </div>
   </div>
 
@@ -1174,6 +1152,29 @@
       <label>Azimut</label>
       <input type="range" id="lp-sun-azim" min="0" max="360" step="1" value="45" class="lp-slider">
       <span id="lp-sun-azim-val" class="lp-val">45°</span>
+    </div>
+    <button id="lp-sun-anim" style="width:100%;margin-top:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#dde5f0;border-radius:6px;padding:6px;cursor:pointer;font-size:.78rem">☀ Anima il sole</button>
+    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina Elevazione/Azimut — o premi “Anima” — per ruotare il sole e veder muovere le ombre in tempo reale.</div>
+  </div>
+
+  <div class="lp-section">
+    <div class="lp-section-title">Sfondo</div>
+    <div class="lp-row">
+      <label>Colore</label>
+      <input type="color" id="lp-bg-color" value="#87ceeb" class="lp-color">
+    </div>
+  </div>
+
+  <div class="lp-section">
+    <div class="lp-section-title">Luce ambiente</div>
+    <div class="lp-row">
+      <label>Intensità</label>
+      <input type="range" id="lp-amb-int" min="0" max="3" step="0.05" value="0.6" class="lp-slider">
+      <span id="lp-amb-int-val" class="lp-val">0.60</span>
+    </div>
+    <div class="lp-row">
+      <label>Colore</label>
+      <input type="color" id="lp-amb-col" value="#ffffff" class="lp-color">
     </div>
   </div>
 
@@ -1321,6 +1322,9 @@ function usesStatic32() {
 let scene, camera, renderer;
 let ambientLight = null;   // accessibile dal pannello illuminazione
 let dirLight     = null;   // sole direzionale
+let _sunSprite   = null;   // disco del SOLE visibile in scena (solo editor) — mostra dove punta la luce
+let _sunAnimOn   = false;  // animazione "Twinmotion": l'azimut ruota e le ombre si spostano
+let _sunAnimStep = null;   // (delta)=>void impostata da setupLightingPanel
 let _waterMesh = null, _waterNormals = null;   // preset ambiente "Mare"
 let _seaSpeed = 1;                              // moltiplicatore velocità onde (slider)
 const SEA_DEFAULTS = { level: 0, color: '#06283c', distortion: 3.6, size: 1, speed: 1, posX: 0, posZ: 0 };
@@ -6710,22 +6714,50 @@ function setupLightingPanel() {
     sunset:  { bg:'#ff6e40', fogDens:0.014,  fogOn:true,  ambInt:0.35, ambCol:'#ffb74d', sunInt:1.0,  sunCol:'#ff6f00', elev:10, azim:270, exp:1.00 },
     night:   { bg:'#080818', fogDens:0.018,  fogOn:true,  ambInt:0.08, ambCol:'#304080', sunInt:0.20, sunCol:'#b0c4de', elev:25, azim:180, exp:0.55 },
     overcast:{ bg:'#a8b4bc', fogDens:0.022,  fogOn:true,  ambInt:0.95, ambCol:'#ccd4dc', sunInt:0.25, sunCol:'#dce4ec', elev:45, azim:90,  exp:1.00 },
-    // "Marino" = riproduce la luce del porto di Catania (cielo foschioso pallido, sole caldo a elev 27°/azim 35°, esposizione bassa)
-    marine:  { bg:'#dce6ed', fogDens:0.001,  fogOn:true,  ambInt:0.55, ambCol:'#cfe4f5', sunInt:1.6,  sunCol:'#fff0d8', elev:27, azim:35,  exp:0.95 },
   };
 
   let _sunElev = 60, _sunAzim = 45;
 
-  function updateSunPos(elev, azim) {
-    const e = elev * Math.PI / 180;
-    const a = azim * Math.PI / 180;
-    const d = 80;
-    dirLight.position.set(
-      d * Math.cos(e) * Math.sin(a),
-      d * Math.sin(e),
-      d * Math.cos(e) * Math.cos(a)
-    );
+  // Sole VISIBILE in scena (solo editor): disco luminoso che mostra dove punta la luce.
+  if (!_sunSprite) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const g = cv.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.22, 'rgba(255,243,205,.95)');
+    gr.addColorStop(0.55, 'rgba(255,224,150,.30)'); gr.addColorStop(1, 'rgba(255,220,150,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, transparent: true });
+    _sunSprite = new THREE.Sprite(mat); _sunSprite.scale.setScalar(42); _sunSprite.renderOrder = 6; _sunSprite.frustumCulled = false;
+    scene.add(_sunSprite);
   }
+
+  function updateSunPos(elev, azim) {
+    const e = elev * Math.PI / 180, a = azim * Math.PI / 180, d = 80;
+    dirLight.position.set(d * Math.cos(e) * Math.sin(a), d * Math.sin(e), d * Math.cos(e) * Math.cos(a));
+    if (_sunSprite) _sunSprite.position.copy(dirLight.position).setLength(230);   // sole nel "cielo"
+  }
+  // ricava elevazione/azimut dalla posizione corrente del sole (per ripartire senza salti)
+  function sunAnglesFromLight() {
+    const p = dirLight.position, r = p.length() || 1;
+    _sunElev = Math.max(5, Math.min(90, Math.asin(p.y / r) * 180 / Math.PI));
+    _sunAzim = (Math.atan2(p.x, p.z) * 180 / Math.PI + 360) % 360;
+  }
+  function syncSunSliders() {
+    const ev = document.getElementById('lp-sun-elev'), az = document.getElementById('lp-sun-azim');
+    if (ev) { ev.value = Math.round(_sunElev); document.getElementById('lp-sun-elev-val').textContent = Math.round(_sunElev) + '°'; }
+    if (az) { az.value = Math.round(_sunAzim); document.getElementById('lp-sun-azim-val').textContent = Math.round(_sunAzim) + '°'; }
+  }
+  // Avvia/ferma l'animazione del sole (Twinmotion): l'azimut ruota nel loop e le ombre si spostano.
+  function setSunAnim(on) {
+    _sunAnimOn = on;
+    if (on) sunAnglesFromLight();                 // riparti dalla posizione corrente (niente salto)
+    const b = document.getElementById('lp-sun-anim');
+    if (b) { b.textContent = on ? '⏸ Ferma il sole' : '☀ Anima il sole';
+      b.style.background  = on ? 'rgba(255,212,0,.22)' : 'rgba(255,255,255,.08)';
+      b.style.color       = on ? '#ffd400' : '#dde5f0';
+      b.style.borderColor = on ? 'rgba(255,212,0,.5)'  : 'rgba(255,255,255,.15)'; }
+  }
+  // passo per-frame (chiamato dal loop solo quando _sunAnimOn): ~16°/s sull'azimut
+  _sunAnimStep = (dt) => { _sunAzim = (_sunAzim + 16 * dt) % 360; updateSunPos(_sunElev, _sunAzim); syncSunSliders(); };
 
   function applyPreset(p) {
     const bgCol = new THREE.Color(p.bg);
@@ -6767,12 +6799,8 @@ function setupLightingPanel() {
   document.querySelectorAll('.env-btn').forEach(btn =>
     btn.addEventListener('click', () => {
       const sea = btn.dataset.env === 'sea';
-      if (sea) {
-        Object.assign(_seaParams, SEA_DEFAULTS);              // acqua come nel porto (= valori demo)
-        const m = document.querySelector('.preset-btn[data-preset="marine"]');
-        if (m) m.click();                                     // luce/cielo/fog/esposizione del porto
-      }
-      setSeaEnvironment(sea);   // crea/aggiorna l'acqua (sunDirection dal sole marino) + sincronizza gli slider
+      if (sea) Object.assign(_seaParams, SEA_DEFAULTS);       // acqua coi valori demo (la luce la compone l'utente dall'Illuminazione)
+      setSeaEnvironment(sea);   // crea/aggiorna l'acqua (sunDirection dal sole corrente) + sincronizza gli slider
       markDirty();
     })
   );
@@ -6821,15 +6849,20 @@ function setupLightingPanel() {
   });
   document.getElementById('lp-sun-col').addEventListener('input', e => dirLight.color.set(e.target.value));
   document.getElementById('lp-sun-elev').addEventListener('input', e => {
+    setSunAnim(false);                              // il drag manuale ferma l'animazione
     _sunElev = +e.target.value;
     document.getElementById('lp-sun-elev-val').textContent = _sunElev + '°';
     updateSunPos(_sunElev, _sunAzim);
   });
   document.getElementById('lp-sun-azim').addEventListener('input', e => {
+    setSunAnim(false);
     _sunAzim = +e.target.value;
     document.getElementById('lp-sun-azim-val').textContent = _sunAzim + '°';
     updateSunPos(_sunElev, _sunAzim);
   });
+  // ☀ Anima il sole — toggle (tool transitorio, non salvato): l'azimut ruota e le ombre si muovono
+  const _sunAnimBtn = document.getElementById('lp-sun-anim');
+  if (_sunAnimBtn) _sunAnimBtn.addEventListener('click', () => setSunAnim(!_sunAnimOn));
 
   // Esposizione
   document.getElementById('lp-exposure').addEventListener('input', e => {
@@ -6998,7 +7031,7 @@ function applyLighting(L) {
   if (L.ambCol) ambientLight.color.set(L.ambCol);
   if (L.sunInt != null) dirLight.intensity = L.sunInt;
   if (L.sunCol) dirLight.color.set(L.sunCol);
-  if (Array.isArray(L.sunPos)) dirLight.position.fromArray(L.sunPos);
+  if (Array.isArray(L.sunPos)) { dirLight.position.fromArray(L.sunPos); if (_sunSprite) _sunSprite.position.copy(dirLight.position).setLength(230); }
   if (L.exposure != null) renderer.toneMappingExposure = L.exposure;
   applyEnvBoost(L.env || 0);
   scene.fog = (L.fogDens != null) ? new THREE.FogExp2(scene.background.clone(), L.fogDens) : null;
@@ -7012,6 +7045,13 @@ function applyLighting(L) {
   if (L.sunInt != null) t('lp-sun-int-val', Number(L.sunInt).toFixed(2));
   if (L.exposure != null) t('lp-exposure-val', Number(L.exposure).toFixed(2));
   if (L.fogDens != null) t('lp-fog-dens-val', Number(L.fogDens).toFixed(3));
+  // Elevazione/Azimut: derivati dalla posizione del sole salvata, così i controlli ripartono giusti
+  if (Array.isArray(L.sunPos)) {
+    const px = L.sunPos[0], py = L.sunPos[1], pz = L.sunPos[2], r = Math.hypot(px, py, pz) || 1;
+    const el = Math.max(5, Math.min(90, Math.asin(py / r) * 180 / Math.PI)), az = (Math.atan2(px, pz) * 180 / Math.PI + 360) % 360;
+    v('lp-sun-elev', Math.round(el)); t('lp-sun-elev-val', Math.round(el) + '°');
+    v('lp-sun-azim', Math.round(az)); t('lp-sun-azim-val', Math.round(az) + '°');
+  }
 }
 
 // Transform ATTUALE di tutti i modelli (pos+rot+scala, formato {p,r,s} come saveObjectPosition)
@@ -8098,6 +8138,8 @@ function animate(timestamp, frame) {
   const delta = clock.getDelta();
   const t = clock.getElapsedTime();
   if (_waterMesh && _waterMesh.parent) _waterMesh.material.uniforms['time'].value += delta * _seaSpeed;   // onde del mare
+  if (_sunAnimOn && _sunAnimStep) _sunAnimStep(delta);   // "Anima sole": ruota l'azimut → ombre in movimento (costo shadow-map solo mentre attivo)
+  if (_sunSprite) _sunSprite.visible = !inPlay();         // disco del sole visibile solo in editor
 
   // OrbitControls (vista aerea)
   if (cameraMode === 'overhead' && orbitControls) {
