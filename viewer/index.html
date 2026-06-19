@@ -302,6 +302,8 @@
     /* Pannello Illuminazione spostato nell'Inspector: niente header collassabile ridondante */
     #light-comp .sec-head { display: none !important; }
     #light-comp .sec-body { display: block !important; }
+    #light-comp { padding-left: 4px; }                       /* le scritte (PRESET…) non schiacciate a sinistra */
+    #light-comp .lp-section-title { padding-left: 1px; letter-spacing: .04em; }
     .set-row { display: flex; align-items: center; gap: 9px; font-size: .82rem; color: #dde5f0;
       padding: 8px 2px; cursor: pointer; user-select: none; }
     .set-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #4a9eff; cursor: pointer; }
@@ -1101,7 +1103,7 @@
     <div class="lp-section-title">Sole (luce direzionale)</div>
     <div class="lp-row">
       <label>Intensità</label>
-      <input type="range" id="lp-sun-int" min="0" max="5" step="0.1" value="1.2" class="lp-slider">
+      <input type="range" id="lp-sun-int" min="0" max="20" step="0.05" value="1.2" class="lp-slider">
       <span id="lp-sun-int-val" class="lp-val">1.20</span>
     </div>
     <div class="lp-row">
@@ -1133,7 +1135,7 @@
     <div class="lp-section-title">Luce ambiente</div>
     <div class="lp-row">
       <label>Intensità</label>
-      <input type="range" id="lp-amb-int" min="0" max="3" step="0.05" value="0.6" class="lp-slider">
+      <input type="range" id="lp-amb-int" min="0" max="10" step="0.02" value="0.6" class="lp-slider">
       <span id="lp-amb-int-val" class="lp-val">0.60</span>
     </div>
     <div class="lp-row">
@@ -1146,11 +1148,11 @@
     <div class="lp-section-title">Camera</div>
     <div class="lp-row">
       <label>Esposizione</label>
-      <input type="range" id="lp-exposure" min="0.3" max="3" step="0.05" value="1.2" class="lp-slider">
+      <input type="range" id="lp-exposure" min="0" max="5" step="0.02" value="1.2" class="lp-slider">
       <span id="lp-exposure-val" class="lp-val">1.20</span>
 
       <label>Riflessi (IBL)</label>
-      <input type="range" id="lp-env" min="0" max="1.5" step="0.05" value="0" class="lp-slider">
+      <input type="range" id="lp-env" min="0" max="4" step="0.05" value="0" class="lp-slider">
       <span id="lp-env-val" class="lp-val">off</span>
     </div>
   </div>
@@ -1265,11 +1267,11 @@
   <div id="lightobj-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Luce</div>
     <div class="lp-row"><label>Colore</label><input type="color" id="lo-color" class="lp-color"></div>
-    <div class="lp-row"><label>Intensità</label><input type="range" id="lo-int" min="0" max="40" step="0.5" class="lp-slider"><span id="lo-int-val" class="lp-val"></span></div>
-    <div class="lp-row" data-lk="range"><label>Portata</label><input type="range" id="lo-range" min="1" max="80" step="1" class="lp-slider"><span id="lo-range-val" class="lp-val"></span></div>
-    <div class="lp-row" data-lk="angle"><label>Angolo</label><input type="range" id="lo-angle" min="5" max="80" step="1" class="lp-slider"><span id="lo-angle-val" class="lp-val"></span></div>
+    <div class="lp-row"><label>Intensità</label><input type="range" id="lo-int" min="0" max="150" step="0.5" class="lp-slider"><span id="lo-int-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="range"><label>Portata</label><input type="range" id="lo-range" min="1" max="300" step="1" class="lp-slider"><span id="lo-range-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="angle"><label>Angolo</label><input type="range" id="lo-angle" min="2" max="89" step="1" class="lp-slider"><span id="lo-angle-val" class="lp-val"></span></div>
     <div class="lp-row" data-lk="penumbra"><label>Sfumatura</label><input type="range" id="lo-pen" min="0" max="1" step="0.05" class="lp-slider"><span id="lo-pen-val" class="lp-val"></span></div>
-    <div class="lp-row" data-lk="length"><label>Lunghezza</label><input type="range" id="lo-len" min="0.5" max="20" step="0.5" class="lp-slider"><span id="lo-len-val" class="lp-val"></span></div>
+    <div class="lp-row" data-lk="length"><label>Lunghezza</label><input type="range" id="lo-len" min="0.5" max="60" step="0.5" class="lp-slider"><span id="lo-len-val" class="lp-val"></span></div>
   </div>
   </div>
 </div>
@@ -7359,6 +7361,9 @@ const SVG_CHECK = _SVG('<polyline points="20 6 9 17 4 12"/>');
 const SVG_CUBE = _SVG('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>');
 const SVG_WAVE = _SVG('<path d="M2 7c2 0 2 1.6 4 1.6S8 7 10 7s2 1.6 4 1.6S16 7 18 7s2 1.6 4 1.6"/><path d="M2 12c2 0 2 1.6 4 1.6S8 12 10 12s2 1.6 4 1.6S16 12 18 12s2 1.6 4 1.6"/><path d="M2 17c2 0 2 1.6 4 1.6S8 17 10 17s2 1.6 4 1.6S16 17 18 17s2 1.6 4 1.6"/>');
 const SVG_SUN  = _SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
+const SVG_BULB = _SVG('<path d="M15 14c.2-1 .7-1.7 1.5-2.5A6 6 0 1 0 6 7.5c0 1.5.5 2.7 1.5 4 .8.8 1.3 1.5 1.5 2.5"/><line x1="9" y1="18" x2="15" y2="18"/><line x1="10" y1="22" x2="14" y2="22"/>');   // point
+const SVG_SPOTLIGHT = _SVG('<path d="M8 2h8l2 6H6z"/><line x1="12" y1="8" x2="12" y2="14"/><path d="M8.5 14h7l-1.2 7h-4.6z"/>');   // spot
+const SVG_TUBE = _SVG('<rect x="2" y="9.5" width="20" height="5" rx="2.5"/><line x1="6" y1="12" x2="18" y2="12"/>');   // barra neon
 const SVG_ENTRANCE = _SVG('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>');
 const SVG_TELEPORT = _SVG('<ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v4c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M9 14l3 6 3-6"/>');
 const SVG_HAND = _SVG('<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2a8 8 0 0 1-5.66-2.34L3 17a2 2 0 0 1 2.83-2.83L7 15.3"/>');
@@ -7500,6 +7505,7 @@ function buildUoShape(o) {
 
 // ── Luci di scena: Point · Spot · Barra neon (user-object 'light', persistite in extra) ──
 const LIGHT_LABEL = { point: 'Point light', spot: 'Spot light', neon: 'Barra neon' };
+const LIGHT_ICON  = { point: SVG_BULB, spot: SVG_SPOTLIGHT, neon: SVG_TUBE };
 const LIGHT_DEFAULTS = {
   point: { kind: 'point', color: '#fff1d6', intensity: 9,  range: 14 },
   spot:  { kind: 'spot',  color: '#fff1d6', intensity: 14, range: 20, angle: 35, penumbra: 0.35 },
@@ -7571,9 +7577,10 @@ function buildLightObjRow(o) {
   item.className = 'model-item char-panel-row outliner-row';
   item._obj = o.group; item.title = 'Clicca per selezionare nella scena';
   const visible = o.group.visible !== false;
+  const kind = (o.extra && o.extra.kind) || 'point';
   item.innerHTML =
-    `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span>`
-    + `<span class="model-name">${_escOutliner(o.name || LIGHT_LABEL[o.extra && o.extra.kind] || 'Luce')}</span>`
+    `<span class="out-ico" style="color:#ffd45a">${LIGHT_ICON[kind] || SVG_BULB}</span>`
+    + `<span class="model-name">${_escOutliner(o.name || LIGHT_LABEL[kind] || 'Luce')}</span>`
     + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectUserObject(o); });
@@ -7689,7 +7696,7 @@ function buildLightingRow() {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row lighting-row';
   item.title = "Clicca per gestire l'illuminazione (Inspector)";
-  item.innerHTML = `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span><span class="model-name">Illuminazione</span>`;
+  item.innerHTML = `<span class="out-ico" style="color:#ffd45a">${SVG_SUN}</span><span class="model-name">Illuminazione di scena</span>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectLighting(); });
   return item;
 }
