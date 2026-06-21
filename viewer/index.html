@@ -995,12 +995,13 @@
   </div>
   <div id="tab-settings" class="menu-tab-content">
     <h3>Impostazioni scena</h3>
+    <label class="set-row"><input type="checkbox" id="set-grid" checked> Mostra griglia (solo editor)</label>
     <div class="set-row"><span style="flex:1">Metratura griglia</span>
       <select id="set-grid-size" class="ia-anim" style="flex:0 0 90px">
         <option value="1">1 m</option><option value="2">2 m</option>
         <option value="5">5 m</option><option value="10">10 m</option>
       </select></div>
-    <div class="sf-hint">Pavimento e griglia si mostrano/nascondono dalla lista "Asset di scena". La metratura è salvata col progetto (vale anche in play).</div>
+    <div class="sf-hint">La griglia è un riferimento dell'editor: non compare in anteprima né per chi visita la scena pubblicata. Il pavimento è nella lista Oggetti, dove puoi nasconderlo o eliminarlo.</div>
     <label class="set-row"><input type="checkbox" id="set-clicktp"> Click sul terreno = teletrasporto</label>
     <div class="sf-hint">Come in Spatial: clicca un punto con un collider per spostartici. Salvato col progetto.</div>
     <label class="set-row"><input type="checkbox" id="set-wireframe"> Wireframe dei modelli</label>
@@ -1452,8 +1453,10 @@ const fpsCameraState = { pos: new THREE.Vector3(), yaw: 0, pitch: 0 };
 const loadedModels = [];
 const MODEL_COLORS = ['#4a9eff','#4aff8a','#ff9f4a','#ff4a8a','#c04aff','#4affee'];
 let sceneBoundingBox = null;  // aggiornato dopo ogni caricamento modello
-let _sceneGrid = null;        // griglia a terra (toggle nella tab Opzioni)
-let _sceneFloor = null;       // pavimento della scena vuota (toggle nella tab Opzioni)
+let _sceneGrid = null;        // griglia a terra: riferimento SOLO editor (toggle nelle Impostazioni, mai in play/pubblicato)
+let _sceneFloor = null;       // pavimento della scena vuota: oggetto normale (lista OGGETTI), eliminabile
+let _gridShown = true;        // intento utente sulla griglia (la visibilità reale è anche gated da inPlay())
+let _floorRemoved = false;    // il pavimento è stato eliminato → non ricrearlo al reload
 let _emptyScene = false;      // true se è una scena vuota (pavimento placeholder) → fisica con caduta nel vuoto
 let _clickTeleport = false;   // click sul terreno = teletrasporto (stile Spatial), toggle nelle Opzioni
 let _fallStartT = 0;          // istante d'inizio caduta nel vuoto (per il respawn a tempo)
@@ -2360,6 +2363,7 @@ function togglePreview() {
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
   for (const ia of interactables) applyIaRuntimeVisibility(ia);
   refreshAllTriggerVisibility();
+  applyGridVisibility();   // la griglia sparisce in anteprima, ricompare in editor
   if (typeof refreshSelectionRings === 'function') refreshSelectionRings();
   updatePreviewButtons();
   showNotification(_previewMode ? '▶ Anteprima — provi come un visitatore' : '✏️ Torni a costruire');
@@ -5450,9 +5454,16 @@ async function init() {
   const _gridSizeSel = document.getElementById('set-grid-size');
   _gridSizeSel.value = String((SCENE_CONFIG.settings || {}).gridSize || 1);
   _gridSizeSel.addEventListener('change', () => {
-    if (_sceneGrid) rebuildSceneGrid(+_gridSizeSel.value);   // preserva la visibilità corrente
+    if (_sceneGrid) { rebuildSceneGrid(+_gridSizeSel.value); applyGridVisibility(); }   // preserva il gating
     else _gridCellSize = +_gridSizeSel.value;
   });
+  // Griglia: si attiva/disattiva SOLO da qui (riferimento dell'editor, mai in play/pubblicato)
+  const _gridCb = document.getElementById('set-grid');
+  _gridShown = (SCENE_CONFIG.settings || {}).grid !== false;
+  if (_gridCb) {
+    _gridCb.checked = _gridShown;
+    _gridCb.addEventListener('change', () => { _gridShown = _gridCb.checked; applyGridVisibility(); markDirty(); });
+  }
   document.getElementById('set-wireframe').addEventListener('change',
     e => setSceneWireframe(e.target.checked));
 
@@ -7353,7 +7364,7 @@ function buildSceneConfigObject() {
     environment:   (_waterMesh && _waterMesh.parent) ? 'sea' : null,   // preset ambiente
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
-    settings:      { grid: !_sceneGrid || _sceneGrid.visible, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, clickTeleport: _clickTeleport },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport },
   };
 }
 function exportSceneConfig() {
@@ -7397,9 +7408,11 @@ function applySceneConfig(cfg) {
   }
   // 11) settings (floor/grid esistono solo nella scena vuota)
   const s = cfg.settings || {};
-  if (_sceneFloor) _sceneFloor.visible = s.floor !== false;
+  if (s.floorRemoved && _sceneFloor) deleteFloor();
+  else if (_sceneFloor) _sceneFloor.visible = s.floor !== false;
   if (s.gridSize) rebuildSceneGrid(s.gridSize);
-  if (_sceneGrid) _sceneGrid.visible = s.grid !== false;
+  _gridShown = s.grid !== false; applyGridVisibility();
+  const _gcb = document.getElementById('set-grid'); if (_gcb) _gcb.checked = _gridShown;
   _clickTeleport = !!s.clickTeleport;
   // 12) outliner + spawn + dirty
   if (typeof scheduleExtras === 'function') scheduleExtras();
@@ -8013,6 +8026,42 @@ function setFloorVisible(v) {
   markDirty();
   return v;
 }
+// Griglia visibile SOLO nell'editor (mai in anteprima o per chi visita) e solo se attiva dalle Impostazioni.
+function applyGridVisibility() {
+  if (_sceneGrid) _sceneGrid.visible = !inPlay() && _gridShown;
+}
+// Elimina il pavimento (oggetto normale): da lì si può cadere nel vuoto. Persistito, non torna al reload.
+function deleteFloor() {
+  if (!_sceneFloor) return;
+  if (gizmoTarget === _sceneFloor) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  const i = collidableMeshes.indexOf(_sceneFloor); if (i !== -1) collidableMeshes.splice(i, 1);
+  scene.remove(_sceneFloor);
+  if (_sceneFloor.geometry) _sceneFloor.geometry.dispose();
+  if (_sceneFloor.material) _sceneFloor.material.dispose();
+  _sceneFloor = null;
+  _floorRemoved = true;
+  markDirty();
+  renderFundamentals();   // ricostruisce l'outliner: la riga sparisce dalla lista OGGETTI
+  showNotification('Pavimento eliminato — ora si può cadere nel vuoto.');
+}
+// Riga del pavimento nella lista OGGETTI: occhio (mostra/nascondi) + cestino (elimina), come ogni oggetto.
+function buildFloorRow() {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row';
+  item._obj = _sceneFloor;
+  item.title = 'Clicca per selezionare nella scena';
+  const visible = _sceneFloor.visible !== false;
+  item.innerHTML =
+    `<span class="out-ico" style="color:#8ea0b8">${SVG_FLOOR}</span>`
+    + `<span class="model-name">Pavimento</span>`
+    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectGeneric(_sceneFloor, 'Pavimento'); });
+  const vb = item.querySelector('.vis-btn');
+  vb.addEventListener('click', e => { e.stopPropagation(); const v = setFloorVisible(!_sceneFloor.visible); vb.classList.toggle('off', !v); vb.innerHTML = v ? SVG_EYE : SVG_EYE_OFF; });
+  item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteFloor(); });
+  return item;
+}
 // "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena").
 // `vis` (opzionale) = { get, toggle } → mostra un occhio per accendere/spegnere dalla riga.
 function makeBaseRow({ name, icon, color, onClick, vis, obj, guide }) {
@@ -8049,12 +8098,7 @@ function renderFundamentals() {
   const add = r => { const it = makeBaseRow(r); ref.after(it); ref = it; };
   const ep = entrances[0];
   if (ep) add({ name: ep.group.userData.gizmoName || 'Punto d\'ingresso', icon: SVG_ENTRANCE, color: '#4aff8a', onClick: () => selectGeneric(ep.group) });
-  // Griglia e pavimento: si accendono/spengono qui (occhio sulla riga), non più dalle Opzioni.
-  if (_sceneGrid) add({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8',
-    vis: { get: () => _sceneGrid.visible, toggle: () => { _sceneGrid.visible = !_sceneGrid.visible; markDirty(); return _sceneGrid.visible; } } });
-  if (_sceneFloor) add({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', obj: _sceneFloor,
-    onClick: () => selectGeneric(_sceneFloor, 'Pavimento'),
-    vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } });
+  // (Griglia → Impostazioni; Pavimento → lista OGGETTI. Non più fondamentali.)
   // Ambiente (Mare): sopra l'elenco dei modelli, subito sotto i fondamentali.
   if (_waterMesh && _waterMesh.parent) {
     const ah = document.createElement('div'); ah.className = 'outliner-head base-row'; ah.textContent = 'Ambiente';
@@ -8105,11 +8149,7 @@ function rebuildModelsList() {
   // 1) Fondamentali (sempre in cima, fuori dalle tendine)
   const ep = entrances[0];
   if (ep) after(makeBaseRow({ name: ep.group.userData.gizmoName || "Punto d'ingresso", icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, guide: 'entrance', onClick: () => selectGeneric(ep.group) }));
-  if (_sceneGrid) after(makeBaseRow({ name: 'Griglia', icon: SVG_GRID, color: '#8ea0b8',
-    vis: { get: () => _sceneGrid.visible, toggle: () => { _sceneGrid.visible = !_sceneGrid.visible; markDirty(); return _sceneGrid.visible; } } }));
-  if (_sceneFloor) after(makeBaseRow({ name: 'Pavimento', icon: SVG_FLOOR, color: '#8ea0b8', obj: _sceneFloor,
-    onClick: () => selectGeneric(_sceneFloor, 'Pavimento'),
-    vis: { get: () => _sceneFloor.visible, toggle: () => setFloorVisible(!_sceneFloor.visible) } }));
+  // (La griglia non è più in lista: si gestisce dalle Impostazioni. Il pavimento è in OGGETTI.)
 
   // 2) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
   after(makeCatHead({ label: 'Ambiente', key: 'ambiente', onPlus: openAmbienteMenu }));
@@ -8120,11 +8160,13 @@ function rebuildModelsList() {
   after(buildLightingRow());
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
-  // 3) OGGETTI = mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
+  // 3) OGGETTI = pavimento + mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
-  const headObjs = makeCatHead({ label: `Oggetti (${gltfCharacters.length + shapes.length})`, key: 'objects', onPlus: openPrimitiveMenu });
+  const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0);
+  const headObjs = makeCatHead({ label: `Oggetti (${nObjs})`, key: 'objects', onPlus: openPrimitiveMenu });
   _modelsHeaderEl = headObjs;
   after(headObjs);
+  if (_sceneFloor) after(buildFloorRow());
   for (const ch of gltfCharacters) after(buildObjectRow(ch));
   for (const o of shapes) after(buildShapeRow(o));
 
@@ -8540,22 +8582,27 @@ function animateMarkers(t) {
 
 // ─── Placeholder se nessun GLB ────────────────────────────────────────────
 function createPlaceholderEnvironment() {
-  // Pavimento + griglia (scena vuota pulita); entrambi toggleabili dalle Opzioni
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(120, 120),
-    new THREE.MeshLambertMaterial({ color: 0x9099a3 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  floor.visible = !((SCENE_CONFIG.settings || {}).floor === false);
-  _sceneFloor = floor;
   _emptyScene = true;                       // scena vuota → si può cadere nel vuoto
-  scene.add(floor);
-  // il pavimento è anche la superficie calpestabile: collidabile quando visibile
-  if (floor.visible) collidableMeshes.push(floor);
+  // Pavimento: oggetto normale (lista OGGETTI), eliminabile. Se l'utente l'ha eliminato, non ricrearlo.
+  _floorRemoved = !!((SCENE_CONFIG.settings || {}).floorRemoved);
+  if (!_floorRemoved) {
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 120),
+      new THREE.MeshLambertMaterial({ color: 0x9099a3 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    floor.visible = !((SCENE_CONFIG.settings || {}).floor === false);
+    _sceneFloor = floor;
+    scene.add(floor);
+    // il pavimento è anche la superficie calpestabile: collidabile quando visibile
+    if (floor.visible) collidableMeshes.push(floor);
+  }
 
+  // Griglia: riferimento SOLO editor (mai in play/pubblicato), si accende dalle Impostazioni.
   rebuildSceneGrid((SCENE_CONFIG.settings || {}).gridSize || 1);
-  _sceneGrid.visible = !((SCENE_CONFIG.settings || {}).grid === false);   // toggle in tab Opzioni
+  _gridShown = (SCENE_CONFIG.settings || {}).grid !== false;
+  applyGridVisibility();
 
   if (PROJECT_SLUG) showNotification('🆕 Scena vuota — usa gli strumenti per costruirla');
   else showNotification('Modalità demo — nessun GLB caricato');
