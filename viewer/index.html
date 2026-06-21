@@ -1405,6 +1405,14 @@
     <div class="lp-row" data-lk="penumbra"><label>Sfumatura</label><input type="range" id="lo-pen" min="0" max="1" step="0.05" class="lp-slider"><span id="lo-pen-val" class="lp-val"></span></div>
     <div class="lp-row" data-lk="length"><label>Lunghezza</label><input type="range" id="lo-len" min="0.5" max="60" step="0.5" class="lp-slider"><span id="lo-len-val" class="lp-val"></span></div>
   </div>
+  <!-- Componente Teleport — visibile solo quando è selezionato un teleport (pad o destinazione) -->
+  <div id="teleport-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/></svg>Teleport</div>
+    <button class="preset-btn" id="tp-move-pad" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:4px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>Sposta il pad (dove sali)</button>
+    <button class="preset-btn" id="tp-set-dest" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>Imposta destinazione (dove arrivi)</button>
+    <button class="preset-btn" id="tp-goto" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>Vai al pad</button>
+    <div class="sf-hint" style="margin-top:8px">Il <b>pad</b> è dove sali, la <b>destinazione</b> dove arrivi. Premi "Imposta destinazione" e clicca una superficie solida (verde = ok), come per il punto di partenza.</div>
+  </div>
   </div>
 </div>
 
@@ -1890,53 +1898,28 @@ function loadSavedTeleports() {
 }
 
 // Riga del teleport nel pannello (tab Spatial)
+// Sposta la camera davanti al pad del teleport (helper usato anche dal pannello Inspector).
+function gotoTeleportPad(tp) {
+  if (cameraMode !== 'fps') toggleOverhead();
+  const p = tp.padGroup.position;
+  camera.position.set(p.x, p.y + 1.7, p.z + 4);
+  cameraYaw = 0; cameraPitch = 0;
+  camera.rotation.order = 'YXZ'; camera.rotation.y = 0; camera.rotation.x = 0;
+  showNotification(`Teleport ${tp.id}`);
+}
 function addTeleportRow(tp) {
   const list = document.getElementById('teleport-list');
   if (!list) return;
   const item = document.createElement('div');
   item.className = 'model-item';
+  item.title = 'Clicca per selezionare — i controlli sono nell\'Inspector a destra';
   item.innerHTML =
       `<div class="model-dot" style="background:#66ccff"></div>`
     + `<span class="model-name">Teleport ${tp.id}</span>`
-    + `<button class="goto-btn"      title="Vai al pad">🎯</button>`
-    + `<button class="gizmo-btn"     title="Sposta il pad (dove sali)">✥</button>`
-    + `<button class="tp-target-btn" title="Posiziona la destinazione (clic sul terreno)">⊕</button>`
-    + `<button class="confirm-btn"   title="Salva">✓</button>`
-    + `<button class="delete-btn"    title="Rimuovi teleport">🗑</button>`;
-
-  item.querySelector('.goto-btn').addEventListener('click', e => {
-    e.stopPropagation();
-    if (cameraMode !== 'fps') toggleOverhead();
-    const p = tp.padGroup.position;
-    camera.position.set(p.x, p.y + 1.7, p.z + 4);
-    cameraYaw = 0; cameraPitch = 0;
-    camera.rotation.order = 'YXZ'; camera.rotation.y = 0; camera.rotation.x = 0;
-    showNotification(`📍 Teleport ${tp.id}`);
-  });
-
-  const gb = item.querySelector('.gizmo-btn');
-  gb.addEventListener('click', e => { e.stopPropagation(); toggleGizmo(tp.padGroup, gb); });
-
-  const tb = item.querySelector('.tp-target-btn');
-  tb.addEventListener('click', e => {
-    e.stopPropagation();
-    if (placingTarget === tp) exitPlaceTargetMode(); else enterPlaceTargetMode(tp);
-  });
-
-  item.querySelector('.confirm-btn').addEventListener('click', e => {
-    e.stopPropagation();
-    saveTeleports();
-    if (gizmoTarget === tp.padGroup || gizmoTarget === tp.targetGroup) {
-      transformControls.detach(); gizmoTarget = null; hideCoordEditor();
-      document.querySelectorAll('.gizmo-btn, .tp-target-btn').forEach(b => b.classList.remove('active'));
-    }
-    showNotification(`💾 Teleport ${tp.id} salvato`);
-  });
-
-  item.querySelector('.delete-btn').addEventListener('click', e => {
-    e.stopPropagation(); removeTeleport(tp);
-  });
-
+    + `<button class="delete-btn" title="Rimuovi teleport">${SVG_TRASH}</button>`;
+  // i controlli (sposta pad / imposta destinazione / vai al pad) sono nel pannello Teleport dell'Inspector
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectGeneric(tp.padGroup, `Teleport ${tp.id}`); });
+  item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); removeTeleport(tp); });
   list.appendChild(item);
   tp.row = item;
 }
@@ -2105,29 +2088,31 @@ function switchMenuTab(name) {
 
 // ── Modalità "clicca sul terreno per posizionare la destinazione" ──────────
 function enterPlaceTargetMode(tp) {
-  if (gizmoTarget) {
-    transformControls.detach(); gizmoTarget = null; hideCoordEditor();
-    document.querySelectorAll('.gizmo-btn, .tp-target-btn').forEach(b => b.classList.remove('active'));
-  }
+  if (gizmoTarget) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  if (cameraMode !== 'overhead') toggleOverhead();   // vista dall'alto per scegliere il punto, come l'entrata
   placingTarget = tp;
+  ensureEntranceMarker();   // riusa il marker verde/rosso del punto di partenza
   renderer.domElement.style.cursor = 'crosshair';
-  tp.row?.querySelector('.tp-target-btn')?.classList.add('active');
-  showPlaceBanner(`🌀 Teleport ${tp.id}: clicca sul terreno dove vuoi atterrare · ESC per annullare`);
+  showPlaceBanner(`Teleport ${tp.id} · destinazione: clicca dove vuoi atterrare — verde = superficie solida, rosso = niente collider · ESC per annullare`);
 }
 function exitPlaceTargetMode() {
-  if (placingTarget) placingTarget.row?.querySelector('.tp-target-btn')?.classList.remove('active');
   placingTarget = null;
+  if (_entranceMarker) _entranceMarker.visible = false;
   renderer.domElement.style.cursor = '';
   hidePlaceBanner();
 }
+// La destinazione si piazza come il punto d'ingresso: raycast sui collidabili, solo su superficie valida.
 function placeTargetAt(clientX, clientY) {
   const tp = placingTarget; if (!tp) return;
-  const pt = screenToScenePoint(clientX, clientY);
-  if (!pt) { showNotification('Clic fuori dalla scena — riprova'); return; }
-  tp.targetGroup.position.set(pt.x, pt.y, pt.z);
+  updateEntranceMarker(clientX, clientY);   // marker verde/rosso sui collidableMeshes
+  if (!_entranceMarker || !_entranceMarker.visible) { showNotification('Clic fuori dalla scena — riprova'); return; }
+  if (!_entranceValid) { showNotification('❌ Qui non c\'è una superficie solida (collider): scegli un punto verde.'); return; }
+  const p = _entranceMarker.position;
+  tp.targetGroup.position.set(p.x, p.y - 0.05, p.z);
   saveTeleports();
   showNotification(`✅ Destinazione Teleport ${tp.id} posizionata`);
   exitPlaceTargetMode();
+  selectGeneric(tp.padGroup, `Teleport ${tp.id}`);   // riapri l'Inspector del teleport
 }
 function showPlaceBanner(txt) { const b = document.getElementById('place-banner'); if (b) { b.textContent = txt; b.style.display = 'block'; } }
 function hidePlaceBanner()    { const b = document.getElementById('place-banner'); if (b) b.style.display = 'none'; }
@@ -3844,6 +3829,7 @@ const _downVec         = new THREE.Vector3(0, -1, 0); // costante (evita allocaz
 const TP_STORE_KEY = 'sc32-teleports' + _KP;   // localStorage: [{id, pad:[x,y,z], target:[x,y,z]}]
 const TP_TRIGGER_R = 0.7;                // raggio del trigger (m)
 const teleports = [];                    // {id, padGroup, targetGroup, row}
+let _selTeleport = null;                  // teleport selezionato → pannello Teleport nell'Inspector
 let   _tpSeq = 0;
 let   teleportCooldownUntil = 0;         // anti rimbalzo dopo il teletrasporto
 
@@ -5261,7 +5247,7 @@ async function init() {
   const canvas = renderer.domElement;
 
   // Modalità "posiziona entrata": il marker verde/rosso segue il cursore
-  canvas.addEventListener('mousemove', e => { if (_placingEntrance) updateEntranceMarker(e.clientX, e.clientY); });
+  canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget) updateEntranceMarker(e.clientX, e.clientY); });
 
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -6634,6 +6620,13 @@ function refreshInspectorProps() {
     loComp.style.display = uoL ? 'block' : 'none';
     if (uoL) syncLightUI(uoL);
   }
+  // Pannello "Teleport": visibile quando è selezionato il pad o la destinazione di un teleport
+  const tpComp = document.getElementById('teleport-comp');
+  if (tpComp) {
+    _selTeleport = (gizmoTarget && gizmoTarget.userData && gizmoTarget.userData.isTeleportPart)
+      ? teleports.find(t => t.padGroup === gizmoTarget || t.targetGroup === gizmoTarget) || null : null;
+    tpComp.style.display = _selTeleport ? 'block' : 'none';
+  }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
   const animComp = document.getElementById('anim-comp');
@@ -6975,6 +6968,13 @@ function setupCoordEditor() {
     const v = +e.target.value; ch.action.timeScale = v;
     document.getElementById('anim-speed-val').textContent = _fmtSpeed(v);
   });
+  // Pannello "Teleport" (nell'Inspector): sposta il pad / imposta destinazione / vai al pad
+  const tpMovePad = document.getElementById('tp-move-pad');
+  if (tpMovePad) tpMovePad.addEventListener('click', () => { if (_selTeleport) selectGeneric(_selTeleport.padGroup, `Teleport ${_selTeleport.id} · pad`); });
+  const tpSetDest = document.getElementById('tp-set-dest');
+  if (tpSetDest) tpSetDest.addEventListener('click', () => { if (_selTeleport) enterPlaceTargetMode(_selTeleport); });
+  const tpGoto = document.getElementById('tp-goto');
+  if (tpGoto) tpGoto.addEventListener('click', () => { if (_selTeleport) gotoTeleportPad(_selTeleport); });
 }
 
 // ─── Pannello Illuminazione ───────────────────────────────────────────────────
