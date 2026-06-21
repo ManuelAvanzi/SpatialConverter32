@@ -227,6 +227,8 @@
       background: rgba(16,20,28,.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.13);
       border-radius: 14px; padding: 7px; min-width: 215px; box-shadow: 0 14px 50px rgba(0,0,0,.55); }
     #add-menu.open { display: block; }
+    /* In play (visitatore) non c'è la sidebar: il "+" e il suo menu si allineano al bordo destro (simmetrici ai nav a sinistra) */
+    body.play-mode #add-fab, body.play-mode #add-menu { right: 12px; }
     .am-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px;
       color: #e8edf5; cursor: pointer; font-size: .85rem; font-weight: 600; }
     .am-row:hover { background: rgba(74,158,255,.16); }
