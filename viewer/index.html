@@ -229,6 +229,31 @@
     #add-menu.open { display: block; }
     /* In play (visitatore) non c'è la sidebar: il "+" e il suo menu si allineano al bordo destro (simmetrici ai nav a sinistra) */
     body.play-mode #add-fab, body.play-mode #add-menu { right: 12px; }
+    /* Pulsante Impostazioni (vista visitatore): a sinistra del "+", apre un pannello sotto */
+    #btn-settings { position: fixed; right: 62px; top: 56px; width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(22,27,37,.9); border: 1px solid rgba(255,255,255,.14); color: #e8edf5; cursor: pointer;
+      z-index: 40; display: none; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,.4); transition: filter .15s, border-color .15s; }
+    body.play-mode #btn-settings { display: flex; }
+    #btn-settings:hover { filter: brightness(1.25); }
+    #btn-settings.active { border-color: #4a9eff; color: #9fd0ff; }
+    #btn-settings svg { width: 20px; height: 20px; }
+    #settings-panel { position: fixed; top: 104px; right: 12px; z-index: 60; display: none; width: 250px;
+      background: rgba(16,20,28,.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.13);
+      border-radius: 14px; padding: 12px 13px; box-shadow: 0 14px 50px rgba(0,0,0,.55); color: #e8edf5; }
+    #settings-panel.open { display: block; }
+    #settings-panel .sp-title { font-size: .82rem; font-weight: 700; color: #fff; margin-bottom: 11px; }
+    #settings-panel .sp-sec-h { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: #8ea0b8;
+      margin: 2px 0 9px; display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    #settings-panel .sp-sec-h svg { width: 14px; height: 14px; color: #9fd0ff; }
+    #settings-panel .sp-row { display: flex; align-items: center; gap: 10px; }
+    #settings-panel #sp-mute { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
+      width: 34px; height: 30px; color: #e8edf5; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    #settings-panel #sp-mute:hover { background: rgba(255,255,255,.1); }
+    #settings-panel #sp-mute svg { width: 17px; height: 17px; }
+    #settings-panel #sp-vol { flex: 1; accent-color: #4a9eff; cursor: pointer; min-width: 0; }
+    #settings-panel #sp-vol-val { font-size: .75rem; font-family: monospace; color: #fff; width: 40px; text-align: right; flex-shrink: 0; }
+    #settings-panel .sp-hint { font-size: .68rem; color: #8ea0b8; margin-top: 8px; line-height: 1.4; }
     .am-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px;
       color: #e8edf5; cursor: pointer; font-size: .85rem; font-weight: 600; }
     .am-row:hover { background: rgba(74,158,255,.16); }
@@ -1107,6 +1132,21 @@
   </div>
 </div>
 
+<!-- Pulsante + pannello Impostazioni (vista visitatore; lo arricchiremo di funzioni) -->
+<button id="btn-settings" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+<div id="settings-panel">
+  <div class="sp-title">Impostazioni</div>
+  <div class="sp-sec">
+    <div class="sp-sec-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Audio</div>
+    <div class="sp-row">
+      <button id="sp-mute" title="Muto / Riattiva"></button>
+      <input type="range" id="sp-vol" min="0" max="100" step="1" value="80">
+      <span id="sp-vol-val">80%</span>
+    </div>
+    <div class="sp-hint">Regola il volume di tutti i suoni della scena (video e audio).</div>
+  </div>
+</div>
+
 <!-- Pannello illuminazione -->
 <div id="lighting-panel">
   <div class="sec" data-sec="lighting">
@@ -1459,6 +1499,7 @@ let _sceneGrid = null;        // griglia a terra: riferimento SOLO editor (toggl
 let _sceneFloor = null;       // pavimento della scena vuota: oggetto normale (lista OGGETTI), eliminabile
 let _gridShown = true;        // intento utente sulla griglia (la visibilità reale è anche gated da inPlay())
 let _floorRemoved = false;    // il pavimento è stato eliminato → non ricrearlo al reload
+let _masterVol = 0.8, _masterMuted = false;   // volume master della scena (pannello Impostazioni del visitatore)
 let _emptyScene = false;      // true se è una scena vuota (pavimento placeholder) → fisica con caduta nel vuoto
 let _clickTeleport = false;   // click sul terreno = teletrasporto (stile Spatial), toggle nelle Opzioni
 let _fallStartT = 0;          // istante d'inizio caduta nel vuoto (per il respawn a tempo)
@@ -4423,6 +4464,7 @@ async function buildUoMp4(o) {
   const url = await resolveUoSrc(o.src); if (!url) return;
   const v = document.createElement('video');
   v.src = url; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
+  v.volume = _masterVol; v.muted = _masterMuted;   // rispetta il volume master della scena
   o._video = v;
   const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35),
@@ -5546,6 +5588,9 @@ async function init() {
 
   // ── Audio di sottofondo ───────────────────────────────────────────────────
   setupAudio();
+
+  // ── Pannello Impostazioni del visitatore (per ora: volume master) ─────────
+  setupSettingsPanel();
 
   // ── Joystick movimento (mobile) ───────────────────────────────────────────
   setupJoystick();
@@ -7112,6 +7157,47 @@ function setupAudio() {
     refresh(); save();
     if (vol > 0) audio.play().catch(() => {});
   });
+}
+
+// ─── Volume master della scena (pannello Impostazioni del visitatore) ─────────
+// Agisce su tutti i media (video MP4 + eventuali audio nel DOM), ESCLUSO il
+// bg-audio del 32 che ha il suo pulsante dedicato. Stato per-visitatore (localStorage).
+const MASTER_AUDIO_KEY = 'mr-master-audio';
+function applyMasterAudio() {
+  const v = _masterVol, m = _masterMuted;
+  for (const o of (userObjects || [])) {
+    if (o && o._video) { o._video.volume = v; o._video.muted = m; }
+  }
+  document.querySelectorAll('video, audio').forEach(el => {
+    if (el.id === 'bg-audio') return;   // l'audio di sottofondo del 32 ha il suo controllo
+    el.volume = v; el.muted = m;
+  });
+}
+function setupSettingsPanel() {
+  const btn = document.getElementById('btn-settings');
+  const panel = document.getElementById('settings-panel');
+  const vol = document.getElementById('sp-vol');
+  const volVal = document.getElementById('sp-vol-val');
+  const mute = document.getElementById('sp-mute');
+  if (!btn || !panel || !vol || !mute) return;
+  const _spkOn  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  const _spkOff = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  try { const s = JSON.parse(localStorage.getItem(MASTER_AUDIO_KEY) || 'null'); if (s) { if (s.vol != null) _masterVol = s.vol; _masterMuted = !!s.muted; } } catch {}
+  const refresh = () => {
+    vol.value = Math.round(_masterVol * 100);
+    volVal.textContent = Math.round(_masterVol * 100) + '%';
+    mute.innerHTML = (_masterMuted || _masterVol === 0) ? _spkOff : _spkOn;
+  };
+  const save = () => { try { localStorage.setItem(MASTER_AUDIO_KEY, JSON.stringify({ vol: _masterVol, muted: _masterMuted })); } catch {} };
+  refresh(); applyMasterAudio();
+  btn.addEventListener('click', e => { e.stopPropagation(); const open = panel.classList.toggle('open'); btn.classList.toggle('active', open); });
+  document.addEventListener('click', e => {
+    if (panel.classList.contains('open') && !panel.contains(e.target) && !btn.contains(e.target)) {
+      panel.classList.remove('open'); btn.classList.remove('active');
+    }
+  });
+  vol.addEventListener('input', () => { _masterVol = (+vol.value) / 100; if (_masterVol > 0 && _masterMuted) _masterMuted = false; applyMasterAudio(); refresh(); save(); });
+  mute.addEventListener('click', () => { _masterMuted = !_masterMuted; applyMasterAudio(); refresh(); save(); });
 }
 
 // Avvia l'audio di sottofondo SOLO quando la scena è caricata (con fallback al gesto)
