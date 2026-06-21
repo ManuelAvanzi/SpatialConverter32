@@ -10,43 +10,58 @@
     canvas { display: block; cursor: grab; }
     canvas.dragging { cursor: grabbing; }
 
-    /* HUD caricamento */
-    #loader {
-      position: fixed; inset: 0; overflow: hidden;
-      background-color: #0d0d1a;
-      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-      z-index: 100; color: #fff; padding-bottom: 12vh;
+    /* Loader "a card" (stesso layout del progetto speciale): copertina + titolo + descrizione + progress + loghi */
+    #loader { position: fixed; inset: 0; overflow: auto; background: #eef1f5; display: flex; align-items: center;
+      justify-content: center; z-index: 100; padding: 24px; box-sizing: border-box; color: #173360;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+    /* sfondo animato: la copertina riempie la pagina, molto trasparente, zoom-out lento */
+    #ld-bg { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+    #ld-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: center;
+      opacity: .18; animation: ldBgZoom 32s ease-out both; }
+    @keyframes ldBgZoom { from { transform: scale(1.32); } to { transform: scale(1); } }
+    #ld-card { position: relative; z-index: 1; width: min(980px,94vw); background: rgba(246,248,252,.92);
+      border-radius: 24px; box-shadow: 0 26px 70px rgba(20,40,80,.16); padding: 34px 38px; box-sizing: border-box;
+      animation: ldZoom 1.3s cubic-bezier(.2,.7,.2,1) both; }
+    @keyframes ldZoom { from { transform: scale(1.045); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    #ld-row { display: flex; gap: 38px; align-items: center; }
+    #ld-cover { flex: 0 0 44%; border-radius: 16px; overflow: hidden; box-shadow: 0 14px 34px rgba(20,40,80,.18);
+      aspect-ratio: 4/3; background: #dde4ee; }
+    #ld-cover img { width: 100%; height: 100%; object-fit: cover; display: block; animation: ldKb 16s ease-out both; }
+    @keyframes ldKb { from { transform: scale(1.12); } to { transform: scale(1); } }
+    #ld-content { flex: 1; min-width: 0; }
+    #loader-mode { display: none; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #2f7fe0; margin-bottom: 10px; }
+    #loader-title { font-size: clamp(1.55rem,5.2vw,2.7rem); line-height: 1.05; font-weight: 800; color: #173360;
+      margin: 0 0 clamp(12px,2.4vh,22px); letter-spacing: -.015em; }
+    #loader-desc { font-size: clamp(.86rem,2.3vw,1rem); line-height: 1.6; color: #5a6b82; margin: 0 0 clamp(16px,3vh,30px); }
+    #ld-progrow { display: flex; justify-content: space-between; align-items: baseline; font-size: .95rem; color: #6b7a90; margin-bottom: 11px; }
+    #ld-progrow #progress-label { color: #2f7fe0; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #progress-bar { width: 100%; height: 8px; background: #e3e9f2; border-radius: 4px; overflow: hidden; }
+    #progress-fill { height: 100%; background: linear-gradient(90deg,#2f7fe0,#5aa6f0); width: 0%; transition: width .25s; border-radius: 4px; }
+    #ld-logos { display: flex; align-items: center; gap: 20px; margin-top: 30px; padding-top: 24px; border-top: 1px solid #e6ebf2; min-height: 40px; }
+    #ld-logos .ld-partner { height: clamp(40px,7.5vw,50px); width: auto; object-fit: contain; }
+    /* CarraroLAB (sempre a destra): mark a chevron + wordmark ricreato */
+    .ld-carraro { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+    .ld-carraro .ld-chev { width: 27px; height: 20px; flex-shrink: 0; }
+    .ld-carraro-tx { display: flex; flex-direction: column; line-height: 1.05; }
+    .ld-carraro-name { font-size: 1.18rem; font-weight: 800; color: #1b3a63; letter-spacing: -.01em; }
+    .ld-carraro-name b { font-weight: 900; }
+    .ld-carraro-sub { font-size: .62rem; color: #8a99ad; letter-spacing: .02em; margin-top: 2px; }
+    @media (max-width:680px) {
+      #loader { padding: 16px; }
+      #ld-card { padding: 20px; border-radius: 18px; }
+      #ld-row { flex-direction: column; gap: 16px; align-items: stretch; }
+      #ld-cover { flex: none; width: 100%; max-height: 34vh; aspect-ratio: 16/10; }
+      #ld-logos { margin-top: 18px; padding-top: 16px; gap: 14px; }
     }
-    /* Copertina (immagine intera, leggero respiro) */
-    #loader-bg {
-      position: absolute; inset: 0; z-index: 0;
-      background: #0d0d1a center center / contain no-repeat;   /* immagine impostata via JS */
-      transform: scale(1.04);
-      animation: coverKenBurns 26s ease-in-out infinite alternate;
-      will-change: transform;
+    @media (max-height:540px) and (orientation:landscape) {
+      #loader { padding: 12px; }
+      #ld-card { padding: 14px 20px; border-radius: 16px; }
+      #ld-cover { flex: 0 0 32%; aspect-ratio: 16/10; }
+      #loader-title { font-size: clamp(1.25rem,3.6vw,1.8rem); }
+      #loader-desc { font-size: clamp(.74rem,1.9vw,.9rem); line-height: 1.42; max-height: 30vh; overflow: auto; }
+      #ld-logos { margin-top: 10px; padding-top: 9px; }
+      .ld-carraro-name { font-size: 1rem; }
     }
-    @keyframes coverKenBurns {
-      from { transform: scale(1.04) translate(0.6%, -0.5%); }
-      to   { transform: scale(1.0)  translate(-0.6%, 0.5%); }
-    }
-    /* Badge modalità (Editor / Play) sul loader */
-    #loader-mode {
-      position: relative; z-index: 2; display: none; margin-bottom: 14px;
-      font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-      padding: 7px 16px; border-radius: 999px;
-      background: rgba(255,159,74,.95); color: #1a1205;
-      box-shadow: 0 3px 14px rgba(0,0,0,.4);
-    }
-    #loader-mode.play { background: rgba(74,158,255,.95); color: #05122a; }
-    #loader::after {
-      content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-      background: linear-gradient(to bottom, rgba(13,13,26,.1) 0%, rgba(13,13,26,.28) 45%, rgba(13,13,26,.92) 100%);
-    }
-    #loader h1, #progress-bar, #progress-label { position: relative; z-index: 2; }
-    #loader h1 { font-size: 1.5rem; margin-bottom: 1.2rem; opacity: .95; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
-    #progress-bar { width: 320px; height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
-    #progress-fill { height: 100%; background: #4a9eff; width: 0%; transition: width .2s; }
-    #progress-label { margin-top: .6rem; font-size: .85rem; opacity: .5; }
 
     /* Mirino centrale */
     #crosshair {
@@ -227,6 +242,33 @@
       background: rgba(16,20,28,.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.13);
       border-radius: 14px; padding: 7px; min-width: 215px; box-shadow: 0 14px 50px rgba(0,0,0,.55); }
     #add-menu.open { display: block; }
+    /* In play (visitatore) non c'è la sidebar: il "+" e il suo menu si allineano al bordo destro (simmetrici ai nav a sinistra) */
+    body.play-mode #add-fab, body.play-mode #add-menu { right: 12px; }
+    /* Pulsante Impostazioni (vista visitatore): a sinistra del "+", apre un pannello sotto */
+    #btn-settings { position: fixed; right: 62px; top: 56px; width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(22,27,37,.9); border: 1px solid rgba(255,255,255,.14); color: #e8edf5; cursor: pointer;
+      z-index: 40; display: none; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,.4); transition: filter .15s, border-color .15s; }
+    body.play-mode #btn-settings { display: flex; }
+    #btn-settings:hover { filter: brightness(1.25); }
+    #btn-settings.active { border-color: #4a9eff; color: #9fd0ff; }
+    #btn-settings svg { width: 20px; height: 20px; }
+    #settings-panel { position: fixed; top: 104px; right: 12px; z-index: 60; display: none; width: 250px;
+      background: rgba(16,20,28,.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.13);
+      border-radius: 14px; padding: 12px 13px; box-shadow: 0 14px 50px rgba(0,0,0,.55); color: #e8edf5; }
+    #settings-panel.open { display: block; }
+    #settings-panel .sp-title { font-size: .82rem; font-weight: 700; color: #fff; margin-bottom: 11px; }
+    #settings-panel .sp-sec-h { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: #8ea0b8;
+      margin: 2px 0 9px; display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    #settings-panel .sp-sec-h svg { width: 14px; height: 14px; color: #9fd0ff; }
+    #settings-panel .sp-row { display: flex; align-items: center; gap: 10px; }
+    #settings-panel #sp-mute { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
+      width: 34px; height: 30px; color: #e8edf5; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    #settings-panel #sp-mute:hover { background: rgba(255,255,255,.1); }
+    #settings-panel #sp-mute svg { width: 17px; height: 17px; }
+    #settings-panel #sp-vol { flex: 1; accent-color: #4a9eff; cursor: pointer; min-width: 0; }
+    #settings-panel #sp-vol-val { font-size: .75rem; font-family: monospace; color: #fff; width: 40px; text-align: right; flex-shrink: 0; }
+    #settings-panel .sp-hint { font-size: .68rem; color: #8ea0b8; margin-top: 8px; line-height: 1.4; }
     .am-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px;
       color: #e8edf5; cursor: pointer; font-size: .85rem; font-weight: 600; }
     .am-row:hover { background: rgba(74,158,255,.16); }
@@ -864,13 +906,22 @@
 </head>
 <body>
 
-<!-- Loader -->
+<!-- Loader "a card" (stesso layout del progetto speciale) -->
 <div id="loader">
-  <div id="loader-bg"></div>
-  <div id="loader-mode"></div>
-  <h1 id="loader-title">Caricamento ambiente...</h1>
-  <div id="progress-bar"><div id="progress-fill"></div></div>
-  <div id="progress-label">Inizializzazione...</div>
+  <div id="ld-bg"><img id="ld-bg-img" alt=""></div>
+  <div id="ld-card">
+    <div id="ld-row">
+      <div id="ld-cover"><img id="loader-cover-img" alt=""></div>
+      <div id="ld-content">
+        <div id="loader-mode"></div>
+        <h1 id="loader-title">Caricamento…</h1>
+        <p id="loader-desc"></p>
+        <div id="ld-progrow"><span id="ld-progtext">Inizializzazione…</span><span id="progress-label">0%</span></div>
+        <div id="progress-bar"><div id="progress-fill"></div></div>
+      </div>
+    </div>
+    <div id="ld-logos"></div>
+  </div>
 </div>
 
 <!-- Menu + oggetti utente (editor e play) -->
@@ -1008,6 +1059,16 @@
     <label class="set-row"><input type="checkbox" id="set-vitals" checked> Pannello Scene Vitals</label>
     <label class="set-row"><input type="checkbox" id="set-guide"> Guida ai parametri</label>
     <div class="sf-hint">Con la Guida attiva, passa il mouse sui valori di Scene Vitals per sapere cosa indicano e come evitare che la scena scatti o diventi pesante. Wireframe, Vitals e Guida non vengono salvati.</div>
+    <div class="sf-hint" style="margin-top:14px;font-weight:700;color:#9fb2c8;text-transform:uppercase;letter-spacing:.04em;font-size:.66rem;">Loader pubblicato</div>
+    <div class="set-row"><span style="flex:1">Logo partner</span>
+      <img id="set-logo-prev" style="display:none;height:20px;width:auto;margin-right:8px;background:#fff;border-radius:3px;padding:1px 3px" alt="">
+      <button id="set-logo-btn" class="ia-anim" style="flex:0 0 auto;cursor:pointer">Scegli…</button>
+    </div>
+    <div class="set-row" id="set-logo-clear-row" style="display:none"><button id="set-logo-clear" class="ia-anim" style="cursor:pointer">Rimuovi logo partner</button></div>
+    <input type="file" id="set-logo-input" accept="image/png,image/webp,image/jpeg,image/svg+xml" style="display:none">
+    <div class="sf-hint">Mostrato a sinistra nel loader (es. logo dell'ente o della scuola). Il logo CarraroLAB è sempre a destra. Consigliato PNG/WebP con sfondo trasparente, file piccolo (&lt; 400 KB).</div>
+    <div class="set-row" style="margin-top:6px"><span style="flex:1">Descrizione</span></div>
+    <textarea id="set-desc" rows="3" placeholder="Mostrata nel loader sotto il titolo (opzionale)" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
   </div>
   <div id="tab-models" class="menu-tab-content active">
     <button id="btn-upload-model" class="export-cfg-btn" data-guide="upload" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica contenuti (.glb)</button>
@@ -1102,6 +1163,21 @@
     <button id="ap-mute" title="Muto / Riattiva">🔊</button>
     <input type="range" id="ap-vol" min="0" max="100" step="1" value="20">
     <span id="ap-vol-val">20%</span>
+  </div>
+</div>
+
+<!-- Pulsante + pannello Impostazioni (vista visitatore; lo arricchiremo di funzioni) -->
+<button id="btn-settings" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+<div id="settings-panel">
+  <div class="sp-title">Impostazioni</div>
+  <div class="sp-sec">
+    <div class="sp-sec-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Audio</div>
+    <div class="sp-row">
+      <button id="sp-mute" title="Muto / Riattiva"></button>
+      <input type="range" id="sp-vol" min="0" max="100" step="1" value="80">
+      <span id="sp-vol-val">80%</span>
+    </div>
+    <div class="sp-hint">Regola il volume di tutti i suoni della scena (video e audio).</div>
   </div>
 </div>
 
@@ -1457,6 +1533,16 @@ let _sceneGrid = null;        // griglia a terra: riferimento SOLO editor (toggl
 let _sceneFloor = null;       // pavimento della scena vuota: oggetto normale (lista OGGETTI), eliminabile
 let _gridShown = true;        // intento utente sulla griglia (la visibilità reale è anche gated da inPlay())
 let _floorRemoved = false;    // il pavimento è stato eliminato → non ricrearlo al reload
+let _masterVol = 0.8, _masterMuted = false;   // volume master della scena (pannello Impostazioni del visitatore)
+let _partnerLogo = '';   // logo partner del loader (a sinistra, opzionale) — dataURL, salvato col progetto
+let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salvata col progetto
+// Logo CarraroLAB ricreato (sempre a destra nel loader): chevron arancioni + wordmark
+const CARRARO_LOGO_HTML = '<div class="ld-carraro" title="CarraroLAB — innovation design">'
+  + '<svg class="ld-chev" viewBox="0 0 30 22" fill="none" xmlns="http://www.w3.org/2000/svg">'
+  + '<path d="M3 3l7 8-7 8" stroke="#F2861E" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'
+  + '<path d="M14 3l7 8-7 8" stroke="#F2861E" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  + '<span class="ld-carraro-tx"><span class="ld-carraro-name">Carraro<b>LAB</b></span>'
+  + '<span class="ld-carraro-sub">innovation design</span></span></div>';
 let _emptyScene = false;      // true se è una scena vuota (pavimento placeholder) → fisica con caduta nel vuoto
 let _clickTeleport = false;   // click sul terreno = teletrasporto (stile Spatial), toggle nelle Opzioni
 let _fallStartT = 0;          // istante d'inizio caduta nel vuoto (per il respawn a tempo)
@@ -4421,6 +4507,7 @@ async function buildUoMp4(o) {
   const url = await resolveUoSrc(o.src); if (!url) return;
   const v = document.createElement('video');
   v.src = url; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
+  v.volume = _masterVol; v.muted = _masterMuted;   // rispetta il volume master della scena
   o._video = v;
   const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35),
@@ -5059,23 +5146,30 @@ async function init() {
   await loadSceneConfig();
   await loadAppConfig();
 
-  // Copertina del loader: statica solo per il 32, altrimenti quella del progetto, altrimenti niente
-  const _lb = document.getElementById('loader-bg');
-  if (_lb) {
+  // ── Loader "a card": titolo, copertina (dashboard), descrizione, loghi ──────
+  {
+    const name = (CURRENT_PROJECT && CURRENT_PROJECT.name) || 'Esperienza immersiva';
+    const lt = document.getElementById('loader-title'); if (lt) lt.textContent = name;
+
     let coverUrl = '';
     if (usesStatic32()) coverUrl = 'copertina/Screenshot 2026-06-07 154051.png';
     else if (CURRENT_PROJECT && CURRENT_PROJECT.cover) coverUrl = CURRENT_PROJECT.cover;
-    if (coverUrl) _lb.style.backgroundImage = `url("${coverUrl}")`;
-    else _lb.style.display = 'none';
-  }
+    const _cov = document.getElementById('loader-cover-img'), _bg = document.getElementById('ld-bg-img');
+    if (coverUrl) { if (_cov) _cov.src = coverUrl; if (_bg) _bg.src = coverUrl; }
+    else { const c = document.getElementById('ld-cover'); if (c) c.style.display = 'none'; const b = document.getElementById('ld-bg'); if (b) b.style.display = 'none'; }
 
-  // Badge modalità sul loader: chiaro che stai aprendo questo progetto in Editor (o Play)
-  if (PROJECT_SLUG && CURRENT_PROJECT) {
-    const lm = document.getElementById('loader-mode');
-    if (lm) {
-      lm.textContent = (EDIT_MODE ? '✏️ Editor' : '▶️ Play') + ' · ' + CURRENT_PROJECT.name;
-      lm.classList.toggle('play', !EDIT_MODE);
-      lm.style.display = 'inline-block';
+    const desc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || (SCENE_CONFIG && SCENE_CONFIG.description) || '';
+    const ld = document.getElementById('loader-desc'); if (ld) { if (desc) ld.textContent = desc; else ld.style.display = 'none'; }
+
+    // Loghi: partner a sinistra (opzionale, dalle Impostazioni) + CarraroLAB a destra (sempre)
+    _partnerLogo = (SCENE_CONFIG && SCENE_CONFIG.settings && SCENE_CONFIG.settings.partnerLogo) || '';
+    const _lg = document.getElementById('ld-logos');
+    if (_lg) _lg.innerHTML = (_partnerLogo ? '<img class="ld-partner" src="' + _partnerLogo + '" alt="">' : '') + CARRARO_LOGO_HTML;
+
+    // Badge modalità: solo in editor (il visitatore vede la card pulita)
+    if (EDIT_MODE && CURRENT_PROJECT) {
+      const lm = document.getElementById('loader-mode');
+      if (lm) { lm.textContent = 'Editor · ' + CURRENT_PROJECT.name; lm.style.display = 'block'; }
     }
   }
 
@@ -5467,6 +5561,40 @@ async function init() {
   document.getElementById('set-wireframe').addEventListener('change',
     e => setSceneWireframe(e.target.checked));
 
+  // ── Logo partner del loader (opzionale): file → dataURL salvato col progetto ──
+  {
+    const lBtn = document.getElementById('set-logo-btn');
+    const lInput = document.getElementById('set-logo-input');
+    const lPrev = document.getElementById('set-logo-prev');
+    const lClearRow = document.getElementById('set-logo-clear-row');
+    const lClear = document.getElementById('set-logo-clear');
+    _partnerLogo = (SCENE_CONFIG.settings || {}).partnerLogo || '';
+    const refreshLogo = () => {
+      if (!lBtn) return;
+      if (_partnerLogo) { if (lPrev) { lPrev.src = _partnerLogo; lPrev.style.display = 'inline-block'; } lBtn.textContent = 'Cambia…'; if (lClearRow) lClearRow.style.display = ''; }
+      else { if (lPrev) lPrev.style.display = 'none'; lBtn.textContent = 'Scegli…'; if (lClearRow) lClearRow.style.display = 'none'; }
+    };
+    if (lBtn && lInput) {
+      lBtn.addEventListener('click', () => lInput.click());
+      lInput.addEventListener('change', () => {
+        const f = lInput.files && lInput.files[0]; if (!f) return;
+        if (f.size > 400 * 1024) { showNotification('Logo troppo pesante: usa un file sotto i 400 KB.'); lInput.value = ''; return; }
+        const rd = new FileReader();
+        rd.onload = () => { _partnerLogo = rd.result; refreshLogo(); markDirty(); };
+        rd.readAsDataURL(f);
+        lInput.value = '';
+      });
+    }
+    if (lClear) lClear.addEventListener('click', () => { _partnerLogo = ''; refreshLogo(); markDirty(); });
+    refreshLogo();
+  }
+  // ── Descrizione mostrata nel loader (opzionale) ─────────────────────────────
+  {
+    const dIn = document.getElementById('set-desc');
+    _sceneDesc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || SCENE_CONFIG.description || '';
+    if (dIn) { dIn.value = _sceneDesc; dIn.addEventListener('input', () => { _sceneDesc = dIn.value; markDirty(); }); }
+  }
+
   // ── Scene Vitals (solo editor): FPS, draw call, triangoli, vertici, memoria ──
   if (EDIT_MODE) {
     const vit = document.getElementById('scene-vitals');
@@ -5544,6 +5672,9 @@ async function init() {
 
   // ── Audio di sottofondo ───────────────────────────────────────────────────
   setupAudio();
+
+  // ── Pannello Impostazioni del visitatore (per ora: volume master) ─────────
+  setupSettingsPanel();
 
   // ── Joystick movimento (mobile) ───────────────────────────────────────────
   setupJoystick();
@@ -7112,6 +7243,47 @@ function setupAudio() {
   });
 }
 
+// ─── Volume master della scena (pannello Impostazioni del visitatore) ─────────
+// Agisce su tutti i media (video MP4 + eventuali audio nel DOM), ESCLUSO il
+// bg-audio del 32 che ha il suo pulsante dedicato. Stato per-visitatore (localStorage).
+const MASTER_AUDIO_KEY = 'mr-master-audio';
+function applyMasterAudio() {
+  const v = _masterVol, m = _masterMuted;
+  for (const o of (userObjects || [])) {
+    if (o && o._video) { o._video.volume = v; o._video.muted = m; }
+  }
+  document.querySelectorAll('video, audio').forEach(el => {
+    if (el.id === 'bg-audio') return;   // l'audio di sottofondo del 32 ha il suo controllo
+    el.volume = v; el.muted = m;
+  });
+}
+function setupSettingsPanel() {
+  const btn = document.getElementById('btn-settings');
+  const panel = document.getElementById('settings-panel');
+  const vol = document.getElementById('sp-vol');
+  const volVal = document.getElementById('sp-vol-val');
+  const mute = document.getElementById('sp-mute');
+  if (!btn || !panel || !vol || !mute) return;
+  const _spkOn  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  const _spkOff = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  try { const s = JSON.parse(localStorage.getItem(MASTER_AUDIO_KEY) || 'null'); if (s) { if (s.vol != null) _masterVol = s.vol; _masterMuted = !!s.muted; } } catch {}
+  const refresh = () => {
+    vol.value = Math.round(_masterVol * 100);
+    volVal.textContent = Math.round(_masterVol * 100) + '%';
+    mute.innerHTML = (_masterMuted || _masterVol === 0) ? _spkOff : _spkOn;
+  };
+  const save = () => { try { localStorage.setItem(MASTER_AUDIO_KEY, JSON.stringify({ vol: _masterVol, muted: _masterMuted })); } catch {} };
+  refresh(); applyMasterAudio();
+  btn.addEventListener('click', e => { e.stopPropagation(); const open = panel.classList.toggle('open'); btn.classList.toggle('active', open); });
+  document.addEventListener('click', e => {
+    if (panel.classList.contains('open') && !panel.contains(e.target) && !btn.contains(e.target)) {
+      panel.classList.remove('open'); btn.classList.remove('active');
+    }
+  });
+  vol.addEventListener('input', () => { _masterVol = (+vol.value) / 100; if (_masterVol > 0 && _masterMuted) _masterMuted = false; applyMasterAudio(); refresh(); save(); });
+  mute.addEventListener('click', () => { _masterMuted = !_masterMuted; applyMasterAudio(); refresh(); save(); });
+}
+
 // Avvia l'audio di sottofondo SOLO quando la scena è caricata (con fallback al gesto)
 function startBackgroundAudio() {
   const audio = document.getElementById('bg-audio');
@@ -7364,7 +7536,8 @@ function buildSceneConfigObject() {
     environment:   (_waterMesh && _waterMesh.parent) ? 'sea' : null,   // preset ambiente
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport },
+    description:    _sceneDesc || undefined,
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, partnerLogo: _partnerLogo || undefined },
   };
 }
 function exportSceneConfig() {
@@ -8549,8 +8722,9 @@ function showNotification(text) {
 }
 
 function setProgress(pct, label) {
-  document.getElementById('progress-fill').style.width = pct + '%';
-  document.getElementById('progress-label').textContent = label;
+  const f = document.getElementById('progress-fill'); if (f) f.style.width = pct + '%';
+  const t = document.getElementById('ld-progtext'); if (t && label != null) t.textContent = label;
+  const p = document.getElementById('progress-label'); if (p) p.textContent = Math.round(pct) + '%';
 }
 
 function updateQuestUI() {
