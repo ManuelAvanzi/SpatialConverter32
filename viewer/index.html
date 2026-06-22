@@ -382,6 +382,26 @@
       .uq-btn { flex: 1 1 30%; }
     }
 
+    /* Scelta avatar uomo/donna (terza persona) */
+    #gender-pick { display: none; position: fixed; inset: 0; z-index: 99999; align-items: center; justify-content: center;
+      background: rgba(8,12,20,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+    #gp-card { background: #161d2e; border: 1px solid #2a3756; border-radius: 16px; padding: 22px 24px; text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5); max-width: 92vw; }
+    #gp-card .gp-title { color: #e7ecf6; font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+    #gp-row { display: flex; gap: 12px; }
+    .gp-btn { flex: 1; min-width: 120px; min-height: 48px; cursor: pointer; background: #1d2740; border: 1px solid #2a3756;
+      color: #e7ecf6; border-radius: 10px; padding: 14px 16px; font-size: 15px; display: flex; flex-direction: column;
+      align-items: center; gap: 8px; transition: background .15s, border-color .15s; }
+    .gp-btn:hover, .gp-btn:focus-visible { background: #243152; border-color: #3a4a72; outline: none; }
+    #gp-exit { margin-top: 14px; width: 100%; min-height: 44px; cursor: pointer; background: transparent;
+      border: 1px solid #2a3756; color: #9fb0cc; border-radius: 10px; padding: 10px; font-size: 13px;
+      transition: color .15s, border-color .15s; }
+    #gp-exit:hover { color: #e7ecf6; border-color: #3a4a72; }
+    @media (max-width: 600px) {
+      #gp-card { width: 88vw; padding: 20px 16px; }
+      .gp-btn { min-height: 56px; font-size: 16px; }
+    }
+
     /* Quest checklist runtime (play + anteprima editor) — in basso a sinistra */
     #quest-checklist { position: fixed; left: 16px; bottom: 16px; width: 290px; z-index: 47; color: #eef2f8; display: none;
       background: linear-gradient(180deg, rgba(18,24,34,.92), rgba(12,16,24,.92)); backdrop-filter: blur(12px);
@@ -1112,14 +1132,6 @@
         <div id="spatial-palette"></div>
       </div>
     </div>
-    <div class="sec collapsed" data-sec="avatar">
-      <h3 class="sec-head">Avatar <span class="sec-arrow">▾</span></h3>
-      <div class="sec-body">
-        <div class="av-row"><label>Corpo</label><input type="color" id="av-color-body" value="#d8d3c8"></div>
-        <div class="av-row"><label>Dettagli</label><input type="color" id="av-color-joints" value="#8a93a5"></div>
-        <div class="sf-hint">Colori dell'avatar in terza persona — salvati col progetto.</div>
-      </div>
-    </div>
     <div class="sec collapsed" data-sec="userobj">
       <h3 class="sec-head">Oggetti <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
       <div class="sec-body">
@@ -1150,6 +1162,16 @@
 <div id="scene-nav">
   <button class="tool-btn" id="btn-overhead"  title="Vista dall'alto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button class="tool-btn" id="btn-camera"    title="Alterna prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+  <div id="gender-pick">
+    <div id="gp-card">
+      <div class="gp-title">Scegli il tuo avatar</div>
+      <div id="gp-row">
+        <button id="gp-uomo" class="gp-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>Uomo</button>
+        <button id="gp-donna" class="gp-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M12 11v9M9 17h6"/></svg>Donna</button>
+      </div>
+      <button id="gp-exit" style="display:none">Esci dalla terza persona</button>
+    </div>
+  </div>
 </div>
 
 <!-- Prompt "ruota il telefono" (solo visitatore su smartphone in verticale) -->
@@ -3621,36 +3643,17 @@ const rightVec = new THREE.Vector3();
 let thirdPerson = false;
 let followCam = null;
 // Avatar realistici Avaturn (uomo/donna) con animazioni proprie (cammina/corri/salta/fermo).
-let avatarGender = (typeof SCENE_CONFIG!=='undefined' && SCENE_CONFIG.avatarGender) || (function(){try{return localStorage.getItem('sc32-gender'+_KP)}catch{ return null }})() || 'uomo';
+// La scelta uomo/donna è per-visitatore (salvata in localStorage), default 'uomo'.
+let avatarGender = (function(){try{return localStorage.getItem('sc32-gender'+_KP)}catch{ return null }})() || 'uomo';
 function avatarUrl(){ return avatarGender === 'donna' ? 'avatar/donna.glb' : 'avatar/uomo.glb'; }
-const avatar = { root: null, mixer: null, actions: {}, current: '', loading: false, bones: null };
-window.__av = avatar;   // DEBUG temporaneo (rimuovere prima del merge)
+const avatar = { root: null, mixer: null, actions: {}, current: '', loading: false };
 const _tpPrevHead = new THREE.Vector3();
 const _tpFwd = new THREE.Vector3();
 const _tpRay = new THREE.Raycaster();
-let _tpYaw = 0, _airBlend = 0;
-const _hipQ = new THREE.Quaternion(), _hipE = new THREE.Euler();
-// Smorzamento dell'ancheggiamento (l'anim walk Mixamo è molto femminile): 1 = invariato
-const HIP_DAMP = { walk: 0.4, run: 0.75 };
+let _tpYaw = 0;
 
-// Colori avatar (scelti in editor, salvati nel progetto)
-const AVATAR_COLORS_KEY = 'sc32-avatar' + _KP;
-function getAvatarColors() {
-  if (EDIT_MODE) {
-    try { const c = JSON.parse(localStorage.getItem(AVATAR_COLORS_KEY)); if (c && c.body) return c; } catch {}
-  }
-  const sc = SCENE_CONFIG.avatar;
-  return (sc && sc.body) ? sc : { body: '#d8d3c8', joints: '#8a93a5' };
-}
-function applyAvatarColors(c) {
-  if (!avatar.root) return;
-  avatar.root.traverse(o => {
-    if ((o.isMesh || o.isSkinnedMesh) && o.material && !o.material.map) {   // avatar texturizzati: non tingere
-      const joints = (o.material.name || '').toLowerCase().includes('joint');
-      o.material.color.set(joints ? c.joints : c.body);
-    }
-  });
-}
+// (Rimossi i colori avatar: gli avatar Avaturn sono interamente texturizzati,
+//  la tinta runtime non si applicava — vedi sezione editor rimossa.)
 
 // Camera attiva per il rendering e per i raycast di picking
 function viewCam() {
@@ -3660,7 +3663,9 @@ function viewCam() {
 function loadAvatar() {
   if (avatar.root || avatar.loading) return;
   avatar.loading = true;
-  new GLTFLoader().load(avatarUrl(), g => {
+  showNotification('Caricamento avatar…');
+  // retry con backoff come i modelli ambiente, ma SENZA cache-buster (l'avatar è statico → va cacheato)
+  loadGltfWithRetry(new GLTFLoader(), avatarUrl(), undefined, 3, false).then(g => {
     avatar.loading = false;
     avatar.root = g.scene;
     avatar.root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });  // texture mantenute (avatar realistici)
@@ -3671,16 +3676,14 @@ function loadAvatar() {
     for (const clip of g.animations) {
       for (const key in want) { if (want[key].test(clip.name) && !avatar.actions[key]) avatar.actions[key] = avatar.mixer.clipAction(clip); }
     }
-    const b = {};
-    avatar.root.traverse(o => { if (o.isBone) b[o.name] = o; });
-    avatar.bones = b;
     avatar.root.visible = thirdPerson;
     scene.add(avatar.root);
     setAvatarAnim('idle');
-  }, undefined, err => {
+  }).catch(err => {
     avatar.loading = false;
     console.error('Avatar non caricato:', err);
-    showNotification('❌ Avatar non disponibile');
+    showNotification('Avatar non disponibile');
+    if (thirdPerson) toggleThirdPerson();   // niente avatar → torna in prima persona (stato coerente)
   });
 }
 
@@ -3711,6 +3714,39 @@ function toggleThirdPerson() {
   const b = document.getElementById('btn-camera');
   if (b) b.classList.toggle('active', thirdPerson);
 }
+
+// Scelta avatar uomo/donna alla pressione di "Terza persona"
+function showGenderChoice(){
+  const el=document.getElementById('gender-pick'); if(!el) return;
+  const ex=document.getElementById('gp-exit'); if(ex) ex.style.display = thirdPerson ? 'block' : 'none';   // "Esci" solo se già in terza persona
+  el.style.display='flex';
+}
+function hideGenderChoice(){ const el=document.getElementById('gender-pick'); if(el) el.style.display='none'; }
+// Libera geometrie e texture del vecchio avatar prima di scartarlo (evita leak di VRAM al cambio genere)
+function disposeAvatar(){
+  if (!avatar.root) return;
+  if (avatar.mixer) avatar.mixer.stopAllAction();
+  scene.remove(avatar.root);
+  avatar.root.traverse(o => {
+    if (o.isMesh || o.isSkinnedMesh) {
+      if (o.geometry) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => { if(!m) return; ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'].forEach(k => { if (m[k]) m[k].dispose(); }); m.dispose(); });
+    }
+  });
+  avatar.root=null; avatar.mixer=null; avatar.actions={}; avatar.current=''; avatar.loading=false;
+}
+function chooseAvatar(g){
+  hideGenderChoice();
+  const changed = (avatarGender !== g);
+  avatarGender = g;
+  try{ localStorage.setItem('sc32-gender'+_KP, g); }catch{}
+  if (changed && avatar.root) disposeAvatar();   // cambio genere: libera la VRAM del vecchio prima di ricaricare
+  if (!thirdPerson) toggleThirdPerson();
+  else if (!avatar.root) loadAvatar();
+}
+// Il pulsante apre SEMPRE la scelta avatar; per uscire dalla terza persona c'è "Esci" dentro la modale.
+function onCameraBtn(){ showGenderChoice(); }
 
 function updateThirdPerson(dt) {
   const active = thirdPerson && cameraMode === 'fps' && !renderer.xr.isPresenting;
@@ -5166,7 +5202,7 @@ async function init() {
 
   // Renderer
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));   // cap su mobile (DPR 2-3) per non triplicare il costo di shading
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -5388,8 +5424,8 @@ async function init() {
       if (currentSpatialIA) { triggerSpatialIA(currentSpatialIA); return; }
     }
 
-    // V: alterna prima/terza persona
-    if (e.code === 'KeyV') { toggleThirdPerson(); return; }
+    // V: come il pulsante "Terza persona" (apre la scelta avatar); solo se il pulsante è visibile (non in editor puro)
+    if (e.code === 'KeyV') { const cam = document.getElementById('btn-camera'); if (cam && cam.offsetParent) onCameraBtn(); return; }
 
     // ESC: annulla la modalità "posiziona destinazione"
     if (e.code === 'Escape' && placingTarget) { exitPlaceTargetMode(); return; }
@@ -5426,7 +5462,12 @@ async function init() {
 
   // ── Pulsante Vista Aerea ─────────────────────────────────────────────────
   document.getElementById('btn-overhead').addEventListener('click', toggleOverhead);
-  document.getElementById('btn-camera').addEventListener('click', toggleThirdPerson);
+  document.getElementById('btn-camera').addEventListener('click', onCameraBtn);
+  { const u=document.getElementById('gp-uomo'), d=document.getElementById('gp-donna'), ex=document.getElementById('gp-exit'), w=document.getElementById('gender-pick');
+    if(u) u.addEventListener('click', ()=>chooseAvatar('uomo'));
+    if(d) d.addEventListener('click', ()=>chooseAvatar('donna'));
+    if(ex) ex.addEventListener('click', ()=>{ hideGenderChoice(); if(thirdPerson) toggleThirdPerson(); });
+    if(w) w.addEventListener('click', e=>{ if(e.target.id==='gender-pick') hideGenderChoice(); }); }
   document.getElementById('btn-levels').addEventListener('click', () => {
     const p = document.getElementById('levels-panel');
     openLevelsPanel(!p.classList.contains('open'));
@@ -5448,21 +5489,6 @@ async function init() {
   if (_placeEntBtn) _placeEntBtn.addEventListener('click', () => {
     if (_placingEntrance) exitPlaceEntranceMode(); else enterPlaceEntranceMode();
   });
-
-  // Color picker avatar (sezione Avatar della tab Spatial)
-  const _avBody = document.getElementById('av-color-body');
-  const _avJoints = document.getElementById('av-color-joints');
-  if (_avBody && _avJoints) {
-    const c0 = getAvatarColors();
-    _avBody.value = c0.body; _avJoints.value = c0.joints;
-    const onAvColor = () => {
-      const c = { body: _avBody.value, joints: _avJoints.value };
-      localStorage.setItem(AVATAR_COLORS_KEY, JSON.stringify(c));
-      applyAvatarColors(c);
-    };
-    _avBody.addEventListener('input', onAvColor);
-    _avJoints.addEventListener('input', onAvColor);
-  }
 
   const _exportBtn = document.getElementById('btn-export-config');
   _exportBtn.addEventListener('click', exportSceneConfig);
@@ -6449,11 +6475,11 @@ const gltfCharacters = [];   // {name, root, action}
 let _modelsHeaderEl = null;  // intestazione "Modelli (N)" del pannello (per aggiornare il contatore)
 
 // Carica un GLB con qualche tentativo: su rete mobile un download da decine di MB può fallire una volta.
-async function loadGltfWithRetry(loader, url, onProgress, attempts = 3) {
+async function loadGltfWithRetry(loader, url, onProgress, attempts = 3, bust = true) {
   let lastErr;
   for (let a = 0; a < attempts; a++) {
     try {
-      return await new Promise((res, rej) => loader.load(encodeURI(url) + '?v=' + Date.now(), res, onProgress, rej));
+      return await new Promise((res, rej) => loader.load(encodeURI(url) + (bust ? '?v=' + Date.now() : ''), res, onProgress, rej));
     } catch (e) {
       lastErr = e;
       console.warn(`Tentativo ${a + 1}/${attempts} fallito per ${url}`, e);
@@ -7683,7 +7709,6 @@ function buildSceneConfigObject() {
     actionZones:   actionZoneDefArray(),
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
-    avatar:        getAvatarColors(),
     colliders:     [...colliderRoots].map(r => r.userData.gizmoName).filter(Boolean),
     hidden:        gltfCharacters.filter(c => c.root && !c.root.visible).map(c => c.name),
     removed:       [..._removedModels],   // modelli cancellati (da non ricaricare)
