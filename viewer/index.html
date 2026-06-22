@@ -1431,6 +1431,11 @@
     <div class="lp-row"><label>Raggio</label><input type="number" id="trc-radius" min="0.5" step="0.5" style="flex:0 0 70px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"><span class="lp-val" style="opacity:.5">m</span></div>
     <div class="sf-hint" style="margin-top:6px">Quando il visitatore entra nel raggio, completa la task scelta della quest.</div>
   </div>
+  <!-- Componente Quest — visibile quando è selezionata una quest (no Transform: la quest non ha posizione 3D) -->
+  <div id="quest-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>Quest</div>
+    <div id="quest-comp-body"></div>
+  </div>
   </div>
 </div>
 
@@ -3203,13 +3208,13 @@ function spawnConfetti() {
 // Card quest EDITABILE: nome, descrizione e task modificabili dalla redazione
 function renderQuestEditorList() {
   const list = document.getElementById('quest-list');
-  if (!list) return;
-  list.innerHTML = '';
-  if (!quests.length) {
-    list.innerHTML = `<div class="sf-hint">Nessuna quest. Creane una dalla palette (🧭 Quest) o importa da Unity.</div>`;
-    return;
+  if (list) {
+    list.innerHTML = '';
+    if (!quests.length) list.innerHTML = `<div class="sf-hint">Nessuna quest. Creane una dalla palette (🧭 Quest) o importa da Unity.</div>`;
+    else for (const q of quests) list.appendChild(buildQuestCard(q));
   }
-  for (const q of quests) list.appendChild(buildQuestCard(q));
+  if (typeof renderQuestComp === 'function') renderQuestComp();   // sincronizza la card nell'Inspector
+  if (typeof scheduleExtras === 'function') scheduleExtras();     // aggiorna i nomi nella sezione "Spatial features"
 }
 function buildQuestCard(q) {
   const nZones = questTriggers.filter(t => t.questId === q.id).length;
@@ -3231,7 +3236,7 @@ function buildQuestCard(q) {
 
   const nameIn = card.querySelector('.q-name'); stop(nameIn);
   nameIn.addEventListener('input', () => { q.name = nameIn.value; saveQuestDefs(); renderQuestPanel(); renderQuestVrPanel(); });
-  nameIn.addEventListener('change', rebuildTriggerList);   // aggiorna le select dei trigger
+  nameIn.addEventListener('change', () => { rebuildTriggerList(); scheduleExtras(); });   // aggiorna select trigger + nome nell'outliner
 
   const descIn = card.querySelector('.q-desc'); stop(descIn);
   descIn.addEventListener('input', () => { q.description = descIn.value; saveQuestDefs(); renderQuestPanel(); });
@@ -3850,6 +3855,7 @@ const teleports = [];                    // {id, padGroup, targetGroup, row}
 let _selTeleport = null;                  // teleport selezionato → pannello Teleport nell'Inspector
 let _selIA = null;                        // interagibile selezionato → pannello Interagibile nell'Inspector
 let _selTrigger = null;                   // trigger selezionato → pannello Trigger nell'Inspector
+let _selQuest = null;                      // quest selezionata → pannello Quest nell'Inspector (no Transform)
 let   _tpSeq = 0;
 let   teleportCooldownUntil = 0;         // anti rimbalzo dopo il teletrasporto
 
@@ -6593,6 +6599,7 @@ function _setInspMode(lighting) {
 }
 function showCoordEditor(obj, name) {
   _setInspMode(false);                       // selezione oggetto → mostra il Transform, nasconde il pannello luci
+  _selQuest = null; { const qc = document.getElementById('quest-comp'); if (qc) qc.style.display = 'none'; }
   document.getElementById('ce-name').textContent = name || 'oggetto';
   updateCoordEditorFields(obj);
   setGizmoMode('translate');   // ogni volta riparte da Sposta
@@ -6606,6 +6613,7 @@ function showCoordEditor(obj, name) {
 function selectLighting() {
   if (transformControls) transformControls.detach();
   gizmoTarget = null; _inspectorModel = null;
+  _selQuest = null; { const qc = document.getElementById('quest-comp'); if (qc) qc.style.display = 'none'; }
   document.getElementById('insp-content').style.display = 'block';
   document.getElementById('insp-empty').style.display = 'none';
   document.getElementById('ce-name').textContent = 'Illuminazione scena';
@@ -6613,12 +6621,41 @@ function selectLighting() {
   refreshInspectorProps();                   // nasconde caratteristiche/animazione/mare (gizmoTarget nullo)
   highlightOutliner(null);                   // evidenzia la riga "Illuminazione" (gestito via _lightingSel)
 }
+// Seleziona una QUEST: niente gizmo/Transform (non ha posizione 3D), mostra la card quest nell'Inspector.
+function selectQuest(q) {
+  if (transformControls) transformControls.detach();
+  gizmoTarget = null; _inspectorModel = null; _selQuest = q;
+  _setInspMode(false);                       // reset (pannello luci off)
+  document.getElementById('insp-content').style.display = 'block';
+  document.getElementById('insp-empty').style.display = 'none';
+  document.getElementById('ce-name').textContent = q.name || ('Quest ' + q.id);
+  document.getElementById('insp-transform').style.display = 'none';   // la quest non ha posizione 3D
+  const ai = document.getElementById('insp-active'); if (ai) ai.style.display = 'none';
+  refreshInspectorProps();                   // nasconde i pannelli legati a gizmoTarget
+  renderQuestComp();
+  highlightOutliner(null);
+}
+// (Ri)disegna la card quest nell'Inspector; se la quest è stata eliminata, chiude l'Inspector.
+function renderQuestComp() {
+  const qc = document.getElementById('quest-comp'), body = document.getElementById('quest-comp-body');
+  if (!qc || !body) return;
+  if (!_selQuest || !quests.includes(_selQuest)) {
+    qc.style.display = 'none'; body.innerHTML = '';
+    if (_selQuest) { _selQuest = null; hideCoordEditor(); }
+    return;
+  }
+  qc.style.display = 'block';
+  body.innerHTML = '';
+  body.appendChild(buildQuestCard(_selQuest));
+}
 // "Chiude" l'Inspector mostrando lo stato vuoto (il pannello resta sempre aperto, stile Unity)
 function hideCoordEditor() {
   document.getElementById('insp-content').style.display = 'none';
   document.getElementById('insp-empty').style.display = 'block';
   _inspectorModel = null;
   _setInspMode(false);
+  _selQuest = null;
+  const qc = document.getElementById('quest-comp'); if (qc) qc.style.display = 'none';
 }
 
 // Header + sezione "Caratteristiche" dell'Inspector. Il checkbox "attivo" riflette
@@ -8203,7 +8240,7 @@ function buildQuestRow(q) {
   item.className = 'model-item char-panel-row outliner-row';
   item.title = 'Clicca per gestire la quest e le sue task';
   item.innerHTML = `<span class="out-ico" style="color:#7fd4a0">${SVG_FLAG}</span><span class="model-name">${_escOutliner(q.name || ('Quest ' + q.id))}</span>`;
-  item.addEventListener('click', e => { if (e.target.closest('button')) return; switchMenuTab('spatial'); expandSection('quest'); });
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectQuest(q); });
   return item;
 }
 // Riga "Illuminazione" dell'outliner → clic = mostra i parametri luce nell'Inspector.
