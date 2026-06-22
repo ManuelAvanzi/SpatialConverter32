@@ -1115,6 +1115,14 @@
         <textarea id="set-desc" rows="3" placeholder="Mostrata nel loader sotto il titolo (opzionale)" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
       </div>
     </div>
+    <div class="set-group collapsed" id="lg-custom">
+      <div class="set-group-head" id="lg-custom-head">Progetto custom<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="set-group-body">
+        <button id="set-custom-btn" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Carica progetto custom (.zip)</button>
+        <input type="file" id="set-custom-input" accept=".zip,application/zip" style="display:none">
+        <div class="sf-hint">Carica un bundle SDK MetaReality (.zip: project.json + entry.js + models/). La scena viene eseguita qui nell'editor standard. Se sei su un progetto del server, il bundle viene anche salvato nel progetto corrente (e si può pubblicare).</div>
+      </div>
+    </div>
   </div>
   <div id="tab-models" class="menu-tab-content active">
     <button id="btn-upload-model" class="export-cfg-btn" data-guide="upload" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica contenuti (.glb)</button>
@@ -5629,6 +5637,16 @@ async function init() {
     const head = document.getElementById('lg-loader-head'), grp = document.getElementById('lg-loader');
     if (head && grp) head.addEventListener('click', () => grp.classList.toggle('collapsed'));
   }
+  // ── Sezione "Progetto custom" comprimibile + caricamento bundle .zip ─────────
+  {
+    const head = document.getElementById('lg-custom-head'), grp = document.getElementById('lg-custom');
+    if (head && grp) head.addEventListener('click', () => grp.classList.toggle('collapsed'));
+    const cBtn = document.getElementById('set-custom-btn'), cInput = document.getElementById('set-custom-input');
+    if (cBtn && cInput) {
+      cBtn.addEventListener('click', () => cInput.click());
+      cInput.addEventListener('change', () => { const f = cInput.files && cInput.files[0]; if (f) loadCustomZip(f); cInput.value = ''; });
+    }
+  }
 
   // ── Scene Vitals (solo editor): FPS, draw call, triangoli, vertici, memoria ──
   if (EDIT_MODE) {
@@ -6015,11 +6033,12 @@ function customAssetBase() {
 }
 
 // Costruisce il contratto `ctx` che createScene(ctx) si aspetta (vedi SDK).
-function makeCustomCtx(base, manifest) {
+// `resolve(rel)` risolve un path relativo del bundle in URL caricabile (server/?dev o blob da zip).
+function makeCustomCtx(resolve, base, manifest) {
   return {
     THREE,                                                                     // STESSA istanza three (vincolo non negoziabile)
     loader: { load: (url, onProg) => new Promise((res, rej) => _customGltfLoader.load(url, res, onProg, rej)) },  // gltf COMPLETO (.scene + .animations)
-    assets: { base, url: rel => base + String(rel).replace(/^\//, '') },
+    assets: { base, url: resolve },
     time: _customTime,
     avatar: {
       getWorldPosition: target => camera.getWorldPosition(target),
@@ -6043,23 +6062,32 @@ function makeCustomCtx(base, manifest) {
   };
 }
 
-async function loadCustomBundle() {
-  const base = customAssetBase();
-  let manifest;
-  try {
-    const r = await fetch(base + 'project.json', { cache: 'no-store' });
-    manifest = await r.json();
-  } catch (e) { console.error('Bundle custom: project.json non leggibile', e); showNotification('Progetto custom non disponibile'); return; }
+function _hideLoaderSoon() {
+  setTimeout(() => {
+    const ld = document.getElementById('loader');
+    if (ld) { ld.style.transition = 'opacity .5s'; ld.style.opacity = '0'; setTimeout(() => { ld.style.display = 'none'; }, 500); }
+  }, 300);
+}
 
+// Esegue un bundle custom da una SORGENTE generica: { manifest, base, resolve(rel)->url, entryUrl }.
+// Vale sia per il server/?dev (URL) sia per uno .zip caricato lato client (blob URL).
+async function runCustomBundle(src) {
   setProgress(15, 'Avvio progetto…');
-  _customCtx = makeCustomCtx(base, manifest);
+  // se c'era già un custom attivo (ricarico un altro zip): smonta il precedente
+  if (_customApi) {
+    try { _customApi.dispose && _customApi.dispose(); } catch {}
+    if (_customApi.root) scene.remove(_customApi.root);
+    if (Array.isArray(_customApi.colliders)) for (const m of _customApi.colliders) { const i = collidableMeshes.indexOf(m); if (i >= 0) collidableMeshes.splice(i, 1); }
+    _customApi = null; _customErrLogged = false;
+  }
+  _customCtx = makeCustomCtx(src.resolve, src.base || '', src.manifest);
   let api;
   try {
-    const mod = await import(/* @vite-ignore */ base + (manifest.entry || 'entry.js'));
+    const mod = await import(/* @vite-ignore */ src.entryUrl);
     if (typeof mod.createScene !== 'function') throw new Error('entry.js non esporta createScene');
     api = await mod.createScene(_customCtx);                                   // può essere una Promise → await
-  } catch (e) { console.error('Bundle custom: createScene fallita', e); showNotification('Errore nel progetto custom'); return; }
-  if (!api || !api.root) { console.error('Bundle custom: createScene non ha restituito { root }'); return; }
+  } catch (e) { console.error('Bundle custom: createScene fallita', e); showNotification('Errore nel progetto custom'); return false; }
+  if (!api || !api.root) { console.error('Bundle custom: createScene non ha restituito { root }'); showNotification('Bundle custom non valido'); return false; }
 
   _customApi = api;
   scene.add(api.root);
@@ -6073,11 +6101,61 @@ async function loadCustomBundle() {
   else if (ent && ent.position) _customCtx.player.teleport(ent.position, ent.yaw);
 
   setProgress(100, 'Pronto');
-  // Nascondi il loader (il ramo standard lo fa a fine loadScene, che qui saltiamo con return)
-  setTimeout(() => {
-    const ld = document.getElementById('loader');
-    if (ld) { ld.style.transition = 'opacity .5s'; ld.style.opacity = '0'; setTimeout(() => { ld.style.display = 'none'; }, 500); }
-  }, 300);
+  return true;
+}
+
+// Sorgente: progetto sul server (sceneConfig.custom) o ?dev locale → URL same-origin.
+async function loadCustomBundle() {
+  const base = customAssetBase();
+  let manifest;
+  try {
+    const r = await fetch(base + 'project.json', { cache: 'no-store' });
+    manifest = await r.json();
+  } catch (e) { console.error('Bundle custom: project.json non leggibile', e); showNotification('Progetto custom non disponibile'); return; }
+  const ok = await runCustomBundle({ manifest, base, resolve: rel => base + String(rel).replace(/^\.?\//, ''), entryUrl: base + (manifest.entry || 'entry.js') });
+  if (ok) _hideLoaderSoon();
+}
+
+// Sorgente: uno .zip scelto dall'utente nell'editor → eseguito SUBITO via blob URL (no server).
+// Se siamo su un progetto del server, il bundle viene anche salvato lì (per pubblicarlo).
+const _CUSTOM_CT = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', glb: 'model/gltf-binary', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', hdr: 'application/octet-stream', ktx2: 'image/ktx2' };
+async function loadCustomZip(file) {
+  if (typeof JSZip === 'undefined') { showNotification('JSZip non disponibile'); return; }
+  setProgress(8, 'Lettura dello zip…');
+  let zip; try { zip = await JSZip.loadAsync(file); } catch (e) { showNotification('Zip non valido'); return; }
+  const pj = zip.file('project.json'); if (!pj) { showNotification('Manca project.json nello zip'); return; }
+  let manifest; try { manifest = JSON.parse(await pj.async('string')); } catch { showNotification('project.json non valido'); return; }
+
+  // blob URL per ogni file del bundle (entry.js come text/javascript → import() funziona)
+  const map = {};
+  const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+  for (const n of names) {
+    const ext = n.split('.').pop().toLowerCase();
+    const blob = await zip.files[n].async('blob');
+    map[n] = URL.createObjectURL(new Blob([blob], { type: _CUSTOM_CT[ext] || 'application/octet-stream' }));
+  }
+  const resolve = rel => { const k = String(rel).replace(/^\.?\//, ''); return map[k] || rel; };
+  const entryName = manifest.entry || 'entry.js';
+
+  const ok = await runCustomBundle({ manifest, base: '', resolve, entryUrl: map[entryName] || resolve(entryName) });
+  if (!ok) return;
+  _hideLoaderSoon();
+  showNotification('Progetto custom caricato ✓');
+  // Persisti sul progetto corrente (così resta al reload e si può pubblicare)
+  if (PROJECT_SLUG) { uploadCustomToProject(zip).then(() => showNotification('Bundle salvato nel progetto')).catch(e => { console.warn('upload bundle custom', e); showNotification('Caricato qui, ma salvataggio sul server non riuscito'); }); }
+}
+
+// Carica i file del bundle sul progetto corrente (stessa rotta della dashboard) → diventa un progetto custom.
+async function uploadCustomToProject(zip) {
+  const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+  for (const n of names) {
+    const blob = await zip.files[n].async('blob');
+    const fd = new FormData();
+    fd.append('path', n);
+    fd.append('file', new File([blob], n.split('/').pop()));
+    const up = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}/custom-file`, { method: 'POST', body: fd });
+    if (!up.ok) throw new Error('custom-file ' + n + ' → ' + up.status);
+  }
 }
 
 async function loadScene() {
