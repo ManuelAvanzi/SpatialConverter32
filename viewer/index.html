@@ -1413,6 +1413,24 @@
     <button class="preset-btn" id="tp-goto" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>Vai al pad</button>
     <div class="sf-hint" style="margin-top:8px">Il <b>pad</b> è dove sali, la <b>destinazione</b> dove arrivi. Premi "Imposta destinazione" e clicca una superficie solida (verde = ok), come per il punto di partenza.</div>
   </div>
+  <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
+  <div id="ia-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interagibile</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo (pill di interazione)</span></div>
+    <input type="text" id="iac-text" placeholder="Es. Applica le misure preventive" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="lp-row"><label>Raggio</label><input type="number" id="iac-radius" min="0.5" step="0.5" style="flex:0 0 70px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"><span class="lp-val" style="opacity:.5">m</span></div>
+    <div class="lp-row"><label>Animazione</label><select id="iac-anim" class="ia-anim" style="flex:1;min-width:0"></select></div>
+    <button class="ce-prop" id="iac-state" style="margin-top:6px" title="Stato all'avvio: se SPENTO, lo accende un'azione">Acceso all'avvio</button>
+    <div id="iac-actions" class="sf-hint" style="display:none;margin-top:7px"></div>
+  </div>
+  <!-- Componente Trigger quest — visibile quando è selezionato un trigger -->
+  <div id="trigger-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Trigger quest</div>
+    <div class="lp-row"><label>Quest</label><select id="trc-quest" style="flex:1;min-width:0"></select></div>
+    <div class="lp-row"><label>Task</label><select id="trc-task" style="flex:1;min-width:0"></select></div>
+    <div class="lp-row"><label>Raggio</label><input type="number" id="trc-radius" min="0.5" step="0.5" style="flex:0 0 70px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"><span class="lp-val" style="opacity:.5">m</span></div>
+    <div class="sf-hint" style="margin-top:6px">Quando il visitatore entra nel raggio, completa la task scelta della quest.</div>
+  </div>
   </div>
 </div>
 
@@ -3830,6 +3848,8 @@ const TP_STORE_KEY = 'sc32-teleports' + _KP;   // localStorage: [{id, pad:[x,y,z
 const TP_TRIGGER_R = 0.7;                // raggio del trigger (m)
 const teleports = [];                    // {id, padGroup, targetGroup, row}
 let _selTeleport = null;                  // teleport selezionato → pannello Teleport nell'Inspector
+let _selIA = null;                        // interagibile selezionato → pannello Interagibile nell'Inspector
+let _selTrigger = null;                   // trigger selezionato → pannello Trigger nell'Inspector
 let   _tpSeq = 0;
 let   teleportCooldownUntil = 0;         // anti rimbalzo dopo il teletrasporto
 
@@ -6627,6 +6647,20 @@ function refreshInspectorProps() {
       ? teleports.find(t => t.padGroup === gizmoTarget || t.targetGroup === gizmoTarget) || null : null;
     tpComp.style.display = _selTeleport ? 'block' : 'none';
   }
+  // Pannello "Interagibile": visibile quando è selezionato un interagibile
+  const iaComp = document.getElementById('ia-comp');
+  if (iaComp) {
+    _selIA = gizmoTarget ? (interactables.find(i => i.group === gizmoTarget) || null) : null;
+    iaComp.style.display = _selIA ? 'block' : 'none';
+    if (_selIA) syncIaUI(_selIA);
+  }
+  // Pannello "Trigger quest": visibile quando è selezionato un trigger
+  const trComp = document.getElementById('trigger-comp');
+  if (trComp) {
+    _selTrigger = gizmoTarget ? (questTriggers.find(t => t.group === gizmoTarget) || null) : null;
+    trComp.style.display = _selTrigger ? 'block' : 'none';
+    if (_selTrigger) syncTriggerUI(_selTrigger);
+  }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
   const animComp = document.getElementById('anim-comp');
@@ -6647,6 +6681,21 @@ function refreshInspectorProps() {
   }
 }
 function _fmtSpeed(v) { return (Math.round(v * 100) / 100) + '×'; }
+// Riallinea i campi del pannello "Interagibile" all'oggetto selezionato.
+function syncIaUI(ia) {
+  const t = document.getElementById('iac-text'); if (t) t.value = ia.text || '';
+  const r = document.getElementById('iac-radius'); if (r) r.value = ia.radius;
+  const a = document.getElementById('iac-anim'); if (a) a.innerHTML = animOptions(ia.anim);
+  const s = document.getElementById('iac-state'); if (s) { const on = ia.enabled !== false; s.textContent = on ? 'Acceso all\'avvio' : 'Spento all\'avvio'; s.classList.toggle('active', on); }
+  const act = document.getElementById('iac-actions');
+  if (act) { const n = Array.isArray(ia.actions) ? ia.actions.length : 0; act.style.display = n ? 'block' : 'none'; if (n) act.textContent = `⚙ ${n} azioni configurate (da Unity)`; }
+}
+// Riallinea i campi del pannello "Trigger quest" all'oggetto selezionato.
+function syncTriggerUI(tr) {
+  const q = document.getElementById('trc-quest'); if (q) q.innerHTML = questOptions(tr.questId);
+  const t = document.getElementById('trc-task'); if (t) t.innerHTML = taskOptions(tr.questId, tr.taskId);
+  const r = document.getElementById('trc-radius'); if (r) r.value = tr.radius;
+}
 // Riallinea il pulsante play/pausa e l'etichetta di stato del pannello "Animazione".
 function syncAnimToggle(ch) {
   const btn = document.getElementById('anim-toggle'); const st = document.getElementById('anim-state');
@@ -6975,6 +7024,25 @@ function setupCoordEditor() {
   if (tpSetDest) tpSetDest.addEventListener('click', () => { if (_selTeleport) enterPlaceTargetMode(_selTeleport); });
   const tpGoto = document.getElementById('tp-goto');
   if (tpGoto) tpGoto.addEventListener('click', () => { if (_selTeleport) gotoTeleportPad(_selTeleport); });
+  // Pannello "Interagibile" (nell'Inspector): testo / raggio / animazione / stato
+  const iacText = document.getElementById('iac-text');
+  if (iacText) {
+    iacText.addEventListener('input', () => { if (!_selIA) return; _selIA.text = iacText.value; if (currentSpatialIA === _selIA) showInteractPanel(_selIA.text || 'Interagisci'); });
+    iacText.addEventListener('change', () => saveInteractables());
+  }
+  const iacRadius = document.getElementById('iac-radius');
+  if (iacRadius) iacRadius.addEventListener('change', () => { if (!_selIA) return; const r = Math.max(0.5, parseFloat(iacRadius.value) || 3); _selIA.radius = r; if (_selIA.group.userData.ring) _selIA.group.userData.ring.scale.setScalar(r); saveInteractables(); });
+  const iacAnim = document.getElementById('iac-anim');
+  if (iacAnim) iacAnim.addEventListener('change', () => { if (_selIA) { _selIA.anim = iacAnim.value; saveInteractables(); } });
+  const iacState = document.getElementById('iac-state');
+  if (iacState) iacState.addEventListener('click', () => { if (!_selIA) return; _selIA.enabled = _selIA.enabled === false ? true : false; _selIA.on = _selIA.enabled; applyIaRuntimeVisibility(_selIA); syncIaUI(_selIA); saveInteractables(); });
+  // Pannello "Trigger quest" (nell'Inspector): quest / task / raggio
+  const trcQuest = document.getElementById('trc-quest');
+  if (trcQuest) trcQuest.addEventListener('change', () => { if (!_selTrigger) return; _selTrigger.questId = +trcQuest.value || 0; _selTrigger.taskId = 0; const t = document.getElementById('trc-task'); if (t) t.innerHTML = taskOptions(_selTrigger.questId, 0); saveQuestTriggers(); updateTriggerVisibility(_selTrigger); });
+  const trcTask = document.getElementById('trc-task');
+  if (trcTask) trcTask.addEventListener('change', () => { if (!_selTrigger) return; _selTrigger.taskId = +trcTask.value || 0; const q = questById(_selTrigger.questId); const t = q && q.tasks.find(x => x.id === _selTrigger.taskId); _selTrigger.name = t ? t.name : ''; saveQuestTriggers(); updateTriggerVisibility(_selTrigger); });
+  const trcRadius = document.getElementById('trc-radius');
+  if (trcRadius) trcRadius.addEventListener('input', () => { if (!_selTrigger) return; const r = Math.max(0.5, parseFloat(trcRadius.value) || QUEST_TRIGGER_R); _selTrigger.radius = r; if (_selTrigger.group.userData.ring) _selTrigger.group.userData.ring.scale.setScalar(r); saveQuestTriggers(); });
 }
 
 // ─── Pannello Illuminazione ───────────────────────────────────────────────────
