@@ -3620,8 +3620,11 @@ const rightVec = new THREE.Vector3();
 // follow-cam dietro la testa e si disegna l'avatar ai suoi piedi.
 let thirdPerson = false;
 let followCam = null;
-const AVATAR_URL = 'avatar/Xbot.glb';   // manichino neutro (idle/walk/run), ~3 MB, lazy load
+// Avatar realistici Avaturn (uomo/donna) con animazioni proprie (cammina/corri/salta/fermo).
+let avatarGender = (typeof SCENE_CONFIG!=='undefined' && SCENE_CONFIG.avatarGender) || (function(){try{return localStorage.getItem('sc32-gender'+_KP)}catch{ return null }})() || 'uomo';
+function avatarUrl(){ return avatarGender === 'donna' ? 'avatar/donna.glb' : 'avatar/uomo.glb'; }
 const avatar = { root: null, mixer: null, actions: {}, current: '', loading: false, bones: null };
+window.__av = avatar;   // DEBUG temporaneo (rimuovere prima del merge)
 const _tpPrevHead = new THREE.Vector3();
 const _tpFwd = new THREE.Vector3();
 const _tpRay = new THREE.Raycaster();
@@ -3642,7 +3645,7 @@ function getAvatarColors() {
 function applyAvatarColors(c) {
   if (!avatar.root) return;
   avatar.root.traverse(o => {
-    if ((o.isMesh || o.isSkinnedMesh) && o.material) {
+    if ((o.isMesh || o.isSkinnedMesh) && o.material && !o.material.map) {   // avatar texturizzati: non tingere
       const joints = (o.material.name || '').toLowerCase().includes('joint');
       o.material.color.set(joints ? c.joints : c.body);
     }
@@ -3657,29 +3660,20 @@ function viewCam() {
 function loadAvatar() {
   if (avatar.root || avatar.loading) return;
   avatar.loading = true;
-  new GLTFLoader().load(AVATAR_URL, g => {
+  new GLTFLoader().load(avatarUrl(), g => {
     avatar.loading = false;
     avatar.root = g.scene;
-    // Colori tenui (default) o scelti in editor: niente texture, tinta piatta
-    avatar.root.traverse(o => {
-      if (o.isMesh || o.isSkinnedMesh) {
-        o.frustumCulled = false;
-        if (o.material) {
-          o.material = o.material.clone();
-          o.material.map = null;
-          o.material.needsUpdate = true;
-        }
-      }
-    });
+    avatar.root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });  // texture mantenute (avatar realistici)
     avatar.mixer = new THREE.AnimationMixer(avatar.root);
-    for (const clip of g.animations) avatar.actions[clip.name] = avatar.mixer.clipAction(clip);
+    // Mappa le clip dell'avatar ai nomi logici idle/walk/run/jump, qualunque sia il nome interno
+    avatar.actions = {};
+    const want = { idle:/idle|fermo|tpose/i, walk:/walk|cammin/i, run:/run|jog|corr/i, jump:/jump|salt/i };
+    for (const clip of g.animations) {
+      for (const key in want) { if (want[key].test(clip.name) && !avatar.actions[key]) avatar.actions[key] = avatar.mixer.clipAction(clip); }
+    }
     const b = {};
     avatar.root.traverse(o => { if (o.isBone) b[o.name] = o; });
     avatar.bones = b;
-    // Rest pose del bacino (serve per smorzare l'ancheggiamento in modo robusto)
-    const hips = b['mixamorig:Hips'];
-    if (hips) avatar.hipsRest = { q: hips.quaternion.clone(), x: hips.position.x };
-    applyAvatarColors(getAvatarColors());
     avatar.root.visible = thirdPerson;
     scene.add(avatar.root);
     setAvatarAnim('idle');
@@ -3740,36 +3734,11 @@ function updateThirdPerson(dt) {
       avatar.root.rotation.y = _tpYaw;
     }
     let anim = 'idle';
-    if (!isOnGround)      anim = speed > 1 ? 'run' : 'idle';   // base in aria (sopra ci va la posa salto)
+    if (!isOnGround)      anim = avatar.actions.jump ? 'jump' : 'idle';   // clip di salto vera dell'avatar
     else if (speed > 6)   anim = 'run';
     else if (speed > 0.5) anim = 'walk';
     setAvatarAnim(anim);
     if (avatar.mixer) avatar.mixer.update(dt);
-
-    // Smorza l'ancheggiamento (twist + rollio + oscillazione laterale del bacino),
-    // calcolato RELATIVO alla rest pose così non distorce la posa di base
-    const damp = HIP_DAMP[avatar.current];
-    const hips = avatar.bones && avatar.bones['mixamorig:Hips'];
-    if (hips && avatar.hipsRest && damp != null && damp < 1) {
-      _hipQ.copy(avatar.hipsRest.q).invert().multiply(hips.quaternion);  // rotazione relativa
-      _hipE.setFromQuaternion(_hipQ);
-      _hipE.y *= damp; _hipE.z *= damp;                                  // tieni il beccheggio (x)
-      _hipQ.setFromEuler(_hipE);
-      hips.quaternion.copy(avatar.hipsRest.q).multiply(_hipQ);
-      hips.position.x = avatar.hipsRest.x + (hips.position.x - avatar.hipsRest.x) * damp;
-    }
-
-    // Posa "in aria" (il rig mixamo non ha la clip jump): gambe raccolte,
-    // braccia leggermente aperte — applicata DOPO il mixer, con blend morbido
-    _airBlend += ((!isOnGround ? 1 : 0) - _airBlend) * Math.min(1, dt * 10);
-    if (_airBlend > 0.01 && avatar.bones) {
-      const a = _airBlend;
-      const bend = (n, axis, rad) => { const o = avatar.bones['mixamorig:' + n]; if (o) o.rotation[axis] += rad * a; };
-      bend('LeftUpLeg',  'x', -0.55); bend('RightUpLeg', 'x', -0.75);
-      bend('LeftLeg',    'x',  0.95); bend('RightLeg',   'x',  1.15);
-      bend('LeftArm',    'z', -0.25); bend('RightArm',   'z',  0.25);
-      bend('Spine',      'x',  0.12);
-    }
   }
 
   // Follow-cam dietro la testa, con anti-muro (raycast all'indietro)
@@ -5397,15 +5366,18 @@ async function init() {
 
   // Movimento tastiera
   document.addEventListener('keydown', e => {
-    // Non intercettare i tasti mentre si scrive in un campo del pannello
     const _tag = e.target.tagName;
+    // Mentre si scrive TESTO (textarea o input testuale) lascia l'annulla nativo del campo;
+    // sui campi numerici/slider e ovunque altro, Ctrl+Z annulla la scena.
+    const _typingText = _tag === 'TEXTAREA' || (_tag === 'INPUT' && !['number', 'range', 'checkbox', 'color', 'radio'].includes(e.target.type));
+
+    // Ctrl/Cmd+Z = annulla la scena (solo in editor) — vale sempre tranne mentre si scrive testo
+    if (EDIT_MODE && !_typingText && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); doUndo(); return; }
+    // Ctrl/Cmd+D = duplica l'oggetto selezionato (solo in editor) — idem
+    if (EDIT_MODE && !_typingText && (e.ctrlKey || e.metaKey) && e.code === 'KeyD') { e.preventDefault(); duplicateSelected(); return; }
+
+    // Per il resto: non intercettare i tasti mentre si è in un campo del pannello
     if (_tag === 'INPUT' || _tag === 'SELECT' || _tag === 'TEXTAREA') return;
-
-    // Ctrl/Cmd+Z = annulla (solo in editor)
-    if (EDIT_MODE && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); doUndo(); return; }
-
-    // Ctrl/Cmd+D = duplica l'oggetto selezionato (solo in editor)
-    if (EDIT_MODE && (e.ctrlKey || e.metaKey) && e.code === 'KeyD') { e.preventDefault(); duplicateSelected(); return; }
 
     keys[e.code] = true;
     document.getElementById('instructions').style.display = 'none';
@@ -7023,15 +6995,22 @@ function captureUndo(obj) {
   if (!obj) return;
   const p = obj.position.clone(), r = obj.rotation.clone(), s = obj.scale.clone();
   undoStack.push(() => {
+    // se l'oggetto è già a questo stato (snapshot preso ma non modificato) è un no-op
+    const changed = !obj.position.equals(p) || !obj.rotation.equals(r) || !obj.scale.equals(s);
     obj.position.copy(p); obj.rotation.copy(r); obj.scale.copy(s);
     persistGizmoTarget(obj);
     if (gizmoTarget === obj) updateCoordEditorFields(obj);
+    return changed;
   });
   if (undoStack.length > 60) undoStack.shift();
 }
 function doUndo() {
-  const fn = undoStack.pop();
-  if (fn) { fn(); showNotification('↩️ Annullato'); } else showNotification('Niente da annullare');
+  // salta gli snapshot a vuoto (focus/clic sul gizmo senza spostare nulla): si ferma al primo annullamento reale
+  while (undoStack.length) {
+    const fn = undoStack.pop();
+    if (fn() !== false) { showNotification('↩️ Annullato'); return; }
+  }
+  showNotification('Niente da annullare');
 }
 
 // Trascina sopra un campo numerico per modificarne il valore (come negli editor moderni)
