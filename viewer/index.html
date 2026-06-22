@@ -8105,6 +8105,39 @@ function addSea() {
   setTimeout(() => { if (typeof selectSea === 'function') selectSea(); }, 90);   // dopo il rebuild dell'outliner
 }
 
+// Menu "+" della categoria SPATIAL FEATURES: aggiunge teleport/interagibile/trigger/quest.
+// Riusa le funzioni di creazione esistenti, poi resta nell'outliner principale (tab "models").
+const SVG_FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+function openSpatialMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  const items = [
+    { ico: SVG_TELEPORT, label: 'Teleport',     fn: addTeleportInFront },
+    { ico: SVG_HAND,     label: 'Interagibile', fn: addInteractableInFront },
+    { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
+    { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
+  ];
+  for (const it of items) {
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico">${it.ico}</span>${it.label}`;
+    row.addEventListener('click', () => { closePrimitiveMenu(); it.fn(); switchMenuTab('models'); scheduleExtras(); });
+    menu.appendChild(row);
+  }
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
+// Riga di una quest nell'outliner (la quest non ha posizione 3D): clic = apre l'editor quest.
+function buildQuestRow(q) {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row';
+  item.title = 'Clicca per gestire la quest e le sue task';
+  item.innerHTML = `<span class="out-ico" style="color:#7fd4a0">${SVG_FLAG}</span><span class="model-name">${_escOutliner(q.name || ('Quest ' + q.id))}</span>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; switchMenuTab('spatial'); expandSection('quest'); });
+  return item;
+}
 // Riga "Illuminazione" dell'outliner → clic = mostra i parametri luce nell'Inspector.
 function buildLightingRow() {
   const item = document.createElement('div');
@@ -8305,14 +8338,18 @@ function rebuildSceneExtras() {
 
   // Ambiente (Mare) e punti d'ingresso ora compaiono in cima all'outliner, sopra i modelli
   // (vedi renderFundamentals): restano "fondamentali" della scena, sopra l'elenco dei modelli.
-  if (teleports.length) { head('Teleport', 'teleport');
-    for (const tp of teleports) appendExtraRow(list, { name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) });
-  }
-  if (interactables.length) { head('Interagibili', 'interagibili');
-    for (const ia of interactables) appendExtraRow(list, { name: ia.group.userData.gizmoName || `Interagibile ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) });
-  }
-  if (questTriggers.length) { head('Trigger quest', 'trigger');
-    for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
+  // Spatial features (teleport/interagibili/trigger): nei progetti non-32 stanno nella sezione
+  // "Spatial features" dell'outliner principale (rebuildModelsList). Qui restano solo per il 32.
+  if (usesStatic32()) {
+    if (teleports.length) { head('Teleport', 'teleport');
+      for (const tp of teleports) appendExtraRow(list, { name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) });
+    }
+    if (interactables.length) { head('Interagibili', 'interagibili');
+      for (const ia of interactables) appendExtraRow(list, { name: ia.group.userData.gizmoName || `Interagibile ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) });
+    }
+    if (questTriggers.length) { head('Trigger quest', 'trigger');
+      for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
+    }
   }
   // Contenuti = user-object media (immagini/video/PDF/portal). Le "forme" stanno in OGGETTI.
   const uobjs = userObjects.filter(o => o.group && o.type !== 'shape' && o.type !== 'light');
@@ -8346,6 +8383,14 @@ function rebuildModelsList() {
   after(makeCatHead({ label: 'Illuminazione', key: 'illuminazione', onPlus: openLightMenu }));
   after(buildLightingRow());
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
+
+  // 3b) SPATIAL FEATURES — teleport/interagibile/trigger/quest, con "+"; prima di Oggetti.
+  const nFeat = teleports.length + interactables.length + questTriggers.length + quests.length;
+  after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
+  for (const tp of teleports) after(buildExtraRow({ name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) }));
+  for (const ia of interactables) after(buildExtraRow({ name: ia.group.userData.gizmoName || `Interagibile ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) }));
+  for (const tr of questTriggers) after(buildExtraRow({ name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) }));
+  for (const q of quests) after(buildQuestRow(q));
 
   // 3) OGGETTI = pavimento + mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
