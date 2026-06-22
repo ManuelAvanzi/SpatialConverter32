@@ -8,6 +8,14 @@
 >
 > **Onestà totale.** Il runtime esiste **oggi** ed è deployato: il file `platform/viewer/custom.html` carica il bundle custom, costruisce `ctx`, chiama `createScene(ctx)`, instrada `update`/VR lifecycle, fornisce la locomozione VR completa (movimento, snap-turn, salto/doppio salto, teletrasporto) e rende il **pannello impostazioni** del manifest IDENTICO su PC e in VR. Quello che resta `[DA COSTRUIRE — Fase 2]` è SOLO il `ctx.ui` **dichiarativo** (pannelli/pagine arbitrari decisi dal progetto, oltre ai settings) e `ctx.env` on-demand. Dove una capacità non esiste ancora lo dico e lo marco `[DA COSTRUIRE]`; dove invece gira già oggi nel runtime deployato la marco `[ESISTE OGGI]`. Leggi prima la sezione **"Stato di maturità"** qui sotto: è la mappa di cosa puoi usare oggi e cosa stai progettando contro la Fase 2.
 
+> ## 🔵 AGGIORNAMENTO (giugno 2026) — UNIFICAZIONE: un solo editor
+> Storicamente il runtime custom è `platform/viewer/custom.html`. È in corso l'**unificazione su UN solo editor**: l'**editor standard `platform/viewer/index.html`** ora **carica ed esegue anche i progetti custom** (Fasi A/B fatte). Cosa cambia rispetto al resto di questo documento:
+> - **Punto d'ingresso:** "Carica progetto custom (.zip)" è ora **nelle Impostazioni dell'EDITOR** (tab Opzioni → "Progetto custom"), **non più nella dashboard**. Legge lo zip **lato client** (esecuzione immediata, niente attesa server) e, se sei su un progetto del server, lo **salva** sul progetto corrente (`/api/projects/:slug/custom-file`) per pubblicarlo. (§13)
+> - **Host attuale (`index.html`):** espone un **SOTTOINSIEME** del `ctx` — `THREE, loader, assets, time, avatar, player.teleport, settings, events, log`; `ui.setMenu` e `input.onButton` sono per ora **stub** (presenti e pieni in `custom.html`). Onestà: se il tuo progetto dipende da `ctx.ui`/`ctx.input`, proteggilo con `if (...)`.
+> - **Pannello settings su PC:** reso anche nell'editor unificato (pannello "Parametri" generato dai `settings[]` del manifest, con rebuild al cambio). La resa **in VR** resta per ora in `custom.html`.
+> - **Esempio minimale DI RIFERIMENTO nel repo:** **`mr-sdk/projects/sistema-solare/`** (procedurale, parametrico, ~20K, niente GLB) — più adatto del porto per imparare il contratto. (§14.5)
+> - A fine unificazione `custom.html` verrà **dismesso**.
+
 > ## 🟢 PRINCIPIO CARDINE: STESSA UI SU PC E IN VISORE
 > **Il progetto NON costruisce due interfacce.** Dichiara i suoi parametri regolabili come `settings[]` nel manifest (§10), e la piattaforma li rende **come pannello IDENTICO in due posti**: sul PC (editor ridotto, inspector in alto a destra) E in VR (slider trascinabili con il raggio del controller, via `HTMLMesh` + `InteractiveGroup`). Stessa dichiarazione, stessa UI, due rendering. Vale per **OGNI** progetto custom, senza scrivere codice UI. Il file del runtime che lo fa è **`platform/viewer/custom.html`** [ESISTE OGGI], ereditato da ogni progetto custom caricato. Se in futuro (Fase 2, `ctx.ui`) vorrai UI 3D **arbitraria** oltre ai settings, quello è ancora da costruire (§7).
 
@@ -393,6 +401,7 @@ interface Ctx {
   assets:   AssetResolver;       // su ASSET_BASE [ESISTE OGGI]
   time:     TimeInfo;            // mirror di dt/elapsed/frame (§4.4) [ESISTE OGGI]
   avatar:   AvatarInfo;          // sola lettura: getWorldPosition, isPresentingVR [ESISTE OGGI]
+  player:   PlayerCtl;           // teleport(pos,yaw?) a punti DICHIARATI dal progetto [ESISTE OGGI]
   input:    InputInfo;           // onButton filtrato (no eventi raw) [ESISTE OGGI]
   settings: Record<string,any>;  // valori dal manifest/editor [ESISTE OGGI]
   ui:       UIController;        // menu spaziale DICHIARATIVO [DA COSTRUIRE — Fase 2]
@@ -462,7 +471,24 @@ interface AvatarInfo {
 }
 ```
 
-> **SOLA LETTURA.** Puoi *leggere* dove si trova il giocatore (utile: gli uccellini fuggono se ti avvicini) e se è in VR (`isPresentingVR`, §4.2). **Non puoi** spostarlo, ruotarlo, teletrasportarlo da codice arbitrario: spawn e teleport sono dichiarativi (§9). Muovere il giocatore = toccare la camera = vietato (§2).
+> **SOLA LETTURA per la posizione.** Puoi *leggere* dove si trova il giocatore (utile: gli uccellini fuggono se ti avvicini) e se è in VR (`isPresentingVR`, §4.2). **Non puoi** muoverlo liberamente per-frame (= toccare la camera, vietato §2). Per un **teleport a un punto che DECIDI tu** (es. un'azione di menu "vai al faro") usa `ctx.player.teleport` (§6.5-bis). Lo spawn iniziale resta dichiarativo via `entrances` (§9.2).
+
+### 6.5-bis `ctx.player` — teleport a punti dichiarati
+
+**[ESISTE OGGI]** (sia in `custom.html` sia nell'host unificato `index.html`). Non è movimento libero: è un **salto puntuale** a una destinazione che il progetto sceglie (tipicamente da un'azione del menu/interagibile). Lo usa il porto per le viste panoramiche ("Faro", "Banchina").
+
+```ts
+interface PlayerCtl {
+  teleport(pos: [number,number,number] | {x,y,z}, yaw?: number): void; // sposta il rig + grounding
+}
+```
+
+```js
+// es. dentro l'onActivate di un interagibile o un'azione di menu:
+if (ctx.player) ctx.player.teleport([330, 12, 230], 1.0);
+```
+
+> **Confine.** `teleport` è ammesso perché è un'azione **discreta e dichiarata** (il giocatore non perde il controllo della camera, si ritrova spostato). Resta **vietato** muovere il giocatore continuamente in `update` per simulare locomozione: quello è compito della piattaforma (§2.2). Proteggi sempre con `if (ctx.player)`. Muovere il giocatore = toccare la camera = vietato (§2).
 
 ### 6.6 `ctx.input` — input e routing (cosa passa e cosa NO)
 
@@ -546,7 +572,8 @@ interface EnvController {
 | `assets` | **[ESISTE OGGI]** | `base`=`ASSET_BASE`, `url(rel)`=concat |
 | `time` | **[ESISTE OGGI]** | `dt` (max 0.05), `elapsed`, `frame` |
 | `avatar` | **[ESISTE OGGI]** | sola lettura: `getWorldPosition`, `isPresentingVR`, `thirdPerson:false` |
-| `input` | **[ESISTE OGGI]** | `onButton('menu'\|'primary'\|'secondary')` filtrato |
+| `player` | **[ESISTE OGGI]** | `teleport(pos, yaw?)` a punti dichiarati (no movimento libero) |
+| `input` | **[ESISTE OGGI]** (stub in index.html) | `onButton('menu'\|'primary'\|'secondary')` filtrato |
 | `settings` | **[ESISTE OGGI]** | dal manifest; reso su PC+VR (HTMLMesh) |
 | `ui` | **[DA COSTRUIRE — Fase 2]** | menu DICHIARATIVO generico (≠ pannello settings) |
 | `env` | **[DA COSTRUIRE — Fase 2]** | `setSeaEnvironment`, `applyLighting` esistono ma non esposti |
@@ -961,9 +988,11 @@ L'harness e la piattaforma condivideranno **lo stesso contratto `ctx`** e la ste
 
 Tutti i punti d'innesto qui sotto poggiano su infrastruttura **[ESISTE OGGI]** (report `project-lifecycle`); le parti nuove sono marcate **[DA COSTRUIRE]**.
 
-1. **Crea il progetto** dall'admin → `POST /api/projects` con `{ name }` **[ESISTE OGGI]**. Nasce `status:"draft"`.
-2. **Zippa** la tua cartella (`project.json` in root dello zip, `entry.js`, `models/`, ...).
-3. **"Carica progetto"** → `POST /api/projects/:slug/upload-custom` (multipart, campo `bundle`, `.zip`) **[DA COSTRUIRE]**. Il server salva lo zip in `<assetPrefix>/custom-bundle.zip` e marca `type:"custom"`, `customBundle:"/api/asset/<key>"`. (Il limite multer è 200 MB/file [ESISTE OGGI]; per bundle più grandi servirà chunking — vedi §15.)
+> **AGGIORNATO (unificazione, vedi banner in cima).** Il punto d'ingresso utente è cambiato: NON c'è un endpoint `/upload-custom` unico né un upload dalla dashboard. Il bundle si carica da **Editor → Impostazioni → "Carica progetto custom (.zip)"**: lo zip è scompattato **lato client** ed eseguito subito; i file sono inviati uno-a-uno su `POST /api/projects/:slug/custom-file` (l'upload di `project.json` marca il progetto come `custom`).
+
+1. **Crea il progetto** (vuoto) dalla dashboard → `POST /api/projects` **[ESISTE OGGI]**. Nasce `status:"draft"`.
+2. **Apri l'editor** del progetto e usa **Impostazioni → "Carica progetto custom (.zip)"** (zip con `project.json` in root, `entry.js`, `models/`, ...). [ESISTE OGGI]
+3. I file del bundle vengono caricati su `POST /api/projects/:slug/custom-file` **uno per file** **[ESISTE OGGI]**; quando arriva `project.json` il server scrive `sceneConfig.custom=true` + `customEntry` (è ciò che marca il progetto come custom). Limite multer 200 MB/file [ESISTE OGGI].
 4. **Compare tra i progetti** in admin, con badge "Custom" **[DA COSTRUIRE]** (`type` nel summary del record **[DA COSTRUIRE]**), accanto ai nativi.
 5. **Apri nel viewer ospitato** → il runtime `platform/viewer/custom.html` **[ESISTE OGGI]**: `resolveBundle()` (fetch `project.json` da `/api/projects/<slug>/custom/` o path DEV), esegue **loadManifest** (valida `sdkVersion`, merge `ctx.settings` da default manifest + `sceneConfig.customSettings` — §4.1), importa l'entry come ES module, costruisce `ctx`, chiama `mod.createScene(ctx)`.
 6. **Pannello settings / editor ridotto** (guidato dal manifest) **[ESISTE OGGI]**: invece dell'editor completo, per i progetti custom il runtime genera dai `settings[]` del manifest i controlli (slider/checkbox/select) e li mostra **sia sul PC** (`#editor`) **sia in VR** (`#vrpanel` via HTMLMesh) — stessa UI. I valori si modificano live in entrambi i posti; il pulsante di apertura in VR è configurabile (`sceneConfig.vrMenuButton`, default B/Y). Cambiare un valore → aggiornamento `ctx.settings` + `scheduleRebuild(keepPose=true)` → `dispose()`+`createScene()` (§4.5). I valori persistono in `sceneConfig.customSettings` (`PUT /api/projects/:slug` [ESISTE OGGI]).
@@ -1194,6 +1223,22 @@ const ui = {
 > *Test con harness locale (quando esisterà, §12): metti il progetto in `mr-sdk/projects/voliera/`, `npx serve .`, apri `http://localhost:3000/harness/?project=voliera`.*
 
 > Questo esempio è realistico e pronto da adattare: sostituisci il cono con un GLB di uccello **non compresso** caricato via `ctx.loader`, aggiungi clip di battito d'ali con un mixer (§8.1), e — in Fase 2 — migra il pannello a `ctx.ui`.
+
+---
+
+### 14.5 Esempio REALE nel repo — "Mini Sistema Solare" (procedurale, parametrico)
+
+> Più semplice e didattico della Voliera e **già versionato nel repo**: **`mr-sdk/projects/sistema-solare/`** (`project.json` + `entry.js`, ~20K, **zero GLB**). È l'esempio di riferimento per l'editor unificato.
+
+In pochissimo codice illustra il contratto:
+- usa **solo** `ctx.THREE` (niente import di three) e `ctx.settings` (sempre con fallback);
+- ritorna `{ root, update, colliders, entrances, dispose }`;
+- **parametrico**: 4 `settings[]` (velocità orbitale, numero pianeti, dimensione, mostra orbite) → l'editor li rende come slider/checkbox e **ricostruisce** al cambio;
+- **niente allocazioni nel loop** (riusa un `Vector3`); velocità orbitale ~1/√r (Keplero);
+- **sfondo "spazio"** col proprio skybox (sfera `BackSide` scura), perché il progetto NON tocca `scene.background` (è dell'host);
+- spawn via `entrances`. ⚠️ **Attento allo `yaw`**: dipende dalla geometria della TUA scena (qui a z=+17 serve `yaw=0` per guardare il sistema al centro; il porto usa `yaw=π` per la sua geometria).
+
+Aprilo con `?dev` puntando a quella cartella (§12) o caricane lo zip dall'editor (§13).
 
 ---
 
