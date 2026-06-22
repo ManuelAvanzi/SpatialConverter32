@@ -7004,6 +7004,19 @@ function captureUndo(obj) {
   });
   if (undoStack.length > 60) undoStack.shift();
 }
+// Snapshot dei parametri del mare (livello/posizione/colore/onde): annullabile come le trasformazioni
+function captureSeaUndo() {
+  if (!_waterMesh) return;
+  const snap = Object.assign({}, _seaParams);
+  undoStack.push(() => {
+    const changed = Object.keys(snap).some(k => _seaParams[k] !== snap[k]);
+    Object.assign(_seaParams, snap);
+    applySeaParams();
+    if (typeof syncSeaUI === 'function') syncSeaUI();
+    return changed;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
 function doUndo() {
   // salta gli snapshot a vuoto (focus/clic sul gizmo senza spostare nulla): si ferma al primo annullamento reale
   while (undoStack.length) {
@@ -7201,6 +7214,7 @@ function setupLightingPanel() {
   const bindSea = (id, key, fmt) => {
     const el = document.getElementById(id);
     if (!el) return;
+    el.addEventListener('focus', () => captureSeaUndo());   // snapshot prima di regolare il mare (annullabile con Ctrl+Z)
     el.addEventListener('input', e => {
       _seaParams[key] = (el.type === 'color') ? e.target.value : parseFloat(e.target.value);
       const lab = document.getElementById(id + '-val');
