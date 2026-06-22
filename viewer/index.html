@@ -963,7 +963,7 @@
 </button>
 <div id="uo-list"><h4>I miei oggetti</h4><div id="uo-list-body"></div></div>
 <button id="jump-btn" title="Salta">
-  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2.5l6.2 7.2H14.2V15.4H9.8V9.7H5.8z"/><rect x="5" y="18.4" width="14" height="2.6" rx="1.3"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v6"/><path d="M12 7.6 8.4 5M12 7.6 15.6 5"/><path d="M12 12 9 16M12 12 15 16"/><path d="M6 19.6h12"/></svg>
 </button>
 <input type="file" id="uo-in-model" accept=".glb" style="display:none">
 <input type="file" id="uo-in-image" accept="image/jpeg,image/png,image/webp" style="display:none">
@@ -6479,10 +6479,25 @@ let CHAR_FLIP_Z = true;
 const gltfCharacters = [];   // {name, root, action}
 let _modelsHeaderEl = null;  // intestazione "Modelli (N)" del pannello (per aggiornare il contatore)
 
+// Carica un GLB con qualche tentativo: su rete mobile un download da decine di MB può fallire una volta.
+async function loadGltfWithRetry(loader, url, onProgress, attempts = 3) {
+  let lastErr;
+  for (let a = 0; a < attempts; a++) {
+    try {
+      return await new Promise((res, rej) => loader.load(encodeURI(url) + '?v=' + Date.now(), res, onProgress, rej));
+    } catch (e) {
+      lastErr = e;
+      console.warn(`Tentativo ${a + 1}/${attempts} fallito per ${url}`, e);
+      if (a < attempts - 1) await new Promise(r => setTimeout(r, 700 * (a + 1)));   // backoff prima di riprovare
+    }
+  }
+  throw lastErr;
+}
 async function loadGltfCharacters() {
   const loader = new GLTFLoader();
   // unisci lista fissa + autodiscovery (così i nuovi file compaiono da soli)
   let fileList = await discoverCharacterGltfs();
+  const discovered = fileList.length > 0;   // true = lista reale (models.json); false = ripiego (file forse inesistenti)
   if (!fileList.length) fileList = CHARACTER_GLTF_FILES.map(f => `${ASSET_BASE}/gltfModels/` + f);
   console.log(`📂 glTF personaggi da caricare (${fileList.length}):`, fileList);
 
@@ -6491,18 +6506,17 @@ async function loadGltfCharacters() {
     const url = fileList[fi];
     const shortName = decodeURIComponent(url.split('/').pop().split('?')[0]).replace(/\.(glb|gltf)$/i, '');
     try {
-      const gltf = await new Promise((res, rej) =>
-        loader.load(encodeURI(url) + '?v=' + Date.now(), res,
-          ev => {   // avanzamento download: mostra i MB così non sembra bloccato
-            const base = 40 + (fi / fileList.length) * 50;        // banda 40→90% sui modelli
-            if (ev.lengthComputable && ev.total) {
-              const frac = ev.loaded / ev.total;
-              setProgress(Math.round(base + frac * (50 / fileList.length)),
-                `Scaricamento ${shortName}… ${_mb(ev.loaded)} / ${_mb(ev.total)} MB`);
-            } else {
-              setProgress(Math.round(base), `Scaricamento ${shortName}… ${_mb(ev.loaded)} MB`);
-            }
-          }, rej));
+      const onProg = ev => {   // avanzamento download: mostra i MB così non sembra bloccato
+        const base = 40 + (fi / fileList.length) * 50;        // banda 40→90% sui modelli
+        if (ev.lengthComputable && ev.total) {
+          const frac = ev.loaded / ev.total;
+          setProgress(Math.round(base + frac * (50 / fileList.length)),
+            `Scaricamento ${shortName}… ${_mb(ev.loaded)} / ${_mb(ev.total)} MB`);
+        } else {
+          setProgress(Math.round(base), `Scaricamento ${shortName}… ${_mb(ev.loaded)} MB`);
+        }
+      };
+      const gltf = await loadGltfWithRetry(loader, url, onProg, discovered ? 3 : 1);
       gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
       // Solo il 32 storico spacca i file nei figli root (multi-personaggio);
@@ -6537,7 +6551,8 @@ async function loadGltfCharacters() {
       if (mixer) animationMixers.push({ mixer, clips: anims });
       scene.add(gltf.scene);
     } catch (e) {
-      console.warn(`Personaggio non caricato: ${url}`, e);
+      console.warn(`Personaggio non caricato dopo i tentativi: ${url}`, e);
+      if (discovered) showNotification('⚠ Un modello 3D non si è caricato (connessione lenta?). Ricarica la pagina per riprovare.');
     }
   }
   console.log(`✅ Personaggi Unity caricati: ${gltfCharacters.length}`);
