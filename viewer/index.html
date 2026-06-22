@@ -1119,10 +1119,6 @@
         <div id="userobj-list"></div>
       </div>
     </div>
-    <div class="sec collapsed" data-sec="teleport">
-      <h3 class="sec-head">Teleport <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
-      <div class="sec-body"><div id="teleport-list"></div></div>
-    </div>
     <div class="sec collapsed" data-sec="entrance">
       <h3 class="sec-head">Entrance Points <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
       <div class="sec-body">
@@ -1131,21 +1127,13 @@
         <div id="entrance-list"></div>
       </div>
     </div>
-    <div class="sec collapsed" data-sec="interactable">
-      <h3 class="sec-head">Interactable <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
+    <div class="sec collapsed" data-sec="import">
+      <h3 class="sec-head">Importa da Unity <span class="sec-arrow">▾</span></h3>
       <div class="sec-body">
-        <button id="btn-import-unity" class="import-unity-btn" title="Importa interactable e quest esportati da Unity (file JSON)">🎮 Importa da Unity…</button>
+        <button id="btn-import-unity" class="import-unity-btn" title="Importa interactable e quest esportati da Unity (file JSON)">🎮 Importa interactable + quest…</button>
         <input id="import-unity-input" type="file" accept="application/json,.json" style="display:none">
-        <div id="interactable-list"></div>
+        <div class="sf-hint">Le feature importate compaiono nella sezione "Spatial features" della gerarchia, con la config nell'Inspector.</div>
       </div>
-    </div>
-    <div class="sec collapsed" data-sec="quest">
-      <h3 class="sec-head">Quest <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
-      <div class="sec-body"><div id="quest-list"></div></div>
-    </div>
-    <div class="sec collapsed" data-sec="trigger">
-      <h3 class="sec-head">Trigger (zone task) <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
-      <div class="sec-body"><div id="trigger-list"></div></div>
     </div>
   </div>
 </div>
@@ -2762,6 +2750,8 @@ function rebuildInteractableList() {
   const list = document.getElementById('interactable-list');
   if (list) list.innerHTML = '';
   for (const ia of interactables) { ia.row = null; addInteractableRow(ia); }
+  if (_selIA && typeof syncIaUI === 'function') syncIaUI(_selIA);   // aggiorna l'Inspector dopo import
+  scheduleExtras();   // le feature importate compaiono nella gerarchia
 }
 function handleUnityImportFile(ev) {
   const file = ev.target.files && ev.target.files[0];
@@ -3298,6 +3288,7 @@ function rebuildTriggerList() {
   const list = document.getElementById('trigger-list');
   if (list) list.innerHTML = '';
   for (const tr of questTriggers) { tr.row = null; addQuestTriggerRow(tr); }
+  if (_selTrigger && typeof syncTriggerUI === 'function') syncTriggerUI(_selTrigger);   // aggiorna i menu nell'Inspector
 }
 
 // Opzioni animazione = personaggi glTF caricati
@@ -6561,7 +6552,7 @@ function pickSpatialFeature(clientX, clientY) {
 }
 function selectSpatialFeature(entry) {
   const { group, row } = entry;
-  switchMenuTab('spatial');            // apre il pannello sulla tab giusta
+  switchMenuTab('models');             // mostra la gerarchia (Spatial features) dove la feature è elencata
   transformControls.attach(group);
   gizmoTarget = group;
   document.querySelectorAll('.gizmo-btn, .tp-target-btn').forEach(b => b.classList.remove('active'));
