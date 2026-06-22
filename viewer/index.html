@@ -1188,6 +1188,12 @@
 <!-- Prompt "ruota il telefono" (solo visitatore su smartphone in verticale) -->
 <div id="rotate-prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div class="rp-t">Ruota il telefono</div><div class="rp-s">Mettilo in orizzontale per un'esperienza migliore.</div><button class="rp-go">Continua comunque</button></div>
 
+<!-- Pannello parametri di un progetto custom (settings del manifest, regolabili a runtime) -->
+<div id="custom-params" style="display:none;position:fixed;left:12px;bottom:12px;z-index:42;width:232px;background:rgba(14,18,26,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;color:#e8edf5;font-family:'Segoe UI',system-ui,sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 28px rgba(0,0,0,.4)">
+  <div id="custom-params-title" style="font-size:13px;font-weight:600;margin-bottom:10px">Parametri</div>
+  <div id="custom-params-body"></div>
+</div>
+
 <!-- Toolbar -->
 <div id="toolbar">
   <span id="proj-title" title="Progetto corrente"></span>
@@ -6019,7 +6025,7 @@ function teleportPlayerTo(x, groundY, z) {
 // Un progetto custom è CODICE (entry.js → createScene(ctx) → {root, update, …}),
 // non dati. L'editor standard lo carica ed esegue qui, riusando scena/camera/luci/
 // fisica/loader già presenti (niente più custom.html separato — unificazione, Fase A).
-let _customApi = null, _customCtx = null, _customErrLogged = false, _customMenu = null;
+let _customApi = null, _customCtx = null, _customErrLogged = false, _customMenu = null, _customSource = null, _customParamsTimer = null;
 const _customTime = { dt: 0, elapsed: 0, frame: 0 };
 const _customGltfLoader = new GLTFLoader();
 
@@ -6035,6 +6041,8 @@ function customAssetBase() {
 // Costruisce il contratto `ctx` che createScene(ctx) si aspetta (vedi SDK).
 // `resolve(rel)` risolve un path relativo del bundle in URL caricabile (server/?dev o blob da zip).
 function makeCustomCtx(resolve, base, manifest) {
+  const _defs = {};                                                            // default dei settings (manifest.settings è un ARRAY di definizioni)
+  for (const s of ((manifest && manifest.settings) || [])) if (s && s.key) _defs[s.key] = s.default;
   return {
     THREE,                                                                     // STESSA istanza three (vincolo non negoziabile)
     loader: { load: (url, onProg) => new Promise((res, rej) => _customGltfLoader.load(url, res, onProg, rej)) },  // gltf COMPLETO (.scene + .animations)
@@ -6049,13 +6057,13 @@ function makeCustomCtx(resolve, base, manifest) {
       teleport: (pos, yaw) => {
         const p = Array.isArray(pos) ? { x: pos[0], y: pos[1], z: pos[2] } : pos;
         camera.position.set(p.x, p.y + PLAYER_HEIGHT, p.z);
-        if (yaw != null) cameraYaw = yaw;
+        if (yaw != null) { cameraYaw = yaw; cameraPitch = 0; camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = 0; }
         velocityY = 0; isOnGround = true; _fallStartT = 0;
       }
     },
     input: { onButton: () => () => {} },                                       // tasti/VR: fase successiva → no-op sicuro
     get editing() { return !!EDIT_MODE && !_previewMode; },
-    settings: Object.assign({}, (manifest && manifest.settings) || {}, SCENE_CONFIG.customSettings || {}),
+    settings: Object.assign(_defs, SCENE_CONFIG.customSettings || {}),         // default + override salvati
     ui: { setMenu: spec => { _customMenu = spec; } },                          // menu VR: fase successiva (memorizza la spec)
     events: (() => { const h = {}; return { on(e, cb) { (h[e] || (h[e] = [])).push(cb); }, emit(e, d) { (h[e] || []).forEach(cb => { try { cb(d); } catch {} }); } }; })(),
     log: (...a) => console.log('[custom]', ...a)
@@ -6073,6 +6081,7 @@ function _hideLoaderSoon() {
 // Vale sia per il server/?dev (URL) sia per uno .zip caricato lato client (blob URL).
 async function runCustomBundle(src) {
   setProgress(15, 'Avvio progetto…');
+  _customSource = src;   // per il rebuild quando cambia un parametro
   // se c'era già un custom attivo (ricarico un altro zip): smonta il precedente
   if (_customApi) {
     try { _customApi.dispose && _customApi.dispose(); } catch {}
@@ -6100,8 +6109,44 @@ async function runCustomBundle(src) {
   if (cs && cs.pos) _customCtx.player.teleport(cs.pos, cs.yaw);
   else if (ent && ent.position) _customCtx.player.teleport(ent.position, ent.yaw);
 
+  renderCustomParams(src.manifest);   // pannello dei parametri regolabili (settings del manifest)
   setProgress(100, 'Pronto');
   return true;
+}
+
+// Rende i settings[] del manifest come controlli regolabili; al cambio ricostruisce la scena.
+function renderCustomParams(manifest) {
+  const panel = document.getElementById('custom-params'); if (!panel) return;
+  const body = document.getElementById('custom-params-body'), titleEl = document.getElementById('custom-params-title');
+  const settings = (manifest && manifest.settings) || [];
+  if (!settings.length) { panel.style.display = 'none'; return; }
+  titleEl.textContent = (manifest.name || 'Progetto') + ' — parametri';
+  body.innerHTML = '';
+  const cur = SCENE_CONFIG.customSettings || (SCENE_CONFIG.customSettings = {});
+  for (const s of settings) {
+    const val = cur[s.key] ?? s.default, id = 'cp-' + s.key, row = document.createElement('div');
+    row.style.cssText = 'margin-bottom:10px';
+    if (s.type === 'bool') {
+      row.innerHTML = `<label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}> ${s.label || s.key}</label>`;
+      body.appendChild(row);
+      row.querySelector('input').addEventListener('change', e => setCustomParam(s.key, e.target.checked));
+    } else {
+      const min = s.min ?? 0, max = s.max ?? 10, step = s.step ?? (s.type === 'int' ? 1 : 0.1);
+      row.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>${s.label || s.key}</span><span id="${id}-v" style="color:#9fb3cc">${val}</span></div><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" style="width:100%">`;
+      body.appendChild(row);
+      const inp = row.querySelector('input'), conv = v => s.type === 'int' ? Math.round(+v) : +v;
+      inp.addEventListener('input', e => { document.getElementById(id + '-v').textContent = conv(e.target.value); });
+      inp.addEventListener('change', e => setCustomParam(s.key, conv(e.target.value)));
+    }
+  }
+  panel.style.display = 'block';
+}
+function setCustomParam(key, value) {
+  if (!SCENE_CONFIG.customSettings) SCENE_CONFIG.customSettings = {};
+  SCENE_CONFIG.customSettings[key] = value;
+  if (typeof markDirty === 'function') markDirty();
+  clearTimeout(_customParamsTimer);   // debounce: dispose + ricrea con i nuovi settings
+  _customParamsTimer = setTimeout(() => { if (_customSource) runCustomBundle(_customSource); }, 200);
 }
 
 // Sorgente: progetto sul server (sceneConfig.custom) o ?dev locale → URL same-origin.
