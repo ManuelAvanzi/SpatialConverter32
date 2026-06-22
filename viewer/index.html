@@ -5997,8 +5997,92 @@ function teleportPlayerTo(x, groundY, z) {
 }
 
 // ─── Caricamento scena ────────────────────────────────────────────────────
+// ─── Progetti CUSTOM (bundle SDK MetaReality) ──────────────────────────────
+// Un progetto custom è CODICE (entry.js → createScene(ctx) → {root, update, …}),
+// non dati. L'editor standard lo carica ed esegue qui, riusando scena/camera/luci/
+// fisica/loader già presenti (niente più custom.html separato — unificazione, Fase A).
+let _customApi = null, _customCtx = null, _customErrLogged = false, _customMenu = null;
+const _customTime = { dt: 0, elapsed: 0, frame: 0 };
+const _customGltfLoader = new GLTFLoader();
+
+function isCustomProject() {
+  return !!(SCENE_CONFIG && SCENE_CONFIG.custom) || !!new URLSearchParams(location.search).get('dev');
+}
+function customAssetBase() {
+  const dev = new URLSearchParams(location.search).get('dev');
+  if (dev) return dev.endsWith('/') ? dev : dev + '/';                        // test locale: ?dev=../mr-sdk/projects/porto/
+  return `/api/projects/${encodeURIComponent(PROJECT_SLUG)}/custom/`;          // produzione: stesso proxy same-origin di custom.html
+}
+
+// Costruisce il contratto `ctx` che createScene(ctx) si aspetta (vedi SDK).
+function makeCustomCtx(base, manifest) {
+  return {
+    THREE,                                                                     // STESSA istanza three (vincolo non negoziabile)
+    loader: { load: (url, onProg) => new Promise((res, rej) => _customGltfLoader.load(url, res, onProg, rej)) },  // gltf COMPLETO (.scene + .animations)
+    assets: { base, url: rel => base + String(rel).replace(/^\//, '') },
+    time: _customTime,
+    avatar: {
+      getWorldPosition: target => camera.getWorldPosition(target),
+      get isPresentingVR() { return renderer.xr.isPresenting; },
+      get thirdPerson() { return thirdPerson; }
+    },
+    player: {
+      teleport: (pos, yaw) => {
+        const p = Array.isArray(pos) ? { x: pos[0], y: pos[1], z: pos[2] } : pos;
+        camera.position.set(p.x, p.y + PLAYER_HEIGHT, p.z);
+        if (yaw != null) cameraYaw = yaw;
+        velocityY = 0; isOnGround = true; _fallStartT = 0;
+      }
+    },
+    input: { onButton: () => () => {} },                                       // tasti/VR: fase successiva → no-op sicuro
+    get editing() { return !!EDIT_MODE && !_previewMode; },
+    settings: Object.assign({}, (manifest && manifest.settings) || {}, SCENE_CONFIG.customSettings || {}),
+    ui: { setMenu: spec => { _customMenu = spec; } },                          // menu VR: fase successiva (memorizza la spec)
+    events: (() => { const h = {}; return { on(e, cb) { (h[e] || (h[e] = [])).push(cb); }, emit(e, d) { (h[e] || []).forEach(cb => { try { cb(d); } catch {} }); } }; })(),
+    log: (...a) => console.log('[custom]', ...a)
+  };
+}
+
+async function loadCustomBundle() {
+  const base = customAssetBase();
+  let manifest;
+  try {
+    const r = await fetch(base + 'project.json', { cache: 'no-store' });
+    manifest = await r.json();
+  } catch (e) { console.error('Bundle custom: project.json non leggibile', e); showNotification('Progetto custom non disponibile'); return; }
+
+  setProgress(15, 'Avvio progetto…');
+  _customCtx = makeCustomCtx(base, manifest);
+  let api;
+  try {
+    const mod = await import(/* @vite-ignore */ base + (manifest.entry || 'entry.js'));
+    if (typeof mod.createScene !== 'function') throw new Error('entry.js non esporta createScene');
+    api = await mod.createScene(_customCtx);                                   // può essere una Promise → await
+  } catch (e) { console.error('Bundle custom: createScene fallita', e); showNotification('Errore nel progetto custom'); return; }
+  if (!api || !api.root) { console.error('Bundle custom: createScene non ha restituito { root }'); return; }
+
+  _customApi = api;
+  scene.add(api.root);
+  if (Array.isArray(api.colliders)) for (const m of api.colliders) { if (m && !collidableMeshes.includes(m)) collidableMeshes.push(m); }
+  _emptyScene = false;
+
+  // spawn: customSpawn salvato → entrata dichiarata dal bundle
+  const cs = SCENE_CONFIG.customSpawn;
+  const ent = Array.isArray(api.entrances) && api.entrances[0];
+  if (cs && cs.pos) _customCtx.player.teleport(cs.pos, cs.yaw);
+  else if (ent && ent.position) _customCtx.player.teleport(ent.position, ent.yaw);
+
+  setProgress(100, 'Pronto');
+  // Nascondi il loader (il ramo standard lo fa a fine loadScene, che qui saltiamo con return)
+  setTimeout(() => {
+    const ld = document.getElementById('loader');
+    if (ld) { ld.style.transition = 'opacity .5s'; ld.style.opacity = '0'; setTimeout(() => { ld.style.display = 'none'; }, 500); }
+  }, 300);
+}
+
 async function loadScene() {
   setProgress(5, 'Lettura dati scena...');
+  if (isCustomProject()) { await loadCustomBundle(); try { updateSceneBoundingBox(); } catch {} return; }   // ramo progetti custom (esegue il bundle SDK)
 
   // scene.json (hotspot/quest legacy): solo in modalità statica, mai nei progetti
   if (!PROJECT_SLUG) {
@@ -9040,6 +9124,11 @@ function getDemoScene() {
 function animate(timestamp, frame) {
   const delta = clock.getDelta();
   const t = clock.getElapsedTime();
+  // Progetto custom: fai girare il suo update() per-frame (dt clampato per evitare salti dopo un freeze)
+  if (_customApi && _customApi.update) {
+    _customTime.dt = Math.min(delta, 0.05); _customTime.elapsed = t; _customTime.frame++;
+    try { _customApi.update(_customTime.dt, t); } catch (e) { if (!_customErrLogged) { console.error('custom update:', e); _customErrLogged = true; } }
+  }
   if (_waterMesh && _waterMesh.parent) _waterMesh.material.uniforms['time'].value += delta * _seaSpeed;   // onde del mare
   if (_sky && _skyOn) camera.getWorldPosition(_sky.position);   // il cielo segue la camera → appare infinito, sempre dentro il far plane
   if (_sunSprite) _sunSprite.visible = !inPlay() && !_skyOn;    // disco del sole: solo in editor e senza cielo realistico
