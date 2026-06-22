@@ -3702,7 +3702,8 @@ function setAvatarAnim(name) {
 
 function toggleThirdPerson() {
   if (renderer.xr.isPresenting) { showNotification('In VR la visuale resta in prima persona'); return; }
-  if (cameraMode !== 'fps') { showNotification('Torna alla vista FPS per la terza persona'); return; }
+  // Per passare alla terza persona si esce prima dalla vista aerea (in automatico).
+  if (!thirdPerson && cameraMode === 'overhead') toggleOverhead();
   thirdPerson = !thirdPerson;
   if (thirdPerson) {
     if (!followCam) followCam = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500);
@@ -3712,13 +3713,9 @@ function toggleThirdPerson() {
     if (avatar.root) avatar.root.rotation.y = _tpYaw;
   }
   if (avatar.root) avatar.root.visible = thirdPerson;
+  // etichetta fissa "Terza persona": resta accesa (.active) finché la modalità è attiva
   const b = document.getElementById('btn-camera');
-  if (b) {
-    b.classList.toggle('active', thirdPerson);
-    const eyeIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-    const personIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
-    b.innerHTML = (thirdPerson ? eyeIco : personIco) + `<span>${thirdPerson ? 'Prima persona' : 'Terza persona'}</span>`;
-  }
+  if (b) b.classList.toggle('active', thirdPerson);
 }
 
 function updateThirdPerson(dt) {
@@ -8658,6 +8655,9 @@ function toggleOverhead() {
   const btn = document.getElementById('btn-overhead');
   const canvas = renderer.domElement;
 
+  // Per passare alla vista aerea si esce prima dalla terza persona (in automatico).
+  if (cameraMode === 'fps' && thirdPerson) toggleThirdPerson();
+
   if (cameraMode === 'fps') {
     fpsCameraState.pos.copy(camera.position);
     fpsCameraState.yaw   = cameraYaw;
@@ -8692,8 +8692,7 @@ function toggleOverhead() {
     canvas.style.cursor = 'default';
     cameraMode = 'overhead';
     document.body.classList.add('overhead');
-    btn.classList.add('active');
-    btn.querySelector('span').textContent = 'Vista FPS';
+    btn.classList.add('active');   // resta accesa finché sei in vista aerea (etichetta fissa "Vista aerea")
     document.getElementById('crosshair').style.display = 'none';
   } else {
     if (orbitControls) { orbitControls.dispose(); orbitControls = null; }
@@ -8708,7 +8707,6 @@ function toggleOverhead() {
     cameraMode = 'fps';
     document.body.classList.remove('overhead');
     btn.classList.remove('active');
-    btn.querySelector('span').textContent = 'Vista aerea';
     document.getElementById('crosshair').style.display = '';
   }
 }
