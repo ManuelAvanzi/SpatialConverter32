@@ -393,6 +393,8 @@
       color: #e7ecf6; border-radius: 10px; padding: 14px 16px; font-size: 15px; display: flex; flex-direction: column;
       align-items: center; gap: 8px; transition: background .15s, border-color .15s; }
     .gp-btn:hover, .gp-btn:focus-visible { background: #243152; border-color: #3a4a72; outline: none; }
+    .gp-av { width: 92px; height: 92px; object-fit: cover; object-position: center top; border-radius: 12px;
+      background: #2a3550; display: block; user-select: none; -webkit-user-drag: none; }
     #gp-exit { margin-top: 14px; width: 100%; min-height: 44px; cursor: pointer; background: transparent;
       border: 1px solid #2a3756; color: #9fb0cc; border-radius: 10px; padding: 10px; font-size: 13px;
       transition: color .15s, border-color .15s; }
@@ -400,6 +402,7 @@
     @media (max-width: 600px) {
       #gp-card { width: 88vw; padding: 20px 16px; }
       .gp-btn { min-height: 56px; font-size: 16px; }
+      .gp-av { width: 84px; height: 84px; }
     }
 
     /* Quest checklist runtime (play + anteprima editor) — in basso a sinistra */
@@ -1166,8 +1169,8 @@
     <div id="gp-card">
       <div class="gp-title">Scegli il tuo avatar</div>
       <div id="gp-row">
-        <button id="gp-uomo" class="gp-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>Uomo</button>
-        <button id="gp-donna" class="gp-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M12 11v9M9 17h6"/></svg>Donna</button>
+        <button id="gp-uomo" class="gp-btn"><img class="gp-av" src="avatar/jim.png" alt="Jim" draggable="false">Jim</button>
+        <button id="gp-donna" class="gp-btn"><img class="gp-av" src="avatar/pam.png" alt="Pam" draggable="false">Pam</button>
       </div>
       <button id="gp-exit" style="display:none">Esci dalla terza persona</button>
     </div>
@@ -3651,6 +3654,7 @@ const _tpPrevHead = new THREE.Vector3();
 const _tpFwd = new THREE.Vector3();
 const _tpRay = new THREE.Raycaster();
 let _tpYaw = 0;
+let _tpDist = 3.4;   // distanza follow-cam dall'avatar (zoom con la rotella, 1.4–5)
 
 // (Rimossi i colori avatar: gli avatar Avaturn sono interamente texturizzati,
 //  la tinta runtime non si applicava — vedi sezione editor rimossa.)
@@ -3779,7 +3783,7 @@ function updateThirdPerson(dt) {
 
   // Follow-cam dietro la testa, con anti-muro (raycast all'indietro)
   camera.getWorldDirection(_tpFwd);
-  let dist = 3.4;
+  let dist = _tpDist;
   if (collidableMeshes.length) {
     _tpRay.set(head, _tpFwd.clone().negate());
     _tpRay.near = 0; _tpRay.far = dist + 0.3;
@@ -5456,6 +5460,13 @@ async function init() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     if (_composer) _composer.setSize(window.innerWidth, window.innerHeight);
   });
+
+  // Rotella del mouse = zoom in/out dell'avatar (solo in terza persona; in vista aerea zooma l'orbit)
+  window.addEventListener('wheel', e => {
+    if (!thirdPerson || cameraMode !== 'fps' || renderer.xr.isPresenting) return;
+    e.preventDefault();
+    _tpDist = Math.min(5, Math.max(1.4, _tpDist + Math.sign(e.deltaY) * 0.4));
+  }, { passive: false });
 
   // WebXR VR
   await setupVR();
