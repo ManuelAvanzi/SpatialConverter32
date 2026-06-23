@@ -137,15 +137,8 @@ export function createScene(ctx) {
   const entrances = [{ position: [0, 0, 17], yaw: 0, radius: 1.5 }];   // a z=+17, yaw 0 = guarda verso -z, cioè il sistema al centro
   const colliders = [floor];
 
-  // — Menu VR (opzionale, protetto): innocuo se l'host non lo rende ----------
-  if (ctx.ui && ctx.ui.setMenu) {
-    ctx.ui.setMenu({
-      title: 'Mini Sistema Solare',
-      subtitle: 'Regola velocità, numero di pianeti e dimensione dal pannello',
-      buttons: [], active: () => 0,
-      body: () => ({ titolo: 'Sistema Solare', descr: 'Cammina attorno e osserva le orbite.', dati: numPianeti + ' pianeti' })
-    });
-  }
+  // (Niente UI custom: i parametri regolabili sono i `settings` del manifest,
+  //  resi automaticamente dall'editor. Per UI 3D oltre i settings → §7.5 del contratto.)
 
   // — Pulizia ----------------------------------------------------------------
   function dispose() {
