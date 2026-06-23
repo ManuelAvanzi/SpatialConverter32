@@ -6205,7 +6205,7 @@ async function loadCustomBundle() {
     manifest = await r.json();
   } catch (e) { console.error('Bundle custom: project.json non leggibile', e); showNotification('Progetto custom non disponibile'); return; }
   const ok = await runCustomBundle({ manifest, base, resolve: rel => base + String(rel).replace(/^\.?\//, ''), entryUrl: base + (manifest.entry || 'entry.js') });
-  if (ok) _hideLoaderSoon();
+  if (ok) { _hideLoaderSoon(); if (EDIT_MODE && cameraMode === 'fps') toggleOverhead(); }   // in editor parti dall'alto (come i progetti standard)
 }
 
 // Sorgente: uno .zip scelto dall'utente nell'editor → eseguito SUBITO via blob URL (no server).
@@ -6233,6 +6233,7 @@ async function loadCustomZip(file) {
   if (!ok) return;
   _hideLoaderSoon();
   showNotification('Progetto custom caricato ✓');
+  if (EDIT_MODE && cameraMode === 'fps') toggleOverhead();   // vista dall'alto per editare
   // Persisti sul progetto corrente (così resta al reload e si può pubblicare)
   if (PROJECT_SLUG) { uploadCustomToProject(zip).then(() => showNotification('Bundle salvato nel progetto')).catch(e => { console.warn('upload bundle custom', e); showNotification('Caricato qui, ma salvataggio sul server non riuscito'); }); }
 }
@@ -8948,9 +8949,19 @@ function toggleOverhead() {
     fpsCameraState.yaw   = cameraYaw;
     fpsCameraState.pitch = cameraPitch;
 
-    // Usa il centro degli interactable come target (ignora bounding box del territorio)
-    const center = getSceneActionCenter();
-    const maxDim = 80;   // dimensione approssimativa del cantiere in unità world
+    // Target/inquadratura. Per i progetti CUSTOM usa l'AREA CAMMINABILE (collider + oggetti editabili):
+    // lo skybox/le stelle del bundle gonfierebbero il bounding box e manderebbero la camera fuori scena.
+    let center, maxDim;
+    if (_customApi) {
+      const box = new THREE.Box3();
+      for (const m of collidableMeshes) box.expandByObject(m);
+      for (const ed of _customEditables) if (ed.object) box.expandByObject(ed.object);
+      if (!box.isEmpty()) { center = box.getCenter(new THREE.Vector3()); maxDim = Math.max(10, box.getSize(new THREE.Vector3()).length() * 0.6); }
+      else { center = new THREE.Vector3(0, 2, 0); maxDim = 30; }
+    } else {
+      center = getSceneActionCenter();   // cantiere/nativi: centro degli interactable
+      maxDim = 80;
+    }
 
     orbitControls = new OrbitControls(camera, canvas);
     orbitControls.target.copy(center);
