@@ -9245,6 +9245,33 @@ function updateSceneBoundingBox() {
   if (!box.isEmpty()) sceneBoundingBox = box;
 }
 
+// Box d'inquadratura "robusto" per un progetto custom (vista aerea dell'editor):
+// raccoglie i figli top-level del root + gli editable + i collider, ed ESCLUDE
+//  · i mesh giganti (mare/sfondo: diagonale > 3000),
+//  · i pavimenti/moli enormi e PIATTI (gonfiano il box ma non sono il contenuto visivo),
+//  · gli OUTLIER lontani (centro oltre 4× la distanza mediana dal centro mediano).
+// Così la vista inquadra il contenuto vero (gru/navi/strutture) e non l'intero molo o un oggetto sperduto.
+function customContentBox() {
+  const items = [];
+  const _s = new THREE.Vector3();
+  const add = o => { if (!o) return; const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return; items.push({ b, c: b.getCenter(new THREE.Vector3()), diag: b.getSize(new THREE.Vector3()).length() }); };
+  if (_customApi && _customApi.root) _customApi.root.children.forEach(add);
+  for (const ed of _customEditables) if (ed.object) add(ed.object);
+  for (const m of collidableMeshes) add(m);
+  if (!items.length) return null;
+  const med = key => { const v = items.map(i => i.c[key]).sort((a, b) => a - b); return v[v.length >> 1]; };
+  const mc = new THREE.Vector3(med('x'), med('y'), med('z'));
+  const medDist = items.map(i => i.c.distanceTo(mc)).sort((a, b) => a - b)[items.length >> 1] || 1;
+  const box = new THREE.Box3();
+  for (const i of items) {
+    if (i.diag > 3000) continue;                                   // mesh gigante (mare/sfondo)
+    i.b.getSize(_s); const foot = Math.max(_s.x, _s.z);
+    if (foot > 300 && _s.y < foot * 0.06) continue;                // pavimento/molo enorme e piatto
+    if (i.c.distanceTo(mc) > Math.max(80, medDist * 4)) continue;  // outlier lontano
+    box.union(i.b);
+  }
+  return box.isEmpty() ? null : box;
+}
 function toggleOverhead() {
   const btn = document.getElementById('btn-overhead');
   const canvas = renderer.domElement;
@@ -9261,10 +9288,8 @@ function toggleOverhead() {
     // lo skybox/le stelle del bundle gonfierebbero il bounding box e manderebbero la camera fuori scena.
     let center, maxDim;
     if (_customApi) {
-      const box = new THREE.Box3();
-      for (const m of collidableMeshes) box.expandByObject(m);
-      for (const ed of _customEditables) if (ed.object) box.expandByObject(ed.object);
-      if (!box.isEmpty()) { center = box.getCenter(new THREE.Vector3()); maxDim = Math.max(10, box.getSize(new THREE.Vector3()).length() * 0.6); }
+      const box = customContentBox();
+      if (box) { center = box.getCenter(new THREE.Vector3()); maxDim = Math.max(10, box.getSize(new THREE.Vector3()).length() * 0.42); }
       else { center = new THREE.Vector3(0, 2, 0); maxDim = 30; }
     } else {
       center = getSceneActionCenter();   // cantiere/nativi: centro degli interactable
@@ -9287,7 +9312,7 @@ function toggleOverhead() {
     // Vista dall'alto leggermente inclinata. Per i progetti CUSTOM l'angolo è più ripido
     // (meno cielo, scena ben inquadrata); per i nativi (cantiere) resta a ~45°.
     const dist = maxDim * 0.9;
-    const elev = _customApi ? 0.96 : 0.7, depth = _customApi ? 0.26 : 0.7;   // custom ≈75° (quasi dall'alto): inquadra la scena, poco sfondo
+    const elev = _customApi ? 0.87 : 0.7, depth = _customApi ? 0.50 : 0.7;   // custom ≈60°: inquadra strutture/gru con un po' di prospettiva (non troppo dall'alto)
     camera.position.set(center.x, center.y + dist * elev, center.z + dist * depth);
     orbitControls.update();
 
