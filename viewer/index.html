@@ -6584,8 +6584,11 @@ async function loadScene() {
       const _cb = customContentBox();
       if (_cb) {
         const _diag = _cb.getSize(new THREE.Vector3()).length();
-        const _wantFar = Math.ceil(_diag * 4);
-        if (_wantFar > camera.far) { camera.far = _wantFar; camera.updateProjectionMatrix(); }
+        const _wantFar = Math.max(camera.far, Math.ceil(_diag * 1.5));   // copre la scena (col margine)
+        // Il near sale col far: la precisione del depth buffer dipende dal RAPPORTO far/near; tenerlo ~5000
+        // (come l'originale 500/0.1) evita lo z-fighting ("facce sovrapposte") che un far grande + near 0.1 causerebbe.
+        const _wantNear = Math.min(0.4, Math.max(camera.near, _wantFar / 5000));
+        if (_wantFar !== camera.far || _wantNear !== camera.near) { camera.far = _wantFar; camera.near = _wantNear; camera.updateProjectionMatrix(); }
         if (scene.fog && scene.fog.isFogExp2) {
           const _maxDens = 0.22 / Math.max(1, _diag * 1.5);   // FogExp2: visibilità ≈ tutta la scena
           if (scene.fog.density > _maxDens) scene.fog.density = _maxDens;
