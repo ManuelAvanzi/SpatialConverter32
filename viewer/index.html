@@ -1084,6 +1084,13 @@
     <div class="sf-hint">La griglia è un riferimento dell'editor: non compare in anteprima né per chi visita la scena pubblicata. Il pavimento è nella lista Oggetti, dove puoi nasconderlo o eliminarlo.</div>
     <label class="set-row"><input type="checkbox" id="set-clicktp"> Click sul terreno = teletrasporto</label>
     <div class="sf-hint">Come in Spatial: clicca un punto con un collider per spostartici. Salvato col progetto.</div>
+    <div class="set-row"><span style="flex:1">Visuale di default</span>
+      <select id="set-defview" class="ia-anim" style="flex:0 0 130px">
+        <option value="fps">Prima persona</option>
+        <option value="third">Terza persona</option>
+        <option value="overhead">Vista aerea</option>
+      </select></div>
+    <div class="sf-hint">La visuale con cui si apre il progetto per chi lo visita (pubblicato). In editor parti sempre dall'alto. Salvato col progetto.</div>
     <label class="set-row"><input type="checkbox" id="set-wireframe"> Wireframe dei modelli</label>
     <label class="set-row"><input type="checkbox" id="set-vitals" checked> Pannello Scene Vitals</label>
     <label class="set-row"><input type="checkbox" id="set-guide"> Guida ai parametri</label>
@@ -1636,6 +1643,7 @@ let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salv
 const CARRARO_LOGO_HTML = '<img class="ld-carraro-img" src="carrarolab.webp" alt="CarraroLAB — innovation design">';
 let _emptyScene = false;      // true se è una scena vuota (pavimento placeholder) → fisica con caduta nel vuoto
 let _clickTeleport = false;   // click sul terreno = teletrasporto (stile Spatial), toggle nelle Opzioni
+let _defaultView = 'fps';     // visuale di default del progetto pubblicato: 'fps' | 'third' | 'overhead' (Impostazioni)
 let _fallStartT = 0;          // istante d'inizio caduta nel vuoto (per il respawn a tempo)
 const VOID_FALL_RESPAWN_MS = 7000;   // dopo 7s di caduta → respawn
 let _gridCellSize = 1;        // metratura della cella (1/2/5/10 m)
@@ -2505,10 +2513,11 @@ function togglePreview() {
     if (gizmoTarget) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
     const fab = document.getElementById('add-fab'), menu = document.getElementById('add-menu');
     if (fab) fab.classList.remove('open'); if (menu) menu.classList.remove('open');
-    // entri come un visitatore: PRIMA persona (esci dalla vista dall'alto)
+    // entri come un visitatore: riparti dall'entrance in prima persona…
     if (cameraMode === 'overhead') toggleOverhead();
     if (thirdPerson) toggleThirdPerson();
     applySpawn();   // parti dall'entrance
+    applyDefaultView();   // …poi applica la visuale di default del progetto (prima/terza/aerea), come per chi lo visita
   } else {
     // tornando a costruire: rimetti la vista dall'alto da editor
     if (cameraMode === 'fps') toggleOverhead();
@@ -3779,6 +3788,16 @@ function updateAvatarChoiceUI(){
 }
 // "Terza persona" entra/esce DIRETTAMENTE con l'avatar scelto (di base maschio "Jim"); la scelta è nelle Impostazioni.
 function onCameraBtn(){ toggleThirdPerson(); }
+// Visuale di default del progetto (Impostazioni → "Visuale di default") all'apertura per chi VISITA/anteprima.
+// In editing si parte sempre dall'alto; in VR la visuale resta in prima persona.
+function applyDefaultView(){
+  if (EDIT_MODE && !_previewMode) return;
+  if (renderer.xr.isPresenting) return;
+  // anteprima (editor): valore LIVE del select; visitatore (pubblicato): valore SALVATO nel config
+  const v = _previewMode ? _defaultView : ((SCENE_CONFIG.settings || {}).defaultView || 'fps');
+  if (v === 'third') { if (!thirdPerson) toggleThirdPerson(); }
+  else if (v === 'overhead') { if (cameraMode !== 'overhead') toggleOverhead(); }
+}
 
 function updateThirdPerson(dt) {
   const active = thirdPerson && cameraMode === 'fps' && !renderer.xr.isPresenting;
@@ -5762,6 +5781,10 @@ async function init() {
   _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
   _ctpCb.checked = _clickTeleport;
   _ctpCb.addEventListener('change', () => { _clickTeleport = _ctpCb.checked; });
+  // Visuale di default del progetto pubblicato (prima/terza/aerea)
+  _defaultView = (SCENE_CONFIG.settings || {}).defaultView || 'fps';
+  const _dvSel = document.getElementById('set-defview');
+  if (_dvSel) { _dvSel.value = _defaultView; _dvSel.addEventListener('change', () => { _defaultView = _dvSel.value; markDirty(); }); }
   const _gridSizeSel = document.getElementById('set-grid-size');
   _gridSizeSel.value = String((SCENE_CONFIG.settings || {}).gridSize || 1);
   _gridSizeSel.addEventListener('change', () => {
@@ -5956,6 +5979,9 @@ async function init() {
 
   // Carica scena
   await loadScene();
+
+  // Visuale di default per chi visita il progetto pubblicato (prima/terza/aerea); no-op in editing
+  try { applyDefaultView(); } catch (e) { console.warn('applyDefaultView', e); }
 
   // Avvia render loop
   renderer.setAnimationLoop(animate);
@@ -8368,7 +8394,7 @@ function buildSceneConfigObject() {
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
     description:    _sceneDesc || undefined,
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, partnerLogo: _partnerLogo || undefined },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, defaultView: _defaultView, partnerLogo: _partnerLogo || undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
     ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
         // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
@@ -8422,6 +8448,8 @@ function applySceneConfig(cfg) {
   _gridShown = s.grid !== false; applyGridVisibility();
   const _gcb = document.getElementById('set-grid'); if (_gcb) _gcb.checked = _gridShown;
   _clickTeleport = !!s.clickTeleport;
+  _defaultView = s.defaultView || 'fps';
+  const _dvb = document.getElementById('set-defview'); if (_dvb) _dvb.value = _defaultView;
   // 12) outliner + spawn + dirty
   if (typeof scheduleExtras === 'function') scheduleExtras();
   if (cfg.entrances && cfg.entrances.length) applySpawn();
