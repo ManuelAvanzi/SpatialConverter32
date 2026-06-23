@@ -405,6 +405,10 @@
       .gp-av { width: 84px; height: 84px; }
     }
 
+    /* Pannello "Parametri" di un progetto custom: nascosto in PURO editor (la sidebar attiva lo
+       coprirebbe); visibile in play e in anteprima (dove la sidebar è nascosta/oscurata). */
+    body:not(.play-mode):not(.preview-mode) #custom-params { display: none !important; }
+
     /* Quest checklist runtime (play + anteprima editor) — in basso a sinistra */
     #quest-checklist { position: fixed; left: 16px; bottom: 16px; width: 290px; z-index: 47; color: #eef2f8; display: none;
       background: linear-gradient(180deg, rgba(18,24,34,.92), rgba(12,16,24,.92)); backdrop-filter: blur(12px);
@@ -1118,6 +1122,8 @@
     <div class="set-group collapsed" id="lg-custom">
       <div class="set-group-head" id="lg-custom-head">Progetto custom<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
       <div class="set-group-body">
+        <a class="export-cfg-btn" href="sdk-custom.md" download="SDK-MetaReality-custom.md" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica l'SDK per Claude (.md)</a>
+        <div class="sf-hint">Le istruzioni per costruire un progetto custom: scarica questo file, dallo a una sessione Claude e chiedi di crearti il progetto. Poi carica qui sotto lo .zip risultante.</div>
         <button id="set-custom-btn" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Carica progetto custom (.zip)</button>
         <input type="file" id="set-custom-input" accept=".zip,application/zip" style="display:none">
         <div class="sf-hint">Carica un bundle SDK MetaReality (.zip: project.json + entry.js + models/). La scena viene eseguita qui nell'editor standard. Se sei su un progetto del server, il bundle viene anche salvato nel progetto corrente (e si può pubblicare).</div>

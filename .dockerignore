@@ -32,4 +32,5 @@ unity/
 
 # Documentazione/infra
 *.md
+!viewer/sdk-custom.md
 .vscode

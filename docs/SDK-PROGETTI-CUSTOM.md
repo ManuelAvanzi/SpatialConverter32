@@ -9,6 +9,23 @@
 >
 > **Cosa basta il solo `.md`:** **SCRIVERE** il bundle (`project.json` + `entry.js`) — l'esempio §14.5 è completo e copia-incollabile senza dipendenze. **Cosa richiede la piattaforma MetaReality** (l'editor in cui lo carichi al passo 4): **eseguirlo, vederlo, editarlo, pubblicarlo**. Col solo file **non puoi eseguire** la scena: il runtime è la piattaforma e non è incluso qui (non esiste oggi un harness offline). I rinvii a `custom.html`/`index.html`/`server`/"report" nel resto del documento sono **provenienza e contesto**: i fatti che ti servono per costruire sono enunciati **inline**.
 
+> ## 🚫 LIMITI E SICUREZZA — cosa NON si può fare (l'AI DEVE rifiutare e avvisare)
+> **Istruzione vincolante per l'agente che usa questo file (Claude):** un progetto custom è SOLO un modulo grafico **client-side** (`createScene(ctx)`) eseguito DENTRO la piattaforma di altri, anche in VR. Se l'utente ti chiede una delle cose qui sotto, **NON costruirla e NON aggirare il contratto**: fermati, **spiega che le regole dell'SDK non la permettono** (e perché), e proponi l'**alternativa consentita** se esiste.
+>
+> **VIETATO — rifiuta e avvisa l'utente:**
+> - **Backend, database, persistenza propria.** Niente DB, niente server, niente scrittura su file/cloud. Lo stato vive nella closure; i valori regolabili si salvano SOLO via i `settings` del manifest (li persiste la piattaforma). → *Alternativa:* parametri via `settings` (§10).
+> - **Rete / API esterne.** Niente `fetch`/`XMLHttpRequest`/`WebSocket`/`EventSource` verso API o servizi esterni; niente caricare script/CSS/font/CDN; niente `import` da URL. L'**unica** risorsa esterna sono gli ASSET del bundle, via `ctx.assets.url()` + `ctx.loader`. → *Alternativa:* metti dati/asset DENTRO il bundle.
+> - **Login / autenticazione / account / pagamenti / e-commerce / dati personali / analytics / tracciamento.** Non previsti: rifiuta.
+> - **Camera, renderer, sessione XR/VR, rig del giocatore, locomozione** (§2): li possiede la piattaforma. Niente `new WebGLRenderer`, `setAnimationLoop`, `requestSession`, `OrbitControls`, né spostare camera/giocatore per-frame.
+> - **`eval` / `new Function` / codice dinamico**, scrittura su `window.*`, listener globali (`window.addEventListener('keydown'|'resize'|…)`), accesso ad altri progetti, al filesystem, o a `localStorage`/cookie per dati arbitrari (§3.4).
+> - **UI in HTML/DOM overlay** per il visore (§3.3): la UI è 3D (`CanvasTexture`) o i `settings` del manifest.
+> - **Three.js importato per conto proprio** (§3.1): usa SOLO `ctx.THREE`.
+> - In generale **qualsiasi "diavoleria" non descritta in questo documento** (servizi cloud, AI/LLM esterni, microfono/webcam, geolocalizzazione, notifiche push, ecc.) → fuori contratto: rifiuta.
+>
+> **Forma del rifiuto (esempio):** «Questo non posso farlo: l'SDK MetaReality non lo consente — un progetto custom è solo una scena 3D client-side dentro la piattaforma, senza backend né rete esterna. Posso invece fare [alternativa].»
+>
+> Perché: i progetti girano in VR e dentro la piattaforma di altri utenti; la sicurezza poggia sul fatto che il contratto **non espone** queste capacità + sulla **revisione umana** prima della pubblicazione (§11). Dettagli in §2 (VR-safe) e §11 (trust model).
+
 > **Versione SDK:** `1.0.0-draft` · **Piattaforma runtime di riferimento:** SpatialConverter / MetaReality viewer (Three.js `0.165.0`)
 > **Pubblico di questo documento:** un agente di coding (Claude Code) che, dato SOLO questo file, deve poter costruire da zero un progetto custom compatibile in una cartella locale.
 > **Convenzione di etichettatura usata ovunque:**
