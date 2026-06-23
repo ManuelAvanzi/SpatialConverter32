@@ -1532,6 +1532,7 @@ function isEmptyProject() { return !!(PROJECT_SLUG && !(CURRENT_PROJECT && CURRE
 // I file STATICI (environment.glb, manifest.json, Audio/, copertina/) sono SOLO del 32.
 // Li usa solo la modalità statica (/) o il progetto 32 (assetPrefix 'spatial32').
 function usesStatic32() {
+  if (isCustomProject()) return false;   // un progetto custom (anche in ?dev) NON è mai il cantiere statico 32
   return !PROJECT_SLUG || (CURRENT_PROJECT && CURRENT_PROJECT.assetPrefix === 'spatial32');
 }
 
@@ -6399,6 +6400,7 @@ async function addCustomEditable(key) {
   saveCustomEdit(obj);                                     // posa iniziale in transforms[id]
   if (typeof markDirty === 'function') markDirty();
   selectGeneric(obj, label);                              // gizmo subito, per posizionarlo
+  if (typeof scheduleExtras === 'function') scheduleExtras();   // l'oggetto compare nella gerarchia OGGETTI
   showNotification('Aggiunto: ' + label + ' — trascina il gizmo per posizionarlo');
 }
 // Fase C.2: elimina un editable. Se era AGGIUNTO → toglilo da added; se era di DEFAULT → marcalo in removed.
@@ -6413,6 +6415,7 @@ function removeCustomEditable(obj) {
   if (ai >= 0) ce.added.splice(ai, 1);                                          // era aggiunto → semplicemente non ricrearlo
   else { ce.removed = ce.removed || []; if (!ce.removed.includes(id)) ce.removed.push(id); }   // era di default → non ricrearlo al reload
   if (typeof markDirty === 'function') markDirty();
+  if (typeof scheduleExtras === 'function') scheduleExtras();   // aggiorna la gerarchia OGGETTI
   showNotification('Oggetto eliminato');
   return true;
 }
@@ -9135,15 +9138,17 @@ function rebuildModelsList() {
   for (const tr of questTriggers) after(buildExtraRow({ name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) }));
   for (const q of quests) after(buildQuestRow(q));
 
-  // 3) OGGETTI = pavimento + mesh GLB + forme; header a tendina con pulsante ＋ (primitive)
+  // 3) OGGETTI = pavimento + mesh GLB + forme + editabili del bundle custom; header con ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
-  const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0);
+  const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0) + _customEditables.length;
   const headObjs = makeCatHead({ label: `Oggetti (${nObjs})`, key: 'objects', onPlus: openPrimitiveMenu });
   _modelsHeaderEl = headObjs;
   after(headObjs);
   if (_sceneFloor) after(buildFloorRow());
   for (const ch of gltfCharacters) after(buildObjectRow(ch));
   for (const o of shapes) after(buildShapeRow(o));
+  // Oggetti editabili dichiarati dal bundle custom (Fase C/C.2): selezione (gizmo) + Inquadra + elimina
+  for (const ed of _customEditables) if (ed.object) after(buildExtraRow({ name: ed.label || ed.kind || 'Oggetto', icon: SVG_CUBE, color: '#9fe8b6', obj: ed.object, onSelect: () => selectGeneric(ed.object, ed.label || ed.kind), onDelete: () => removeCustomEditable(ed.object) }));
 
   applyCatCollapse(list);
   highlightOutliner(gizmoTarget);
