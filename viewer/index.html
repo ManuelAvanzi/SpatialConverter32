@@ -5842,6 +5842,13 @@ async function init() {
     if (cBtn && cInput) {
       cBtn.addEventListener('click', () => cInput.click());
       cInput.addEventListener('change', () => { const f = cInput.files && cInput.files[0]; if (f) loadCustomZip(f); cInput.value = ''; });
+      // Su un progetto GIÀ custom, lo .zip AGGIORNA il suo bundle (stesso URL): "Aggiorna bundle" è qui,
+      // non più nella scheda della dashboard. Rietichetta pulsante + hint (mantiene l'icona SVG).
+      if (SCENE_CONFIG.custom) {
+        if (cBtn.lastChild && cBtn.lastChild.nodeType === 3) cBtn.lastChild.textContent = 'Aggiorna bundle (.zip)';
+        const hint = cInput.nextElementSibling;
+        if (hint && hint.classList.contains('sf-hint')) hint.textContent = 'Sostituisce il bundle (.zip) di questo progetto custom: viene eseguito subito e salvato sul progetto (stesso URL). Poi pubblica per renderlo live.';
+      }
     }
   }
 
