@@ -405,11 +405,6 @@
       .gp-av { width: 84px; height: 84px; }
     }
 
-    /* Pannello "Parametri" di un progetto custom: nascosto in PURO editor (la sidebar attiva lo
-       coprirebbe); visibile in play e in anteprima (dove la sidebar è nascosta/oscurata). */
-    /* Pannello "Parametri" del progetto custom: è uno strumento d'AUTORE (regola i settings con rebuild) →
-       solo in editor; nascosto in play/anteprima così il visitatore non lo vede né ricostruisce la scena. */
-    body.play-mode #custom-params, body.preview-mode #custom-params { display: none !important; }
 
     /* Quest checklist runtime (play + anteprima editor) — in basso a sinistra */
     #quest-checklist { position: fixed; left: 16px; bottom: 16px; width: 290px; z-index: 47; color: #eef2f8; display: none;
@@ -1129,6 +1124,8 @@
         <button id="set-custom-btn" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Carica progetto custom (.zip)</button>
         <input type="file" id="set-custom-input" accept=".zip,application/zip" style="display:none">
         <div class="sf-hint">Carica un bundle SDK MetaReality (.zip: project.json + entry.js + models/). La scena viene eseguita qui nell'editor standard. Se sei su un progetto del server, il bundle viene anche salvato nel progetto corrente (e si può pubblicare).</div>
+        <!-- Controlli del progetto custom CARICATO: parametri (settings[]) + palette "Aggiungi oggetto". Popolato da renderCustomParams. -->
+        <div id="custom-project-controls"></div>
       </div>
     </div>
   </div>
@@ -1196,11 +1193,6 @@
 <!-- Prompt "ruota il telefono" (solo visitatore su smartphone in verticale) -->
 <div id="rotate-prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div class="rp-t">Ruota il telefono</div><div class="rp-s">Mettilo in orizzontale per un'esperienza migliore.</div><button class="rp-go">Continua comunque</button></div>
 
-<!-- Pannello parametri di un progetto custom (settings del manifest, regolabili a runtime) -->
-<div id="custom-params" style="display:none;position:fixed;left:12px;bottom:152px;z-index:42;width:232px;background:rgba(14,18,26,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;color:#e8edf5;font-family:'Segoe UI',system-ui,sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 28px rgba(0,0,0,.4)">
-  <div id="custom-params-title" style="font-size:13px;font-weight:600;margin-bottom:10px">Parametri</div>
-  <div id="custom-params-body"></div>
-</div>
 
 <!-- Toolbar -->
 <div id="toolbar">
@@ -6425,33 +6417,36 @@ function removeCustomEditable(obj) {
   return true;
 }
 
-// Rende i settings[] del manifest come controlli regolabili; al cambio ricostruisce la scena.
+// Rende i settings[] del manifest + la palette "Aggiungi oggetto" nel tab IMPOSTAZIONI
+// (gruppo "Progetto custom" → #custom-project-controls). Al cambio di un parametro ricostruisce la scena.
 function renderCustomParams(manifest) {
-  const panel = document.getElementById('custom-params'); if (!panel) return;
-  const body = document.getElementById('custom-params-body'), titleEl = document.getElementById('custom-params-title');
+  const host = document.getElementById('custom-project-controls'); if (!host) return;
+  host.innerHTML = '';
   const settings = (manifest && manifest.settings) || [];
   const catalog = (_customApi && Array.isArray(_customApi.addCatalog)) ? _customApi.addCatalog : [];
-  if (!settings.length && !catalog.length) { panel.style.display = 'none'; return; }
-  titleEl.textContent = (manifest.name || 'Progetto') + (settings.length ? ' — parametri' : ' — oggetti');
-  body.innerHTML = '';
+  if (!settings.length && !catalog.length) return;   // nessun controllo per questo progetto
+  const ttl = document.createElement('div');
+  ttl.style.cssText = 'font-size:12px;font-weight:600;color:#cfe0f5;margin:12px 0 8px';
+  ttl.textContent = (manifest.name || 'Progetto') + ' — controlli';
+  host.appendChild(ttl);
   const cur = SCENE_CONFIG.customSettings || (SCENE_CONFIG.customSettings = {});
   for (const s of settings) {
     const val = cur[s.key] ?? s.default, id = 'cp-' + s.key, row = document.createElement('div');
     row.style.cssText = 'margin-bottom:10px';
     if (s.type === 'bool') {
       row.innerHTML = `<label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer"><input type="checkbox" id="${id}" ${val ? 'checked' : ''}> ${s.label || s.key}</label>`;
-      body.appendChild(row);
+      host.appendChild(row);
       row.querySelector('input').addEventListener('change', e => setCustomParam(s.key, e.target.checked));
     } else {
       const min = s.min ?? 0, max = s.max ?? 10, step = s.step ?? (s.type === 'int' ? 1 : 0.1);
       row.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>${s.label || s.key}</span><span id="${id}-v" style="color:#9fb3cc">${val}</span></div><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" style="width:100%">`;
-      body.appendChild(row);
+      host.appendChild(row);
       const inp = row.querySelector('input'), conv = v => s.type === 'int' ? Math.round(+v) : +v;
       inp.addEventListener('input', e => { document.getElementById(id + '-v').textContent = conv(e.target.value); });
       inp.addEventListener('change', e => setCustomParam(s.key, conv(e.target.value)));
     }
   }
-  // Fase C.2: palette "Aggiungi oggetto" (api.addCatalog → createEditable). Solo editor.
+  // Fase C.2: palette "Aggiungi oggetto" (api.addCatalog → createEditable)
   if (catalog.length) {
     const sec = document.createElement('div');
     sec.style.cssText = (settings.length ? 'margin-top:12px;border-top:1px solid rgba(255,255,255,.12);padding-top:10px' : '');
@@ -6467,9 +6462,10 @@ function renderCustomParams(manifest) {
       b.addEventListener('click', () => addCustomEditable(c.key));
       grid.appendChild(b);
     }
-    sec.appendChild(grid); body.appendChild(sec);
+    sec.appendChild(grid); host.appendChild(sec);
   }
-  panel.style.display = 'block';
+  // espandi UNA volta il gruppo "Progetto custom" così i controlli sono subito visibili (poi rispetta l'utente)
+  if (!renderCustomParams._expanded) { const grp = document.getElementById('lg-custom'); if (grp) grp.classList.remove('collapsed'); renderCustomParams._expanded = true; }
 }
 function setCustomParam(key, value) {
   if (!SCENE_CONFIG.customSettings) SCENE_CONFIG.customSettings = {};
