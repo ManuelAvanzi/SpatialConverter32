@@ -9799,7 +9799,14 @@ function animate(timestamp, frame) {
     try { _customApi.update(_customTime.dt, t); } catch (e) { if (!_customErrLogged) { console.error('custom update:', e); _customErrLogged = true; } }
   }
   if (_waterMesh && _waterMesh.parent) _waterMesh.material.uniforms['time'].value += delta * _seaSpeed;   // onde del mare
-  if (_sky && _skyOn) camera.getWorldPosition(_sky.position);   // il cielo segue la camera → appare infinito, sempre dentro il far plane
+  if (_sky && _skyOn) {   // il cielo segue la camera → appare infinito, sempre dentro il far plane
+    camera.getWorldPosition(_sky.position);
+    // …e SCALA col far: con scene/mari grandi una cupola fissa piccola (450, tarata sul vecchio far=500) veniva
+    // RIFLESSA dal mare solo per un pezzo bordato → "quadrato azzurro" sull'acqua. Scalandola ~al far il riflesso
+    // copre tutta l'acqua visibile e il bordo sparisce; resta comunque dentro il far plane (0.9·far).
+    const _ss = Math.max(450, camera.far * 0.9);
+    if (Math.abs(_sky.scale.x - _ss) > 1) _sky.scale.setScalar(_ss);
+  }
   if (_sunSprite) _sunSprite.visible = !inPlay() && !_skyOn;    // disco del sole: solo in editor e senza cielo realistico
 
   // OrbitControls (vista aerea)
