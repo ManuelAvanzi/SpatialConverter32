@@ -4258,6 +4258,161 @@ function renderQuizVrPanel() {
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   _uiVrCommit();
 }
+// Menu del progetto CUSTOM in 3D (ctx.ui.setMenu): titolo, pulsanti (es. le 8 fasi del porto),
+// corpo dinamico, controlli play/velocità, azioni/teletrasporti. Stessa meccanica zone+raggio del
+// resto del sistema _uiVr → il grilletto (onVRInteract→pickUiVrZone) attiva i callback dello spec.
+// Lo spec è di un bundle di terze parti: ogni callback è protetto da try/catch.
+function renderCustomVrPanel() {
+  const spec = _customMenu; if (!spec) return;
+  ensureUiVrPanel();
+  const ctx = _uiVr.ctx;
+  _uiVr.mode = 'custom'; _uiVr.zones = [];
+  _uiVrBg(ctx);
+  const safe = (fn, d) => { try { return fn ? fn() : d; } catch { return d; } };
+
+  // — Header: titolo + sottotitolo + chiudi
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 38px Segoe UI, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  let title = spec.title || 'Menu';
+  while (ctx.measureText(title).width > UIVR_W - 180 && title.length > 4) title = title.slice(0, -2);
+  ctx.fillText(title, 36, 58);
+  if (spec.subtitle) {
+    ctx.fillStyle = '#8ea0b8'; ctx.font = '20px Segoe UI, sans-serif';
+    let sub = spec.subtitle;
+    while (ctx.measureText(sub).width > UIVR_W - 180 && sub.length > 4) sub = sub.slice(0, -2);
+    ctx.fillText(sub, 36, 88);
+  }
+  _uiVrCloseButton(ctx, () => hideUiVrPanel('custom'));
+
+  const colX = 36, colW = 470;                          // colonna SX: pulsanti + controlli
+  const rcolX = 540, rcolW = UIVR_W - rcolX - 36;       // colonna DX: corpo dinamico
+  let y = 124;
+
+  // — Pulsanti (es. fasi) in griglia 2 colonne; evidenzia l'attivo (spec.active())
+  if (Array.isArray(spec.buttons) && spec.buttons.length) {
+    const active = safe(spec.active, -1);
+    const cols = 2, bgap = 12, bw = (colW - bgap) / cols, bh = 50;
+    spec.buttons.forEach((b, i) => {
+      const cx = colX + (i % cols) * (bw + bgap);
+      const cy = y + Math.floor(i / cols) * (bh + bgap);
+      const on = i === active;
+      ctx.fillStyle = on ? 'rgba(74,158,255,0.30)' : 'rgba(255,255,255,0.06)';
+      _roundRect(ctx, cx, cy, bw, bh, 12); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = on ? 'rgba(74,158,255,0.7)' : 'rgba(255,255,255,0.14)'; ctx.stroke();
+      ctx.fillStyle = on ? '#cfe6ff' : '#e8edf5'; ctx.font = (on ? 'bold ' : '') + '21px Segoe UI, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      let lab = b.label || ('#' + (i + 1));
+      while (ctx.measureText(lab).width > bw - 18 && lab.length > 3) lab = lab.slice(0, -2);
+      ctx.fillText(lab, cx + bw / 2, cy + bh / 2);
+      _uiVr.zones.push({ x: cx, y: cy, w: bw, h: bh, cb: () => { try { b.onSelect && b.onSelect(); } catch {} } });
+    });
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    y += Math.ceil(spec.buttons.length / cols) * (bh + bgap) + 10;
+  }
+
+  // — Controlli: play/pausa, ricomincia, velocità (−/valore/+, niente slider su canvas)
+  if (spec.controls) {
+    const c = spec.controls, playing = safe(c.playing, false), bh = 54;
+    let bx = colX;
+    const ctlBtn = (label, w, cb, accent) => {
+      ctx.fillStyle = accent ? 'rgba(74,158,255,0.22)' : 'rgba(255,255,255,0.08)';
+      _roundRect(ctx, bx, y, w, bh, 12); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = accent ? 'rgba(74,158,255,0.6)' : 'rgba(255,255,255,0.18)'; ctx.stroke();
+      ctx.fillStyle = '#e8edf5'; ctx.font = 'bold 21px Segoe UI, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, bx + w / 2, y + bh / 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      _uiVr.zones.push({ x: bx, y, w, h: bh, cb }); bx += w + 12;
+    };
+    if (c.onToggle) ctlBtn(playing ? '⏸ Pausa' : '▶ Riprendi', 156, () => { try { c.onToggle(); } catch {} }, true);
+    if (c.onRestart) ctlBtn('↻ Ricomincia', 170, () => { try { c.onRestart(); } catch {} });
+    y += bh + 14;
+    if (c.speed && c.speed.get) {
+      const sp = safe(c.speed.get, 1), step = c.speed.step || 0.1, mn = c.speed.min != null ? c.speed.min : 0, mx = c.speed.max != null ? c.speed.max : 3;
+      const setSp = v => { try { c.speed.onChange(Math.max(mn, Math.min(mx, +v.toFixed(2)))); } catch {} };
+      ctx.fillStyle = '#8ea0b8'; ctx.font = '20px Segoe UI, sans-serif'; ctx.fillText('Velocità', colX, y + 34);
+      const stepBtn = (label, sx, d) => {
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; _roundRect(ctx, sx, y, 50, 50, 12); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 30px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, sx + 25, y + 26); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        _uiVr.zones.push({ x: sx, y, w: 50, h: 50, cb: () => setSp(sp + d) });
+      };
+      stepBtn('−', colX + 150, -step);
+      ctx.fillStyle = '#cfe6ff'; ctx.font = 'bold 26px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(sp.toFixed(1) + '×', colX + 250, y + 25); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      stepBtn('+', colX + 300, step);
+      y += 60;
+    }
+  }
+
+  // — Corpo dinamico (colonna DX): titolo, descrizione, figure/dati (chip), stato
+  if (spec.body) {
+    const body = safe(spec.body, {}) || {};
+    let by = 124;
+    if (body.titolo) {
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 27px Segoe UI, sans-serif';
+      for (const ln of _wrapLines(ctx, body.titolo, rcolW)) { ctx.fillText(ln, rcolX, by); by += 33; } by += 6;
+    }
+    if (body.descr) {
+      ctx.fillStyle = '#cdd8e6'; ctx.font = '21px Segoe UI, sans-serif';
+      for (const ln of _wrapLines(ctx, body.descr, rcolW).slice(0, 8)) { ctx.fillText(ln, rcolX, by); by += 28; } by += 8;
+    }
+    const chips = (arr, bg, fg) => {
+      if (!Array.isArray(arr) || !arr.length) return;
+      let cx = rcolX; ctx.font = '19px Segoe UI, sans-serif';
+      for (const t of arr.map(String)) {
+        const w = ctx.measureText(t).width + 24;
+        if (cx + w > rcolX + rcolW) { cx = rcolX; by += 38; }
+        ctx.fillStyle = bg; _roundRect(ctx, cx, by, w, 30, 8); ctx.fill();
+        ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.fillText(t, cx + 12, by + 16); ctx.textBaseline = 'alphabetic';
+        cx += w + 8;
+      }
+      by += 44;
+    };
+    chips(body.figure, 'rgba(74,158,255,0.18)', '#cfe6ff');
+    chips(body.dati, 'rgba(120,200,120,0.16)', '#cfeacf');
+    if (body.stato) {
+      ctx.fillStyle = '#9fb0c4'; ctx.font = 'italic 20px Segoe UI, sans-serif';
+      for (const ln of _wrapLines(ctx, body.stato, rcolW)) { ctx.fillText(ln, rcolX, by); by += 26; }
+    }
+  }
+
+  // — Azioni (es. teletrasporti panoramici) in fondo, su una riga
+  if (Array.isArray(spec.actions) && spec.actions.length) {
+    const bh = 52, agap = 12, n = spec.actions.length, aw = (UIVR_W - 72 - agap * (n - 1)) / n;
+    let ax = 36; const ay = UIVR_H - bh - 22;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    spec.actions.forEach(a => {
+      ctx.fillStyle = 'rgba(180,140,255,0.18)'; _roundRect(ctx, ax, ay, aw, bh, 12); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(180,140,255,0.5)'; ctx.stroke();
+      ctx.fillStyle = '#e3d2ff'; ctx.font = 'bold 20px Segoe UI, sans-serif';
+      let lab = a.label || 'Vai';
+      while (ctx.measureText(lab).width > aw - 18 && lab.length > 3) lab = lab.slice(0, -2);
+      ctx.fillText(lab, ax + aw / 2, ay + bh / 2);
+      _uiVr.zones.push({ x: ax, y: ay, w: aw, h: bh, cb: () => { try { a.onSelect && a.onSelect(); } catch {} } });
+      ax += aw + agap;
+    });
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  _uiVrCommit();
+}
+// ctx.input.onButton: i bundle custom registrano callback sui tasti del controller VR.
+// Mappa nome→(mano, indice gamepad) su tasti LIBERI (X sx=toggle menu, A dx=salto sono già usati).
+const _CUSTOM_BTN_MAP = { menu: ['right', 5], primary: ['left', 5], secondary: ['right', 4] };
+const _customBtnPrev = {};
+function pollCustomButtons() {
+  if (!_customButtons || !Object.keys(_customButtons).length) return;
+  const session = renderer.xr.getSession(); if (!session) return;
+  for (const src of session.inputSources) {
+    if (!src.gamepad) continue;
+    for (const name in _CUSTOM_BTN_MAP) {
+      const map = _CUSTOM_BTN_MAP[name]; if (src.handedness !== map[0]) continue;
+      const b = src.gamepad.buttons[map[1]]; const pressed = !!(b && b.pressed);
+      if (pressed && !_customBtnPrev[name]) { const cbs = _customButtons[name]; if (cbs) for (const cb of cbs.slice()) { try { cb(); } catch {} } }
+      _customBtnPrev[name] = pressed;
+    }
+  }
+}
 // Il raggio del controller colpisce il pannello? Ritorna {zone} (zone:null = pannello
 // colpito ma fuori dai bottoni: il click NON deve passare al mondo dietro).
 function pickUiVrZone(ctrl) {
@@ -4282,6 +4437,10 @@ function vrUiButtons() {
       const pressed = b ? b.pressed : false;
       if (pressed && !_vrXPrev) {
         if (_uq.quiz) closeQuiz();
+        else if (_customMenu) {   // progetto custom: X apre/chiude il menu del progetto (es. 8 fasi del porto)
+          if (_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'custom') hideUiVrPanel('custom');
+          else { placeUiVrPanel(); renderCustomVrPanel(); }
+        }
         else if (_levels.length) openLevelsPanel(!(_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'levels'));
       }
       _vrXPrev = pressed;
@@ -4292,6 +4451,7 @@ function vrUiButtons() {
 // Rientro in XR con quiz/pannello già aperti dal desktop: ripristina il pannello 3D
 function restoreUiVrPanel() {
   if (_uq.quiz) { placeUiVrPanel(); renderQuizVrPanel(); }
+  else if (_customMenu) { placeUiVrPanel(); renderCustomVrPanel(); }   // progetto custom: mostra il menu del progetto all'ingresso in VR
   else {
     const p = document.getElementById('levels-panel');
     if (p && p.classList.contains('open')) { placeUiVrPanel(); renderLevelsVrPanel(); }
@@ -6038,6 +6198,7 @@ function teleportPlayerTo(x, groundY, z) {
 // non dati. L'editor standard lo carica ed esegue qui, riusando scena/camera/luci/
 // fisica/loader già presenti (niente più custom.html separato — unificazione, Fase A).
 let _customApi = null, _customCtx = null, _customErrLogged = false, _customMenu = null, _customSource = null, _customParamsTimer = null, _customEditables = [];
+let _customButtons = {};   // ctx.input.onButton: nome-tasto → [callback] (vedi _CUSTOM_BTN_MAP/pollCustomButtons)
 const _customTime = { dt: 0, elapsed: 0, frame: 0 };
 const _customGltfLoader = new GLTFLoader();
 
@@ -6073,10 +6234,14 @@ function makeCustomCtx(resolve, base, manifest) {
         velocityY = 0; isOnGround = true; _fallStartT = 0;
       }
     },
-    input: { onButton: () => () => {} },                                       // tasti/VR: fase successiva → no-op sicuro
+    input: { onButton: (button, cb) => {                                        // tasti del controller VR (vedi _CUSTOM_BTN_MAP)
+      if (typeof cb !== 'function' || !button) return () => {};
+      (_customButtons[button] = _customButtons[button] || []).push(cb);
+      return () => { const a = _customButtons[button]; const i = a ? a.indexOf(cb) : -1; if (i >= 0) a.splice(i, 1); };   // unsubscribe
+    } },
     get editing() { return !!EDIT_MODE && !_previewMode; },
     settings: Object.assign(_defs, SCENE_CONFIG.customSettings || {}),         // default + override salvati
-    ui: { setMenu: spec => { _customMenu = spec; } },                          // menu VR: fase successiva (memorizza la spec)
+    ui: { setMenu: spec => { _customMenu = spec || null; if (renderer.xr.isPresenting && _uiVr.mode === 'custom' && _uiVr.mesh && _uiVr.mesh.visible) { try { renderCustomVrPanel(); } catch {} } } },   // menu VR del progetto: reso da renderCustomVrPanel (sistema _uiVr)
     events: (() => { const h = {}; return { on(e, cb) { (h[e] || (h[e] = [])).push(cb); }, emit(e, d) { (h[e] || []).forEach(cb => { try { cb(d); } catch {} }); } }; })(),
     log: (...a) => console.log('[custom]', ...a)
   };
@@ -6101,6 +6266,9 @@ async function runCustomBundle(src) {
     if (_customApi.root) scene.remove(_customApi.root);
     if (Array.isArray(_customApi.colliders)) for (const m of _customApi.colliders) { const i = collidableMeshes.indexOf(m); if (i >= 0) collidableMeshes.splice(i, 1); }
     _customApi = null; _customErrLogged = false;
+    // reset menu VR + callback tasti del vecchio bundle (il nuovo createScene li ri-registra se vuole)
+    _customMenu = null; _customButtons = {};
+    try { hideUiVrPanel('custom'); } catch {}
   }
   _customCtx = makeCustomCtx(src.resolve, src.base || '', src.manifest);
   let api;
@@ -9480,7 +9648,9 @@ function animate(timestamp, frame) {
   // Locomozione VR (rig: stick sx muovi, stick dx snap-turn, A salta, grip teleport)
   if (renderer.xr.isPresenting) {
     vrLocomotion(delta); updateVrTeleportArc();
-    vrUiButtons();   // X (sx) = apri/chiudi pannello Simulazioni
+    vrUiButtons();   // X (sx) = apri/chiudi pannello (Simulazioni o menu del progetto custom)
+    pollCustomButtons();   // tasti controller → ctx.input.onButton (progetti custom)
+    if (_uiVr.mode === 'custom' && _uiVr.mesh && _uiVr.mesh.visible) renderCustomVrPanel();   // corpo dinamico (fase/stato/velocità): ridisegna ogni frame
     if (_uiVrRestoreFrames > 0 && --_uiVrRestoreFrames === 0) restoreUiVrPanel();
   }
 
