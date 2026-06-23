@@ -6286,7 +6286,7 @@ async function runCustomBundle(src) {
   if (api.background != null) scene.background = new THREE.Color(api.background);
   if (Array.isArray(api.colliders)) for (const m of api.colliders) { if (m && !collidableMeshes.includes(m)) collidableMeshes.push(m); }
   _customEditables = Array.isArray(api.editables) ? api.editables : [];
-  applyCustomEdits();   // riapplica le pose salvate degli oggetti editabili
+  await applyCustomEdits();   // ricrea gli aggiunti, rimuove gli eliminati, riapplica le pose
   _emptyScene = false;
 
   // spawn: customSpawn salvato → entrata dichiarata dal bundle
@@ -6327,9 +6327,33 @@ function migrateCustomEnv() {
 }
 
 // ── Fase C: editing degli oggetti dichiarati editabili dal bundle (api.editables) ──
-// Riapplica le pose salvate (sceneConfig.customEdits) dopo ogni build.
-function applyCustomEdits() {
-  const t = (SCENE_CONFIG.customEdits && SCENE_CONFIG.customEdits.transforms) || {};
+// Riapplica le modifiche d'editor (sceneConfig.customEdits) dopo ogni build:
+//  1) ricrea le istanze AGGIUNTE dalla palette (added) via api.createEditable,
+//  2) rimuove gli editable di default ELIMINATI (removed),
+//  3) riapplica le pose salvate (transforms). Così le sistemazioni sopravvivono al rebuild.
+async function applyCustomEdits() {
+  const ce = SCENE_CONFIG.customEdits || {};
+  // 1) istanze aggiunte dall'editor (Fase C.2)
+  if (Array.isArray(ce.added) && _customApi && typeof _customApi.createEditable === 'function') {
+    for (const a of ce.added) {
+      if (!a || !a.key || !a.id) continue;
+      if (_customEditables.some(e => e.id === a.id)) continue;   // già presente (idempotente)
+      try {
+        const obj = await _customApi.createEditable(a.key); if (!obj) continue;
+        obj.userData.editId = a.id;
+        (_customApi.root || scene).add(obj);
+        _customEditables.push({ id: a.id, object: obj, label: a.label || a.key, kind: a.key });
+      } catch (e) { console.warn('createEditable (added)', a, e); }
+    }
+  }
+  // 2) editable di default eliminati dall'editor
+  const rem = Array.isArray(ce.removed) ? ce.removed : [];
+  if (rem.length) for (let i = _customEditables.length - 1; i >= 0; i--) {
+    const ed = _customEditables[i];
+    if (rem.includes(ed.id)) { if (ed.object) ed.object.removeFromParent(); _customEditables.splice(i, 1); }
+  }
+  // 3) pose salvate (default + aggiunti)
+  const t = ce.transforms || {};
   for (const ed of _customEditables) {
     const s = t[ed.id]; if (!s || !ed.object) continue;
     if (s.p) ed.object.position.set(s.p[0], s.p[1], s.p[2]);
@@ -6365,14 +6389,50 @@ function saveCustomEdit(obj) {
     s: [r3(obj.scale.x), r3(obj.scale.y), r3(obj.scale.z)]
   };
 }
+// Fase C.2: crea una NUOVA istanza da api.addCatalog/createEditable, la registra come editable,
+// la persiste in customEdits.added e la seleziona col gizmo per posizionarla.
+async function addCustomEditable(key) {
+  if (!_customApi || typeof _customApi.createEditable !== 'function') return;
+  let obj; try { obj = await _customApi.createEditable(key); } catch (e) { console.warn('createEditable', e); }
+  if (!obj) { showNotification('Impossibile creare l\'oggetto'); return; }
+  const id = key + '#a' + Date.now().toString(36);   // id stabile e univoco (salvato in added)
+  obj.userData.editId = id;
+  (_customApi.root || scene).add(obj);
+  const cat = (_customApi.addCatalog || []).find(c => c.key === key);
+  const label = (cat && cat.label) || key;
+  _customEditables.push({ id, object: obj, label, kind: key });
+  if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
+  const ce = SCENE_CONFIG.customEdits;
+  (ce.added = ce.added || []).push({ key, id, label });   // istanza da ricreare al reload
+  saveCustomEdit(obj);                                     // posa iniziale in transforms[id]
+  if (typeof markDirty === 'function') markDirty();
+  selectGeneric(obj, label);                              // gizmo subito, per posizionarlo
+  showNotification('Aggiunto: ' + label + ' — trascina il gizmo per posizionarlo');
+}
+// Fase C.2: elimina un editable. Se era AGGIUNTO → toglilo da added; se era di DEFAULT → marcalo in removed.
+function removeCustomEditable(obj) {
+  const id = obj && obj.userData && obj.userData.editId; if (!id) return false;
+  if (gizmoTarget === obj) deselectAll();
+  obj.removeFromParent();
+  const i = _customEditables.findIndex(e => e.object === obj); if (i >= 0) _customEditables.splice(i, 1);
+  const ce = SCENE_CONFIG.customEdits || (SCENE_CONFIG.customEdits = {});
+  if (ce.transforms) delete ce.transforms[id];
+  const ai = (ce.added || []).findIndex(a => a.id === id);
+  if (ai >= 0) ce.added.splice(ai, 1);                                          // era aggiunto → semplicemente non ricrearlo
+  else { ce.removed = ce.removed || []; if (!ce.removed.includes(id)) ce.removed.push(id); }   // era di default → non ricrearlo al reload
+  if (typeof markDirty === 'function') markDirty();
+  showNotification('Oggetto eliminato');
+  return true;
+}
 
 // Rende i settings[] del manifest come controlli regolabili; al cambio ricostruisce la scena.
 function renderCustomParams(manifest) {
   const panel = document.getElementById('custom-params'); if (!panel) return;
   const body = document.getElementById('custom-params-body'), titleEl = document.getElementById('custom-params-title');
   const settings = (manifest && manifest.settings) || [];
-  if (!settings.length) { panel.style.display = 'none'; return; }
-  titleEl.textContent = (manifest.name || 'Progetto') + ' — parametri';
+  const catalog = (_customApi && Array.isArray(_customApi.addCatalog)) ? _customApi.addCatalog : [];
+  if (!settings.length && !catalog.length) { panel.style.display = 'none'; return; }
+  titleEl.textContent = (manifest.name || 'Progetto') + (settings.length ? ' — parametri' : ' — oggetti');
   body.innerHTML = '';
   const cur = SCENE_CONFIG.customSettings || (SCENE_CONFIG.customSettings = {});
   for (const s of settings) {
@@ -6390,6 +6450,24 @@ function renderCustomParams(manifest) {
       inp.addEventListener('input', e => { document.getElementById(id + '-v').textContent = conv(e.target.value); });
       inp.addEventListener('change', e => setCustomParam(s.key, conv(e.target.value)));
     }
+  }
+  // Fase C.2: palette "Aggiungi oggetto" (api.addCatalog → createEditable). Solo editor.
+  if (catalog.length) {
+    const sec = document.createElement('div');
+    sec.style.cssText = (settings.length ? 'margin-top:12px;border-top:1px solid rgba(255,255,255,.12);padding-top:10px' : '');
+    sec.innerHTML = '<div style="font-size:11px;color:#9fb3cc;margin-bottom:7px">Aggiungi oggetto</div>';
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
+    for (const c of catalog) {
+      const b = document.createElement('button');
+      b.textContent = '+ ' + (c.label || c.key);
+      b.style.cssText = 'font-size:11px;padding:5px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e8edf5;cursor:pointer';
+      b.addEventListener('mouseenter', () => b.style.background = 'rgba(255,255,255,.13)');
+      b.addEventListener('mouseleave', () => b.style.background = 'rgba(255,255,255,.06)');
+      b.addEventListener('click', () => addCustomEditable(c.key));
+      grid.appendChild(b);
+    }
+    sec.appendChild(grid); body.appendChild(sec);
   }
   panel.style.display = 'block';
 }
@@ -7407,6 +7485,8 @@ function deleteSelected() {
   if (uo) { deleteUserObjectWithUndo(uo); return true; }
   const g = gizmoTarget;
   if (!g) return false;
+  // oggetto editabile di un progetto custom (Fase C.2)
+  if (g.userData && g.userData.editId) return removeCustomEditable(g);
   // modello di progetto / personaggio glTF — con undo
   const ch = gltfCharacters.find(c => c.root === g);
   if (ch) { deleteGltfCharacter(ch); return true; }
