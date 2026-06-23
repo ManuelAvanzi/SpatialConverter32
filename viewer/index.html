@@ -6577,6 +6577,21 @@ async function loadScene() {
     // Luci: SEMPRE (anche senza lighting salvato → preset Giorno): luce di base (certi bundle restano scuri)
     // e ABILITA il pannello Illuminazione, editabile.
     try { applyLighting(SCENE_CONFIG.lighting); } catch (e) { console.warn('applyLighting (custom)', e); }
+    // Far-clip + nebbia adattati alla DIMENSIONE della scena: le scene grandi (es. il porto, ~900m)
+    // venivano TAGLIATE dal far-clip di default (500m) e sfumate dalla nebbia (~300m) → "parete chiara"
+    // che nascondeva le strutture lontane. Scala entrambi al contenuto (solo custom; nativi invariati).
+    try {
+      const _cb = customContentBox();
+      if (_cb) {
+        const _diag = _cb.getSize(new THREE.Vector3()).length();
+        const _wantFar = Math.ceil(_diag * 4);
+        if (_wantFar > camera.far) { camera.far = _wantFar; camera.updateProjectionMatrix(); }
+        if (scene.fog && scene.fog.isFogExp2) {
+          const _maxDens = 0.22 / Math.max(1, _diag * 1.5);   // FogExp2: visibilità ≈ tutta la scena
+          if (scene.fog.density > _maxDens) scene.fog.density = _maxDens;
+        }
+      }
+    } catch (e) { console.warn('far/fog (custom)', e); }
     initUserObjects().then(scheduleExtras).catch(e => console.warn('initUserObjects (custom)', e));   // oggetti utente + outliner
     scheduleExtras();   // costruisce l'outliner: AMBIENTE / ILLUMINAZIONE / SPATIAL FEATURES / OGGETTI (con i "+")
     try { updateSceneBoundingBox(); } catch {}
