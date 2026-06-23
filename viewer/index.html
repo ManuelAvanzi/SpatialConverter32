@@ -6536,13 +6536,20 @@ async function loadScene() {
     await loadCustomBundle();
     migrateCustomEnv();   // config "era custom.html" (customEnv/customClickTeleport) → chiavi native dell'editor unificato
     _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
-    // Ambiente/luci: il ramo custom esce prima del flusso standard (applyLighting/sea sotto), quindi li applico qui.
-    // Il bundle porto NON crea il proprio mare (lo aggiunge l'editor): senza questo le navi galleggiano sul vuoto.
+    // Mare: il bundle porto NON crea il proprio mare (lo aggiunge l'editor) → senza questo le navi galleggiano sul vuoto.
     if (SCENE_CONFIG.environment === 'sea') {
       if (SCENE_CONFIG.environmentParams) Object.assign(_seaParams, SCENE_CONFIG.environmentParams);
       try { setSeaEnvironment(true); } catch (e) { console.warn('Mare (custom)', e); }
     }
-    if (SCENE_CONFIG.lighting) { try { applyLighting(SCENE_CONFIG.lighting); } catch {} }
+    // ── IMPALCATURA DELL'EDITOR sopra il bundle ──────────────────────────────────────────
+    // Così su un progetto custom puoi AGGIUNGERE luci/oggetti/spatial features ed editarli come in un
+    // progetto normale, e vedere la gerarchia. NON ricarico teleport/interagibili/quest legacy (li si
+    // crea con i "+"): evitano di tirar dentro dati demo. Modello GLB, personaggi e spawn: li dà il bundle.
+    // Luci: SEMPRE (anche senza lighting salvato → preset Giorno): luce di base (certi bundle restano scuri)
+    // e ABILITA il pannello Illuminazione, editabile.
+    try { applyLighting(SCENE_CONFIG.lighting); } catch (e) { console.warn('applyLighting (custom)', e); }
+    initUserObjects().then(scheduleExtras).catch(e => console.warn('initUserObjects (custom)', e));   // oggetti utente + outliner
+    scheduleExtras();   // costruisce l'outliner: AMBIENTE / ILLUMINAZIONE / SPATIAL FEATURES / OGGETTI (con i "+")
     try { updateSceneBoundingBox(); } catch {}
     return;
   }
@@ -9272,13 +9279,11 @@ function toggleOverhead() {
       RIGHT:  THREE.MOUSE.PAN
     };
 
-    // Vista dall'alto leggermente inclinata
+    // Vista dall'alto leggermente inclinata. Per i progetti CUSTOM l'angolo è più ripido
+    // (meno cielo, scena ben inquadrata); per i nativi (cantiere) resta a ~45°.
     const dist = maxDim * 0.9;
-    camera.position.set(
-      center.x,
-      center.y + dist * 0.7,
-      center.z + dist * 0.7
-    );
+    const elev = _customApi ? 0.96 : 0.7, depth = _customApi ? 0.26 : 0.7;   // custom ≈75° (quasi dall'alto): inquadra la scena, poco sfondo
+    camera.position.set(center.x, center.y + dist * elev, center.z + dist * depth);
     orbitControls.update();
 
     canvas.style.cursor = 'default';
