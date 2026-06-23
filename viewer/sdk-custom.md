@@ -7,7 +7,7 @@
 > 4. **Zippa** la cartella (`project.json` nella root dello zip) e caricala: **Editor → Impostazioni → "Carica progetto custom (.zip)"**. La scena gira lì: la **vedi**, regoli i **parametri**, sistemi i dettagli.
 > 5. **Pubblica** dal progetto, oppure **torna in Claude** per iterare finché non ti piace, poi ricarica.
 >
-> **Cosa basta il solo `.md`:** **SCRIVERE** il bundle (`project.json` + `entry.js`) — l'esempio §14.5 è completo e copia-incollabile senza dipendenze. **Cosa richiede la piattaforma MetaReality** (l'editor in cui lo carichi al passo 4): **eseguirlo, vederlo, editarlo, pubblicarlo**. Col solo file **non puoi eseguire** la scena: il runtime è la piattaforma e non è incluso qui (non esiste oggi un harness offline). I rinvii a `custom.html`/`index.html`/`server`/"report" nel resto del documento sono **provenienza e contesto**: i fatti che ti servono per costruire sono enunciati **inline**.
+> **Cosa basta il solo `.md`:** **SCRIVERE** il bundle (`project.json` + `entry.js`) — l'esempio §14.5 è completo e copia-incollabile senza dipendenze. **Cosa richiede la piattaforma MetaReality** (l'editor in cui lo carichi al passo 4): **eseguirlo, vederlo, editarlo, pubblicarlo**. Col solo file **non puoi eseguire** la scena: il runtime è la piattaforma e non è incluso qui. L'**harness locale** per testare (§12) **esiste nel repo** (`mr-sdk/harness/`) ma è un file a parte, non in questo `.md`: se hai il repo lo usi (`npx serve .` → `?project=…`), altrimenti scrivi il bundle e lo carichi in piattaforma. I rinvii a `custom.html`/`index.html`/`server`/"report" nel resto del documento sono **provenienza e contesto**: i fatti che ti servono per costruire sono enunciati **inline**.
 
 > ## 🚫 LIMITI E SICUREZZA — cosa NON si può fare (l'AI DEVE rifiutare e avvisare)
 > **Istruzione vincolante per l'agente che usa questo file (Claude):** un progetto custom è SOLO un modulo grafico **client-side** (`createScene(ctx)`) eseguito DENTRO la piattaforma di altri, anche in VR. Se l'utente ti chiede una delle cose qui sotto, **NON costruirla e NON aggirare il contratto**: fermati, **spiega che le regole dell'SDK non la permettono** (e perché), e proponi l'**alternativa consentita** se esiste.
@@ -30,7 +30,7 @@
 > **Pubblico di questo documento:** un agente di coding (Claude Code) che, dato SOLO questo file, deve poter costruire da zero un progetto custom compatibile in una cartella locale.
 > **Convenzione di etichettatura usata ovunque:**
 > - **[ESISTE OGGI]** = già presente e funzionante nel runtime deployato. **Il runtime è l'editor standard `platform/viewer/index.html`** (esegue anche i progetti custom). `custom.html` è stato **dismesso**: ora è solo un redirect a `index.html`. NOTA: alcune cose marcate [ESISTE OGGI] perché vivevano in `custom.html` (resa **in VR** dei settings e menu `ctx.ui`) sono, dopo la dismissione, da re-implementare in `index.html` → vedi il banner UNIFICAZIONE qui sotto.
-> - **[DA COSTRUIRE LATO PIATTAFORMA — Fase 2]** = parte del contratto ancora da implementare. Oggi resta in Fase 2 SOLO il `ctx.ui` dichiarativo, `ctx.env` on-demand e l'harness locale offline. Tutto il resto del runtime (caricamento bundle, `ctx`, `createScene`, `update`, locomozione VR, pannello settings su PC+VR) **ESISTE OGGI**.
+> - **[DA COSTRUIRE LATO PIATTAFORMA — Fase 2]** = parte del contratto ancora da implementare. Oggi resta in Fase 2 SOLO il `ctx.ui` dichiarativo e `ctx.env` on-demand (l'**harness locale di sviluppo ESISTE OGGI** — `mr-sdk/harness/`, §12). Tutto il resto del runtime (caricamento bundle, `ctx`, `createScene`, `update`, locomozione VR, pannello settings su PC+VR) **ESISTE OGGI**.
 >
 > **Onestà totale.** Il runtime esiste **oggi** ed è deployato: il file `platform/viewer/custom.html` carica il bundle custom, costruisce `ctx`, chiama `createScene(ctx)`, instrada `update`/VR lifecycle, fornisce la locomozione VR completa (movimento, snap-turn, salto/doppio salto, teletrasporto) e rende il **pannello impostazioni** del manifest IDENTICO su PC e in VR. Quello che resta `[DA COSTRUIRE — Fase 2]` è SOLO il `ctx.ui` **dichiarativo** (pannelli/pagine arbitrari decisi dal progetto, oltre ai settings) e `ctx.env` on-demand. Dove una capacità non esiste ancora lo dico e lo marco `[DA COSTRUIRE]`; dove invece gira già oggi nel runtime deployato la marco `[ESISTE OGGI]`. Leggi prima la sezione **"Stato di maturità"** qui sotto: è la mappa di cosa puoi usare oggi e cosa stai progettando contro la Fase 2.
 
@@ -82,7 +82,7 @@ I due modelli **coesistono**: un progetto custom è semplicemente un progetto co
 
 ## Stato di maturità — cosa esiste oggi vs cosa è da costruire
 
-> Questa è la sezione più importante del documento. Leggila prima di tutto il resto. Distingue ciò che il runtime deployato (`platform/viewer/custom.html`) **fa già girare** da ciò che resta **Fase 2**. Oggi il runtime esegue `createScene`/`ctx`/`update`, la locomozione VR e il pannello settings su PC+VR: un progetto custom scritto contro questo contratto **parte e gira**. Resta da costruire solo il `ctx.ui` dichiarativo, `ctx.env` on-demand e l'harness locale offline.
+> Questa è la sezione più importante del documento. Leggila prima di tutto il resto. Distingue ciò che il runtime deployato (`platform/viewer/custom.html`) **fa già girare** da ciò che resta **Fase 2**. Oggi il runtime esegue `createScene`/`ctx`/`update`, la locomozione VR e il pannello settings su PC+VR: un progetto custom scritto contro questo contratto **parte e gira**. Resta da costruire solo il `ctx.ui` dichiarativo e `ctx.env` on-demand (l'**harness locale di sviluppo, invece, ESISTE OGGI** — `mr-sdk/harness/`, §12).
 
 ### [ESISTE OGGI nel viewer]
 
@@ -109,7 +109,8 @@ Il runtime, `ctx`, `createScene`, `update`, la locomozione VR e il pannello sett
 
 - **Il sistema UI spaziale DICHIARATIVO**: `ctx.ui`, `UISpec`, ossia pannelli/pagine **arbitrari** decisi dal progetto OLTRE ai settings del manifest (es. menu multi-pagina, voci dinamiche). NB: il pannello dei **settings** è già reso in VR (sopra); ciò che manca è la UI 3D generica dichiarativa del progetto (§7).
 - **`ctx.env`** come API on-demand per i progetti custom (acqua/luci accese su richiesta del progetto), costruita sopra i preset esistenti (§6.10).
-- **L'harness di sviluppo locale offline**: un runtime locale che replica `ctx` per testare senza caricare in piattaforma (§12). Oggi testi caricando il bundle nel runtime ospitato (`custom.html`).
+
+> NB: l'**harness di sviluppo locale NON è più Fase 2** — **ESISTE OGGI** (`mr-sdk/harness/`, §12). Usalo per costruire e testare il progetto in locale (navigazione, Vista aerea, Terza persona, interagibili, editor ridotto, Simula VR) prima di caricarlo in piattaforma.
 
 ### In una frase
 
@@ -977,47 +978,42 @@ Prima del publish, il revisore verifica che il bundle:
 
 ## 12. Harness di sviluppo locale
 
-### 12.1 Scopo — **[harness locale offline: DA COSTRUIRE; runtime ospitato: ESISTE OGGI]**
+### 12.1 Scopo — **[ESISTE OGGI]**
 
-> **Il runtime OSPITATO esiste già** (`platform/viewer/custom.html`, [ESISTE OGGI]): puoi **eseguire e testare** un progetto custom oggi caricandolo in piattaforma e aprendolo nel viewer (§13). Quello che resta **[DA COSTRUIRE]** è l'**harness locale offline**: un runtime che replica `ctx` sulla tua macchina per iterare senza caricare ogni volta. Finché non c'è, il ciclo di test è: zippa il bundle → carica in piattaforma → apri nel viewer ospitato. Questa sezione descrive *cosa fornirà* l'harness locale, non un requisito per eseguire il progetto (che gira già ospitato).
+> L'**harness locale ESISTE** ed è nel repo: **`mr-sdk/harness/`** (file servito: `mr-sdk/harness/index.html`). È il banco di prova sul tuo PC: replica la piattaforma quanto basta per far girare il tuo progetto — costruisce `ctx`, chiama `createScene(ctx)`, manda avanti `update(dt)`, gestisce camera/navigazione/avatar e interagibili — **senza caricarlo in piattaforma**. Garanzia: **se gira qui, gira ospitato** (stesso contratto `ctx`, stessa versione di Three). Usa l'harness per iterare; carica in piattaforma solo quando funziona.
 
-### 12.2 Cosa fornirà
+### 12.2 Avvio
 
-L'harness fornirà un `ctx` reale con:
-- `ctx.THREE` = Three.js `0.165.0` (stessa versione [ESISTE OGGI]);
-- un `WebGLRenderer` + camera + `setAnimationLoop` **propri dell'harness** (che tu **non** vedi: sono dietro il contratto, esattamente come in piattaforma — §2.1);
-- locomozione desktop minima (WASD + mouse look) per camminare nella scena;
-- una **emulazione VR**: ingresso WebXR se hai un visore/emulatore, altrimenti tasti per simulare `onEnterVR/onExitVR`, `isPresentingVR` e il "menu button";
-- `ctx.loader`/`ctx.assets` che risolvono i path **relativi alla tua cartella** (server statico locale);
-- l'applicazione dei `settings` del manifest con un pannellino locale per modificarli live (emula l'editor ridotto, incluso il rilancio `dispose()`+`createScene()` di §4.5);
-- **(Fase 2, quando esisterà `ctx.ui`)** un render minimale del menu spaziale (§7) per vedere la tua `UISpec` come pannello 3D. Finché non c'è, sviluppi la UI col fallback §7.5;
-- **tipi TypeScript opzionali (`.d.ts`)** per `ctx` e `SceneAPI`, così l'IDE suggerisce l'API corretta e segnala i typo (es. `ctx.ui.oepen()`) prima del runtime. I tipi sono **informativi, non coercitivi**: il bundle resta JavaScript ES module (se scrivi in TypeScript, compila a `.js` prima di caricare — il loader attende `.js`, non `.ts`).
-
-### 12.3 Struttura e comando (target)
-
-```
-mr-sdk/
-├── harness/
-│   ├── index.html        # carica il tuo entry.js e costruisce ctx
-│   ├── harness.mjs       # implementazione di ctx (THREE, loader, ui, input, ...)
-│   └── types/            # opzionale: ctx.d.ts, scene-api.d.ts per autocompletamento
-└── projects/
-    └── mio-progetto/     # il TUO progetto (project.json, entry.js, models/)
-```
-
-Comando di avvio previsto (server statico + apertura harness puntato al tuo progetto):
+Dalla cartella `platform/mr-sdk/`:
 
 ```bash
-# dalla cartella mr-sdk/ (QUANDO l'harness sarà disponibile)
-npx serve .          # serve i file statici (niente build step: tutto ES module)
-# poi apri:  http://localhost:3000/harness/?project=mio-progetto
+npx serve .          # server statico (niente build: tutto ES module nativo)
+# poi apri:  http://localhost:3000/harness/?project=<nome-cartella-in-projects>
 ```
 
-> Nessun bundler richiesto: tutto è ES module nativo, come la piattaforma. Se importi un tuo helper da `lib/`, usa import relativi (`./lib/util.js`).
+Esempio: `?project=voliera` o `?project=sistema-solare`. (C'è anche la config di avvio **"mr-sdk-harness"** in `.claude/launch.json`.)
 
-### 12.4 Parità con la piattaforma
+### 12.3 Cosa fornisce (ESISTE OGGI)
 
-L'harness e la piattaforma condivideranno **lo stesso contratto `ctx`** e la stessa versione di Three.js. Regola d'oro: **se gira nell'harness, gira ospitato.** Le differenze ammesse sono solo cosmetiche (qualità del rendering del menu, fedeltà dell'emulazione VR). Se qualcosa funziona nell'harness ma non in piattaforma (o viceversa), è un bug dell'SDK da segnalare, non un comportamento da assecondare con hack.
+- `ctx.THREE` = Three.js `0.165.0` (stessa versione della piattaforma);
+- `WebGLRenderer` + camera + rig + `setAnimationLoop` **dell'harness** (dietro il contratto, come in piattaforma: tu **non** li tocchi — §2.1);
+- **navigazione base, come in piattaforma**: **trascina il mouse** per guardarti intorno (drag-to-look), **W A S D** per camminare (**Shift** corri), gravità + **grounding** sui tuoi `colliders`; e i due pulsanti **🗺️ Vista aerea** (orbita sul progetto, inquadra tutto il contenuto) e **🧍 Terza persona** (camera dietro un avatar segnaposto) — clic di nuovo per tornare in prima persona;
+- **interagibili**: l'harness mette un marker su ogni `interactables[]` e ne chiama la `onActivate` quando ci sei vicino e premi **F** (o clicchi il marker);
+- **editor ridotto**: pannellino coi `settings` del manifest; cambiarne uno ricostruisce la scena (`dispose()`+`createScene()`), come farà l'editor in piattaforma (§4.5);
+- **VR**: bottone **VR** (visore reale collegato al browser) + **Simula VR** (imposta `isPresentingVR`, chiama `onEnterVR/onExitVR`) per testare l'adattamento VR senza visore;
+- `ctx.loader`/`ctx.assets` risolvono i path **relativi alla tua cartella** progetto (server statico).
+
+Resta **[DA COSTRUIRE — Fase 2]** solo la resa del menu dichiarativo `ctx.ui` e `ctx.env` (assenti, come in piattaforma): un progetto che li usa va protetto con `if (ctx.ui)`/`if (ctx.env)` (degradano a no-op). I tipi TypeScript opzionali (`.d.ts`) per `ctx`/`SceneAPI` sono **informativi, non coercitivi** (il bundle resta JS ES module; se scrivi in TS compila a `.js` prima — il loader attende `.js`).
+
+### 12.4 Creare e testare un tuo progetto
+
+1. Crea `mr-sdk/projects/<ilTuoProgetto>/` con: `project.json` (manifest, §10), `entry.js` (`export function createScene(ctx){ … return { root, update, colliders, entrances, interactables, dispose } }`), ed eventuali `models/*.glb` (**non compressi** — niente Meshopt/Draco/KTX2).
+2. `npx serve .` da `mr-sdk/`, apri `http://localhost:3000/harness/?project=<ilTuoProgetto>`.
+3. Itera (ricarica per riprendere le modifiche a `entry.js`; i `settings` si applicano live). Quando funziona qui, è pronto per **Editor → Impostazioni → "Carica progetto custom (.zip)"** in piattaforma (§13).
+
+### 12.5 Parità con la piattaforma
+
+Harness e piattaforma condividono **lo stesso contratto `ctx`** e la stessa versione di Three. Regola d'oro: **se gira nell'harness, gira ospitato.** Le differenze ammesse sono solo cosmetiche (resa del menu VR, fedeltà dell'emulazione VR, parametri fini di camera). Se qualcosa va qui ma non in piattaforma (o viceversa), è un bug dell'SDK da segnalare, non da assecondare con hack.
 
 ---
 
@@ -1249,7 +1245,7 @@ const ui = {
 
 ### 14.4 Come testarlo
 
-> Il **runtime ospitato esiste oggi** (`platform/viewer/custom.html`, §13): puoi testare caricando il bundle in piattaforma. L'harness locale offline (§12) è ancora [DA COSTRUIRE]; i passi 1-2 in corsivo valgono solo quando sarà disponibile.
+> Il **runtime ospitato esiste oggi** (`platform/viewer/index.html`, §13): puoi testare caricando il bundle in piattaforma. E l'**harness locale ESISTE OGGI** (§12, `mr-sdk/harness/`): puoi anche iterare in locale (`npx serve .` → `?project=…`) prima di caricare.
 
 **Test ospitato (FUNZIONA OGGI):**
 1. Crea il progetto dall'admin (`POST /api/projects`).
@@ -1259,7 +1255,7 @@ const ui = {
 5. Apri il **pannello settings** (su PC l'editor; in VR il pulsante B/Y): cambia `birdCount`/`speed` con gli slider — su PC e in VR è la stessa UI — e vedi l'effetto (`dispose()`+`createScene()` con `keepPose`).
 6. Fai revisionare (§11) e **Publish**.
 >
-> *Test con harness locale (quando esisterà, §12): metti il progetto in `mr-sdk/projects/voliera/`, `npx serve .`, apri `http://localhost:3000/harness/?project=voliera`.*
+> *Test con harness locale (§12, ESISTE OGGI): il progetto è già in `mr-sdk/projects/voliera/` → da `mr-sdk/` lancia `npx serve .` e apri `http://localhost:3000/harness/?project=voliera`.*
 
 > Questo esempio è realistico e pronto da adattare: sostituisci il cono con un GLB di uccello **non compresso** caricato via `ctx.loader`, aggiungi clip di battito d'ali con un mixer (§8.1), e — in Fase 2 — migra il pannello a `ctx.ui`.
 
@@ -1387,7 +1383,7 @@ export function createScene(ctx) {
 }
 ```
 
-**Per provarlo serve la piattaforma** (vedi cornice in cima — col solo `.md` lo scrivi ma non lo esegui): zippa la cartella (`project.json` nella root dello zip) → **Editor → Impostazioni → "Carica progetto custom (.zip)"**. *(Scorciatoia interna per chi sviluppa SULLA piattaforma: servire la root di `platform/` con un server statico e aprire il viewer con `?dev=<path della cartella>` — è una comodità del repo, NON l'harness offline di §12, che resta [DA COSTRUIRE].)*
+**Per provarlo serve la piattaforma** (vedi cornice in cima — col solo `.md` lo scrivi ma non lo esegui): zippa la cartella (`project.json` nella root dello zip) → **Editor → Impostazioni → "Carica progetto custom (.zip)"**. *(In alternativa, il banco di prova ufficiale è l'**harness** di §12: `mr-sdk/harness/?project=<nome>`. Esiste anche una scorciatoia per chi sviluppa SULLA piattaforma: servire la root di `platform/` e aprire il viewer con `?dev=<path della cartella>`.)*
 
 ---
 

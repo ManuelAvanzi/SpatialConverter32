@@ -55,8 +55,13 @@
     <button class="btn" id="simvr">◐ Simula VR (off)</button>
     <div class="hint" style="margin-top:8px">Cambia un'impostazione → il progetto viene ricostruito (<span class="kbd">dispose()</span> + <span class="kbd">createScene()</span>), come farà l'editor ridotto in piattaforma.</div>
   </div>
+  <div class="sec"><h2>Vista</h2>
+    <button class="btn" id="aerea">🗺️ Vista aerea</button>
+    <button class="btn" id="terza">🧍 Terza persona</button>
+    <div class="hint" style="margin-top:7px">Come in piattaforma: Vista aerea (orbita sul progetto) e Terza persona (camera dietro l'avatar). Clic di nuovo per tornare in prima persona.</div>
+  </div>
   <div class="sec"><h2>Comandi</h2>
-    <div class="hint"><span class="kbd">W A S D</span> cammina · trascina il <span class="kbd">mouse</span> per guardarti intorno · <span class="kbd">F</span> interagisci · <span class="kbd">M</span> pulsante "menu"</div>
+    <div class="hint"><span class="kbd">W A S D</span> cammina · <span class="kbd">Shift</span> corri · trascina il <span class="kbd">mouse</span> per guardarti intorno · <span class="kbd">F</span> interagisci · <span class="kbd">M</span> pulsante "menu"</div>
   </div>
   <div class="sec"><h2>Stato</h2><div id="stat">avvio…</div></div>
 </div>
@@ -69,6 +74,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SDK_VERSION = '1.0.0';
 const $ = s => document.querySelector(s);
@@ -107,21 +113,44 @@ playerRig.add(camera);
 let pitch = 0;                              // pitch sulla camera, yaw sul rig
 addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 
+// ── Viste: Prima persona (default) · Vista aerea (orbita) · Terza persona (camera dietro l'avatar) ──
+let overhead = false, thirdPerson = false, orbit = null;
+const TP_OFFSET = new THREE.Vector3(0, 2.2, 3.4);   // dietro/sopra il rig in terza persona (sopra la testa dell'avatar)
+// segnaposto avatar (in piattaforma è il modello scelto): capsula visibile solo in terza persona
+const avatarMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.0, 6, 12), new THREE.MeshStandardMaterial({ color:0x4aa3ff, roughness:0.7 }));
+avatarMesh.position.set(0, 0.9, 0); avatarMesh.castShadow = true; avatarMesh.visible = false; playerRig.add(avatarMesh);
+function applyFpCam(){ camera.position.copy(thirdPerson ? TP_OFFSET : new THREE.Vector3(0, EYE, 0)); camera.rotation.x = pitch; }
+function setOverhead(on){
+  overhead = on; document.getElementById('aerea').classList.toggle('on', on);
+  if (on){
+    scene.attach(camera);                                   // sgancia la camera dal rig per orbitare (mantiene la posa mondo)
+    const b = new THREE.Box3(); if (api && api.root) b.expandByObject(api.root);
+    const c = b.isEmpty() ? new THREE.Vector3(0,2,0) : b.getCenter(new THREE.Vector3());
+    const d = b.isEmpty() ? 30 : b.getSize(new THREE.Vector3()).length()*0.6;
+    orbit = new OrbitControls(camera, renderer.domElement); orbit.target.copy(c); orbit.enableDamping = true; orbit.dampingFactor = 0.08;
+    camera.position.set(c.x, c.y + d*0.9, c.z + d*0.5); orbit.update();
+  } else {
+    if (orbit){ orbit.dispose(); orbit = null; }
+    playerRig.add(camera); camera.rotation.set(pitch,0,0); applyFpCam();
+  }
+}
+function setThird(on){ thirdPerson = on; avatarMesh.visible = on; document.getElementById('terza').classList.toggle('on', on); if (!overhead) applyFpCam(); }
+
 // ─────────────── locomozione desktop (WASD + drag-look) — gestita dalla PIATTAFORMA ───────────────
 const keys = {};
 addEventListener('keydown', e=>{ keys[e.code]=true; });
 addEventListener('keyup',   e=>{ keys[e.code]=false; });
 let dragging=false, lastX=0, lastY=0;
-renderer.domElement.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; lastY=e.clientY; });
+renderer.domElement.addEventListener('pointerdown', e=>{ if(overhead) return; dragging=true; lastX=e.clientX; lastY=e.clientY; });
 addEventListener('pointerup', ()=>{ dragging=false; });
-addEventListener('pointermove', e=>{ if(!dragging) return;
+addEventListener('pointermove', e=>{ if(!dragging || overhead) return;
   playerRig.rotation.y -= (e.clientX-lastX)*0.0026;
   pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY-lastY)*0.0026));
   camera.rotation.x = pitch; lastX=e.clientX; lastY=e.clientY;
 });
 const _fwd = new THREE.Vector3(), _rgt = new THREE.Vector3();
 function moveAvatar(dt){
-  if (renderer.xr.isPresenting) return;     // in VR muove il visore/controller, non WASD
+  if (renderer.xr.isPresenting || overhead) return;     // in VR muove il visore/controller; in vista aerea orbita
   const sp = (keys['ShiftLeft']?9:4.5)*dt;
   _fwd.set(0,0,-1).applyQuaternion(playerRig.quaternion); _fwd.y=0; _fwd.normalize();
   _rgt.set(1,0,0).applyQuaternion(playerRig.quaternion);  _rgt.y=0; _rgt.normalize();
@@ -164,7 +193,7 @@ function makeCtx(settings){
     avatar: {
       getWorldPosition:(target)=> playerRig.getWorldPosition(target || new THREE.Vector3()),
       get isPresentingVR(){ return renderer.xr.isPresenting || _simVR; },
-      thirdPerson: false,
+      get thirdPerson(){ return thirdPerson; },
     },
     input: {
       onButton:(button, cb)=>{ const a=buttonSubs[button]; if(!a) return ()=>{}; a.push(cb); return ()=>{ const i=a.indexOf(cb); if(i>=0)a.splice(i,1); }; },
@@ -298,6 +327,8 @@ function scheduleRebuild(){ clearTimeout(_rebTimer); _rebTimer=setTimeout(()=>re
 
 // ─────────────── bottoni ───────────────
 $('#reload').addEventListener('click', ()=> rebuild().catch(e=>fail(e.message)));
+$('#aerea').addEventListener('click', ()=> setOverhead(!overhead));
+$('#terza').addEventListener('click', ()=> setThird(!thirdPerson));
 $('#simvr').addEventListener('click', ()=>{
   _simVR = !_simVR; const b=$('#simvr'); b.textContent = '◐ Simula VR ('+(_simVR?'on':'off')+')'; b.classList.toggle('on',_simVR);
   try{ if(_simVR) api && api.onEnterVR && api.onEnterVR(); else api && api.onExitVR && api.onExitVR(); }catch(e){ console.error(e); }
@@ -311,6 +342,7 @@ let _last = 0, _frames=0, _facc=0, _fps=0;
 renderer.setAnimationLoop((ts)=>{
   const dt = _last ? Math.min((ts-_last)/1000, 0.05) : 0; _last = ts;
   moveAvatar(dt);
+  if (overhead && orbit) orbit.update();
   if(api){
     _time.dt = dt; _time.elapsed += dt; _time.frame++;
     if(api.update){ try{ api.update(dt, _time.elapsed); }catch(e){ fail('update(): '+e.message); console.error(e); } }

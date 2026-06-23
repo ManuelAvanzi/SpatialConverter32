@@ -23,7 +23,9 @@ http://localhost:3000/harness/?project=voliera
 ## Comandi nell'harness
 
 - **W A S D** — cammina · **Shift** corri
-- trascina il **mouse** — guardati intorno
+- trascina il **mouse** — guardati intorno (drag-to-look)
+- **🗺️ Vista aerea** (pannello) — orbita dall'alto, inquadra tutto il progetto
+- **🧍 Terza persona** (pannello) — camera dietro un avatar segnaposto · clic di nuovo = prima persona
 - **F** — interagisci con l'oggetto vicino (chiama la sua `onActivate`)
 - **M** — pulsante "menu" (`ctx.input.onButton('menu', …)`)
 - pannello a sinistra = **editor ridotto**: cambia i `settings` del manifest → il progetto viene ricostruito (`dispose()` + `createScene()`), come farà l'editor in piattaforma
