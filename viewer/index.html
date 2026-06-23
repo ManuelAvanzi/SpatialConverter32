@@ -407,7 +407,9 @@
 
     /* Pannello "Parametri" di un progetto custom: nascosto in PURO editor (la sidebar attiva lo
        coprirebbe); visibile in play e in anteprima (dove la sidebar è nascosta/oscurata). */
-    body:not(.play-mode):not(.preview-mode) #custom-params { display: none !important; }
+    /* Pannello "Parametri" del progetto custom: è uno strumento d'AUTORE (regola i settings con rebuild) →
+       solo in editor; nascosto in play/anteprima così il visitatore non lo vede né ricostruisce la scena. */
+    body.play-mode #custom-params, body.preview-mode #custom-params { display: none !important; }
 
     /* Quest checklist runtime (play + anteprima editor) — in basso a sinistra */
     #quest-checklist { position: fixed; left: 16px; bottom: 16px; width: 290px; z-index: 47; color: #eef2f8; display: none;
@@ -1195,7 +1197,7 @@
 <div id="rotate-prompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div class="rp-t">Ruota il telefono</div><div class="rp-s">Mettilo in orizzontale per un'esperienza migliore.</div><button class="rp-go">Continua comunque</button></div>
 
 <!-- Pannello parametri di un progetto custom (settings del manifest, regolabili a runtime) -->
-<div id="custom-params" style="display:none;position:fixed;left:12px;bottom:12px;z-index:42;width:232px;background:rgba(14,18,26,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;color:#e8edf5;font-family:'Segoe UI',system-ui,sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 28px rgba(0,0,0,.4)">
+<div id="custom-params" style="display:none;position:fixed;left:12px;bottom:152px;z-index:42;width:232px;background:rgba(14,18,26,.92);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;color:#e8edf5;font-family:'Segoe UI',system-ui,sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 28px rgba(0,0,0,.4)">
   <div id="custom-params-title" style="font-size:13px;font-weight:600;margin-bottom:10px">Parametri</div>
   <div id="custom-params-body"></div>
 </div>
@@ -6130,6 +6132,32 @@ async function runCustomBundle(src) {
   return true;
 }
 
+// ── Migrazione config "era custom.html" → chiavi native dell'editor unificato (Fase D) ──
+// I progetti custom salvati dal vecchio runtime (custom.html) memorizzano ambiente e opzioni in
+// customEnv/customClickTeleport; l'editor standard legge environment/environmentParams/settings.clickTeleport.
+// Mappare qui rende un progetto come il PORTO identico a com'era in custom.html (es. il mare sotto le navi).
+// Idempotente (guardie sulla chiave già nativa) e auto-sanante: al primo Salva i valori finiscono nelle
+// chiavi native (vedi buildSceneConfigObject, che preserva comunque i campi custom* per non perdere dati).
+function migrateCustomEnv() {
+  const sc = SCENE_CONFIG; if (!sc) return;
+  // Mare: customEnv.sea {enabled,color,opacity,roughness,normalScale} → environment:'sea' + environmentParams nativi.
+  const sea = sc.customEnv && sc.customEnv.sea;
+  if (sea && sea.enabled && sc.environment !== 'sea') {
+    sc.environment = 'sea';
+    sc.environmentParams = Object.assign(
+      { level: -0.4, size: 1, speed: 1, posX: 0, posZ: 0 },   // il vecchio runtime teneva il mare a y=-0.4
+      sc.environmentParams || {},
+      { color: sea.color || '#11546f',
+        distortion: (sea.normalScale != null ? +(sea.normalScale * 13).toFixed(2) : 3.6) }   // "Increspature": stessa scala di custom.html
+    );
+  }
+  // Click-teletrasporto salvato dal vecchio runtime
+  if (sc.customClickTeleport != null) {
+    sc.settings = sc.settings || {};
+    if (sc.settings.clickTeleport == null) sc.settings.clickTeleport = !!sc.customClickTeleport;
+  }
+}
+
 // ── Fase C: editing degli oggetti dichiarati editabili dal bundle (api.editables) ──
 // Riapplica le pose salvate (sceneConfig.customEdits) dopo ogni build.
 function applyCustomEdits() {
@@ -6262,7 +6290,20 @@ async function uploadCustomToProject(zip) {
 
 async function loadScene() {
   setProgress(5, 'Lettura dati scena...');
-  if (isCustomProject()) { await loadCustomBundle(); try { updateSceneBoundingBox(); } catch {} return; }   // ramo progetti custom (esegue il bundle SDK)
+  if (isCustomProject()) {                                   // ramo progetti custom (esegue il bundle SDK)
+    await loadCustomBundle();
+    migrateCustomEnv();   // config "era custom.html" (customEnv/customClickTeleport) → chiavi native dell'editor unificato
+    _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
+    // Ambiente/luci: il ramo custom esce prima del flusso standard (applyLighting/sea sotto), quindi li applico qui.
+    // Il bundle porto NON crea il proprio mare (lo aggiunge l'editor): senza questo le navi galleggiano sul vuoto.
+    if (SCENE_CONFIG.environment === 'sea') {
+      if (SCENE_CONFIG.environmentParams) Object.assign(_seaParams, SCENE_CONFIG.environmentParams);
+      try { setSeaEnvironment(true); } catch (e) { console.warn('Mare (custom)', e); }
+    }
+    if (SCENE_CONFIG.lighting) { try { applyLighting(SCENE_CONFIG.lighting); } catch {} }
+    try { updateSceneBoundingBox(); } catch {}
+    return;
+  }
 
   // scene.json (hotspot/quest legacy): solo in modalità statica, mai nei progetti
   if (!PROJECT_SLUG) {
@@ -8000,7 +8041,9 @@ function buildSceneConfigObject() {
     description:    _sceneDesc || undefined,
     settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, partnerLogo: _partnerLogo || undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
-    ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn } : {}),
+    ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
+        // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
+        customEnv: SCENE_CONFIG.customEnv, customQuality: SCENE_CONFIG.customQuality, customClickTeleport: SCENE_CONFIG.customClickTeleport, customBg360: SCENE_CONFIG.customBg360, customAvatar: SCENE_CONFIG.customAvatar } : {}),
   };
 }
 function exportSceneConfig() {
