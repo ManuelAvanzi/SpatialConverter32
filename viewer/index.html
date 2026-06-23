@@ -1569,6 +1569,26 @@ const SEA_DEFAULTS = { level: 0, color: '#06283c', distortion: 3.6, size: 1, spe
 let _seaParams = Object.assign({}, SEA_DEFAULTS);   // parametri correnti del mare (persistiti nel progetto)
 // Preset ambiente "Mare": aggiunge/toglie il piano d'acqua animato, come nel demo porto.
 // I parametri regolabili (livello, colore, increspatura, scala onde, velocità) vivono in _seaParams.
+// Il mare dell'editor è un piano FINITO (Water, 8000×8000). Se il far della camera è dimensionato solo sul
+// contenuto "solido" (es. il porto ~1400 m; customContentBox ESCLUDE apposta il mare), il far-clip TAGLIA il
+// mare → oltre il taglio si vede lo sfondo = il "quadrato azzurro" che cambia ruotando la camera e sparisce
+// allargando la visuale (stesso meccanismo della vecchia "parete chiara", ma sul mare aggiunto dall'EDITOR,
+// non dal bundle → per questo non si risolve ricaricando lo .zip, e NON è la scia). Questo alza il far quanto
+// basta a coprire tutto il piano mare (angolo più lontano), così il mare arriva all'orizzonte e la nebbia lo
+// sfuma: niente taglio netto. Solo RIALZA il far (mai abbassa) → sicuro anche per i progetti nativi col mare.
+function ensureFarCoversSea() {
+  if (!_waterMesh || !_waterMesh.geometry || !_waterMesh.geometry.parameters) return false;
+  const g = _waterMesh.geometry.parameters;
+  const seaR = Math.max(g.width || 0, g.height || 0) * 0.5 * Math.SQRT2;   // raggio all'angolo del piano mare
+  const need = Math.ceil(seaR * 1.15 + 2000);                             // + margine per l'orbita della camera
+  if (need > camera.far) {
+    camera.far = need;
+    camera.near = Math.min(0.4, Math.max(camera.near, need / 5000));      // near ≤ 0.4: niente clip ravvicinato in 1ª persona
+    camera.updateProjectionMatrix();
+    return true;
+  }
+  return false;
+}
 function setSeaEnvironment(on) {
   if (on) {
     if (!_waterMesh) {
@@ -1588,6 +1608,7 @@ function setSeaEnvironment(on) {
     if (dirLight) _waterMesh.material.uniforms['sunDirection'].value.copy(dirLight.position).normalize();
     if (scene && !_waterMesh.parent) scene.add(_waterMesh);
     applySeaParams();
+    ensureFarCoversSea();   // il mare 8000² non dev'essere tagliato dal far-clip (→ "quadrato azzurro")
   } else if (_waterMesh && _waterMesh.parent) {
     if (gizmoTarget === _waterMesh) deselectAll();   // evita il gizmo orfano se il Mare era selezionato
     scene.remove(_waterMesh);
@@ -6630,6 +6651,7 @@ async function loadScene() {
         // (come l'originale 500/0.1) evita lo z-fighting ("facce sovrapposte") che un far grande + near 0.1 causerebbe.
         const _wantNear = Math.min(0.4, Math.max(camera.near, _wantFar / 5000));
         if (_wantFar !== camera.far || _wantNear !== camera.near) { camera.far = _wantFar; camera.near = _wantNear; camera.updateProjectionMatrix(); }
+        ensureFarCoversSea();   // se c'è il mare dell'editor (8000²), alza ancora il far per non TAGLIARLO ("quadrato azzurro")
         if (scene.fog && scene.fog.isFogExp2) {
           const _maxDens = 0.22 / Math.max(1, _diag * 1.5);   // FogExp2: visibilità ≈ tutta la scena
           if (scene.fog.density > _maxDens) scene.fog.density = _maxDens;
