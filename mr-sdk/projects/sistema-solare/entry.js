@@ -161,5 +161,7 @@ export function createScene(ctx) {
     for (const r of _keep) { if (r && r.dispose) r.dispose(); }
   }
 
-  return { root, update, colliders, entrances, editables, dispose };
+  // background: l'host imposta scene.background a questo colore (sfondo "spazio");
+  // così l'azzurro di default dell'host non traspare (p.es. in vista aerea nell'editor).
+  return { root, update, colliders, entrances, editables, dispose, background: 0x05060d };
 }

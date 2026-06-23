@@ -342,6 +342,8 @@ export function createScene(ctx) {
 | `ui` | `UISpec` | No | Dichiarazione del menu spaziale (§7). **[DA COSTRUIRE — Fase 2]**: oggi NON ha effetto; usa il fallback §7.5. |
 | `colliders` | `THREE.Object3D[]` | No (di fatto necessario) | Geometria camminabile (§9). Senza almeno un pavimento collider, il giocatore cade. |
 | `entrances` | `Array<{position,yaw?,radius?}>` | No | Punti di spawn (§9). Se assenti, fallback `defaultSceneSpawn()`. |
+| `editables` | `Array<{id,object,label?,kind?}>` | No | Oggetti che l'utente può **riposizionare nell'editor** col gizmo **[ESISTE OGGI]**. Ogni `object` deve essere in `root` e avere `userData.editId === id`. L'host salva le pose in `sceneConfig.customEdits` e le **riapplica dopo ogni ricostruzione** (incluso il rilancio per settings §4.5), così le sistemazioni dell'editor sopravvivono. |
+| `background` | `number \| string \| THREE.Color` | No | Colore che l'**host** applica a `scene.background` (es. uno "spazio" scuro). Serve perché il bundle **non** tocca `scene.background` da sé (§3): lo dichiara qui e ci pensa l'host, così il cielo azzurro di default della piattaforma non traspare (p.es. in vista aerea nell'editor). Chi non lo dichiara resta sul default dell'host. |
 | `onEnterVR` | `() => void` | No | Chiamata all'ingresso in sessione VR (§4.2). Per azioni one-shot. **[ESISTE OGGI]**. |
 | `onExitVR` | `() => void` | No | Chiamata all'uscita dalla VR (§4.2). **[ESISTE OGGI]**. |
 | `dispose` | `() => void` | No (consigliato) | Libera risorse: `geometry.dispose()`, `material.dispose()`, `texture.dispose()`, ferma audio, annulla timer. La piattaforma rimuove `root` dalla scena dopo. Chiamata anche al rilancio per settings (§4.5). |
