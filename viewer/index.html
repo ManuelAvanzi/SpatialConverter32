@@ -258,6 +258,14 @@
     #settings-panel #sp-vol { flex: 1; accent-color: #4a9eff; cursor: pointer; min-width: 0; }
     #settings-panel #sp-vol-val { font-size: .75rem; font-family: monospace; color: #fff; width: 40px; text-align: right; flex-shrink: 0; }
     #settings-panel .sp-hint { font-size: .68rem; color: #8ea0b8; margin-top: 8px; line-height: 1.4; }
+    #settings-panel .sp-sec { margin-top: 13px; }
+    #settings-panel .sp-av-row { display: flex; gap: 8px; }
+    #settings-panel .sp-av-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 8px 4px; cursor: pointer; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.16);
+      border-radius: 9px; color: #cdd8e6; font-size: .76rem; font-weight: 600; transition: background .15s, border-color .15s; }
+    #settings-panel .sp-av-btn img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; pointer-events: none; }
+    #settings-panel .sp-av-btn:hover { background: rgba(255,255,255,.1); }
+    #settings-panel .sp-av-btn.on { background: rgba(74,158,255,.22); border-color: #4a9eff; color: #fff; }
     .am-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px;
       color: #e8edf5; cursor: pointer; font-size: .85rem; font-weight: 600; }
     .am-row:hover { background: rgba(74,158,255,.16); }
@@ -382,28 +390,6 @@
       .uq-btn { flex: 1 1 30%; }
     }
 
-    /* Scelta avatar uomo/donna (terza persona) */
-    #gender-pick { display: none; position: fixed; inset: 0; z-index: 99999; align-items: center; justify-content: center;
-      background: rgba(8,12,20,.55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-    #gp-card { background: #161d2e; border: 1px solid #2a3756; border-radius: 16px; padding: 22px 24px; text-align: center;
-      box-shadow: 0 20px 60px rgba(0,0,0,.5); max-width: 92vw; }
-    #gp-card .gp-title { color: #e7ecf6; font-size: 15px; font-weight: 600; margin-bottom: 16px; }
-    #gp-row { display: flex; gap: 12px; }
-    .gp-btn { flex: 1; min-width: 120px; min-height: 48px; cursor: pointer; background: #1d2740; border: 1px solid #2a3756;
-      color: #e7ecf6; border-radius: 10px; padding: 14px 16px; font-size: 15px; display: flex; flex-direction: column;
-      align-items: center; gap: 8px; transition: background .15s, border-color .15s; }
-    .gp-btn:hover, .gp-btn:focus-visible { background: #243152; border-color: #3a4a72; outline: none; }
-    .gp-av { width: 92px; height: 92px; object-fit: cover; object-position: center top; border-radius: 12px;
-      background: #2a3550; display: block; user-select: none; -webkit-user-drag: none; }
-    #gp-exit { margin-top: 14px; width: 100%; min-height: 44px; cursor: pointer; background: transparent;
-      border: 1px solid #2a3756; color: #9fb0cc; border-radius: 10px; padding: 10px; font-size: 13px;
-      transition: color .15s, border-color .15s; }
-    #gp-exit:hover { color: #e7ecf6; border-color: #3a4a72; }
-    @media (max-width: 600px) {
-      #gp-card { width: 88vw; padding: 20px 16px; }
-      .gp-btn { min-height: 56px; font-size: 16px; }
-      .gp-av { width: 84px; height: 84px; }
-    }
 
 
     /* Quest checklist runtime (play + anteprima editor) — in basso a sinistra */
@@ -1178,16 +1164,6 @@
 <div id="scene-nav">
   <button class="tool-btn" id="btn-overhead"  title="Vista dall'alto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button class="tool-btn" id="btn-camera"    title="Alterna prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
-  <div id="gender-pick">
-    <div id="gp-card">
-      <div class="gp-title">Scegli il tuo avatar</div>
-      <div id="gp-row">
-        <button id="gp-uomo" class="gp-btn"><img class="gp-av" src="avatar/jim.png" alt="Jim" draggable="false">Jim</button>
-        <button id="gp-donna" class="gp-btn"><img class="gp-av" src="avatar/pam.png" alt="Pam" draggable="false">Pam</button>
-      </div>
-      <button id="gp-exit" style="display:none">Esci dalla terza persona</button>
-    </div>
-  </div>
 </div>
 
 <!-- Prompt "ruota il telefono" (solo visitatore su smartphone in verticale) -->
@@ -1232,6 +1208,14 @@
       <span id="sp-vol-val">80%</span>
     </div>
     <div class="sp-hint">Regola il volume di tutti i suoni della scena (video e audio).</div>
+  </div>
+  <div class="sp-sec">
+    <div class="sp-sec-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Avatar (terza persona)</div>
+    <div class="sp-av-row">
+      <button id="sp-av-uomo" class="sp-av-btn"><img src="avatar/jim.png" alt="Jim" draggable="false">Jim</button>
+      <button id="sp-av-donna" class="sp-av-btn"><img src="avatar/pam.png" alt="Pam" draggable="false">Pam</button>
+    </div>
+    <div class="sp-hint">L'avatar che vedi quando passi in terza persona (di base Jim).</div>
   </div>
 </div>
 
@@ -3761,13 +3745,7 @@ function toggleThirdPerson() {
   if (b) b.classList.toggle('active', thirdPerson);
 }
 
-// Scelta avatar uomo/donna alla pressione di "Terza persona"
-function showGenderChoice(){
-  const el=document.getElementById('gender-pick'); if(!el) return;
-  const ex=document.getElementById('gp-exit'); if(ex) ex.style.display = thirdPerson ? 'block' : 'none';   // "Esci" solo se già in terza persona
-  el.style.display='flex';
-}
-function hideGenderChoice(){ const el=document.getElementById('gender-pick'); if(el) el.style.display='none'; }
+// Scelta avatar uomo/donna: ora è nel pannello Impostazioni (rotella), non più in una modale.
 // Libera geometrie e texture del vecchio avatar prima di scartarlo (evita leak di VRAM al cambio genere)
 function disposeAvatar(){
   if (!avatar.root) return;
@@ -3782,17 +3760,25 @@ function disposeAvatar(){
   });
   avatar.root=null; avatar.mixer=null; avatar.actions={}; avatar.current=''; avatar.loading=false;
 }
-function chooseAvatar(g){
-  hideGenderChoice();
-  const changed = (avatarGender !== g);
-  avatarGender = g;
-  try{ localStorage.setItem('sc32-gender'+_KP, g); }catch{}
-  if (changed && avatar.root) disposeAvatar();   // cambio genere: libera la VRAM del vecchio prima di ricaricare
-  if (!thirdPerson) toggleThirdPerson();
-  else if (!avatar.root) loadAvatar();
+// Cambia genere avatar dal pannello Impostazioni (NON forza la terza persona): se sei già in terza
+// persona ricarica subito col nuovo avatar; altrimenti salva la preferenza per la prossima volta.
+function setAvatarGender(g){
+  if (g !== 'uomo' && g !== 'donna') return;
+  if (avatarGender !== g) {
+    avatarGender = g;
+    try{ localStorage.setItem('sc32-gender'+_KP, g); }catch{}
+    if (thirdPerson) { disposeAvatar(); loadAvatar(); }   // in terza persona: ricarica subito col nuovo avatar
+  }
+  updateAvatarChoiceUI();
 }
-// Il pulsante apre SEMPRE la scelta avatar; per uscire dalla terza persona c'è "Esci" dentro la modale.
-function onCameraBtn(){ showGenderChoice(); }
+// Evidenzia nel pannello Impostazioni l'avatar attivo (default: maschio "Jim").
+function updateAvatarChoiceUI(){
+  const u=document.getElementById('sp-av-uomo'), d=document.getElementById('sp-av-donna');
+  if(u) u.classList.toggle('on', avatarGender==='uomo');
+  if(d) d.classList.toggle('on', avatarGender==='donna');
+}
+// "Terza persona" entra/esce DIRETTAMENTE con l'avatar scelto (di base maschio "Jim"); la scelta è nelle Impostazioni.
+function onCameraBtn(){ toggleThirdPerson(); }
 
 function updateThirdPerson(dt) {
   const active = thirdPerson && cameraMode === 'fps' && !renderer.xr.isPresenting;
@@ -5679,11 +5665,6 @@ async function init() {
   // ── Pulsante Vista Aerea ─────────────────────────────────────────────────
   document.getElementById('btn-overhead').addEventListener('click', toggleOverhead);
   document.getElementById('btn-camera').addEventListener('click', onCameraBtn);
-  { const u=document.getElementById('gp-uomo'), d=document.getElementById('gp-donna'), ex=document.getElementById('gp-exit'), w=document.getElementById('gender-pick');
-    if(u) u.addEventListener('click', ()=>chooseAvatar('uomo'));
-    if(d) d.addEventListener('click', ()=>chooseAvatar('donna'));
-    if(ex) ex.addEventListener('click', ()=>{ hideGenderChoice(); if(thirdPerson) toggleThirdPerson(); });
-    if(w) w.addEventListener('click', e=>{ if(e.target.id==='gender-pick') hideGenderChoice(); }); }
   document.getElementById('btn-levels').addEventListener('click', () => {
     const p = document.getElementById('levels-panel');
     openLevelsPanel(!p.classList.contains('open'));
@@ -8128,6 +8109,11 @@ function setupSettingsPanel() {
   });
   vol.addEventListener('input', () => { _masterVol = (+vol.value) / 100; if (_masterVol > 0 && _masterMuted) _masterMuted = false; applyMasterAudio(); refresh(); save(); });
   mute.addEventListener('click', () => { _masterMuted = !_masterMuted; applyMasterAudio(); refresh(); save(); });
+  // Scelta avatar terza persona: Jim (uomo, default) / Pam (donna)
+  const avU = document.getElementById('sp-av-uomo'), avD = document.getElementById('sp-av-donna');
+  if (avU) avU.addEventListener('click', () => setAvatarGender('uomo'));
+  if (avD) avD.addEventListener('click', () => setAvatarGender('donna'));
+  updateAvatarChoiceUI();
 }
 
 // Avvia l'audio di sottofondo SOLO quando la scena è caricata (con fallback al gesto)
