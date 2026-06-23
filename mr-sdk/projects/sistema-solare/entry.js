@@ -137,6 +137,22 @@ export function createScene(ctx) {
   const entrances = [{ position: [0, 0, 17], yaw: 0, radius: 1.5 }];   // a z=+17, yaw 0 = guarda verso -z, cioè il sistema al centro
   const colliders = [floor];
 
+  // — Oggetti EDITABILI col gizmo (l'autore li piazza, in editor li si riposiziona) --
+  // Ogni editable: { id, object (già in root, con userData.editId), label, kind }.
+  // L'host riapplica le pose salvate (sceneConfig.customEdits) dopo ogni build.
+  const editables = [];
+  {
+    const sondaGeo = new THREE.SphereGeometry(0.4, 16, 12); _keep.push(sondaGeo);
+    const places = [[-8, 1.3, 6], [9, 1.3, 5], [0, 1.3, -9]];
+    for (let i = 0; i < places.length; i++) {
+      const m = new THREE.MeshStandardMaterial({ color: 0xbfe3ff, emissive: 0x274a66, emissiveIntensity: 0.5, roughness: 0.4, metalness: 0.3 }); _keep.push(m);
+      const o = new THREE.Mesh(sondaGeo, m); o.position.set(places[i][0], places[i][1], places[i][2]);
+      o.userData.editId = 'sonda#' + i;
+      root.add(o);
+      editables.push({ id: 'sonda#' + i, object: o, label: 'Sonda ' + (i + 1), kind: 'sonda' });
+    }
+  }
+
   // (Niente UI custom: i parametri regolabili sono i `settings` del manifest,
   //  resi automaticamente dall'editor. Per UI 3D oltre i settings → §7.5 del contratto.)
 
@@ -145,5 +161,5 @@ export function createScene(ctx) {
     for (const r of _keep) { if (r && r.dispose) r.dispose(); }
   }
 
-  return { root, update, colliders, entrances, dispose };
+  return { root, update, colliders, entrances, editables, dispose };
 }
