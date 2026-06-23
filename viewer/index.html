@@ -549,6 +549,9 @@
     /* Navigazione (Vista aerea / Terza persona): in alto a sinistra dentro la scena */
     #scene-nav { position: fixed; top: 56px; left: 308px; z-index: 30; display: flex; gap: 7px; }
     body.play-mode #scene-nav { left: 12px; }   /* in play la Gerarchia è nascosta */
+    /* Progetti custom: la HUD del bundle occupa la colonna sinistra (la scheda del porto è larga ~330px)
+       → sposta i nav (Vista aerea/Terza persona) subito a destra della scheda, così non si accavallano. */
+    body.custom-project.play-mode #scene-nav { left: 344px; }
     .tool-btn {
       background: rgba(255,255,255,.05);
       border: 1px solid rgba(255,255,255,.1); color: #e8edf5;
@@ -6562,6 +6565,7 @@ async function uploadCustomToProject(zip) {
 async function loadScene() {
   setProgress(5, 'Lettura dati scena...');
   if (isCustomProject()) {                                   // ramo progetti custom (esegue il bundle SDK)
+    document.body.classList.add('custom-project');           // la HUD del bundle occupa la sinistra → CSS sposta i nav
     await loadCustomBundle();
     migrateCustomEnv();   // config "era custom.html" (customEnv/customClickTeleport) → chiavi native dell'editor unificato
     _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
