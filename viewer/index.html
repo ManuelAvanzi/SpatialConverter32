@@ -6111,6 +6111,9 @@ async function runCustomBundle(src) {
 
   _customApi = api;
   scene.add(api.root);
+  // Sfondo opzionale dichiarato dal bundle (es. "spazio" scuro): evita che l'azzurro
+  // di default dell'host traspaia, p.es. in vista aerea. Opt-in: chi non lo dichiara (porto) resta com'è.
+  if (api.background != null) scene.background = new THREE.Color(api.background);
   if (Array.isArray(api.colliders)) for (const m of api.colliders) { if (m && !collidableMeshes.includes(m)) collidableMeshes.push(m); }
   _customEditables = Array.isArray(api.editables) ? api.editables : [];
   applyCustomEdits();   // riapplica le pose salvate degli oggetti editabili
