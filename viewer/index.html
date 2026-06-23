@@ -1116,6 +1116,7 @@
         <div class="sf-hint">Le istruzioni per costruire un progetto custom: scarica questo file, dallo a una sessione Claude e chiedi di crearti il progetto. Poi carica qui sotto lo .zip risultante.</div>
         <button id="set-custom-btn" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>Carica progetto custom (.zip)</button>
         <input type="file" id="set-custom-input" accept=".zip,application/zip" style="display:none">
+        <div id="set-custom-status" style="display:none;font-size:.74rem;font-weight:600;margin-top:8px;line-height:1.45"></div>
         <div class="sf-hint">Carica un bundle SDK MetaReality (.zip: project.json + entry.js + models/). La scena viene eseguita qui nell'editor standard. Se sei su un progetto del server, il bundle viene anche salvato nel progetto corrente (e si può pubblicare).</div>
         <!-- Controlli del progetto custom CARICATO: parametri (settings[]) + palette "Aggiungi oggetto". Popolato da renderCustomParams. -->
         <div id="custom-project-controls"></div>
@@ -6533,31 +6534,57 @@ async function loadCustomBundle() {
 // Sorgente: uno .zip scelto dall'utente nell'editor → eseguito SUBITO via blob URL (no server).
 // Se siamo su un progetto del server, il bundle viene anche salvato lì (per pubblicarlo).
 const _CUSTOM_CT = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', glb: 'model/gltf-binary', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', hdr: 'application/octet-stream', ktx2: 'image/ktx2' };
+// Feedback di caricamento bundle, MOSTRATO SOTTO IL PULSANTE (impostazioni → Progetto custom)
+let _customStatusBusy = false;
+function setCustomStatus(msg, type) {   // type: '' (info) | 'ok' | 'err'
+  const el = document.getElementById('set-custom-status'); if (!el) return;
+  el.textContent = msg || '';
+  el.style.display = msg ? 'block' : 'none';
+  el.style.color = type === 'ok' ? '#5fd08a' : type === 'err' ? '#ff9a9a' : '#9fb3cc';
+}
+
 async function loadCustomZip(file) {
-  if (typeof JSZip === 'undefined') { showNotification('JSZip non disponibile'); return; }
-  setProgress(8, 'Lettura dello zip…');
-  let zip; try { zip = await JSZip.loadAsync(file); } catch (e) { showNotification('Zip non valido'); return; }
-  const pj = zip.file('project.json'); if (!pj) { showNotification('Manca project.json nello zip'); return; }
-  let manifest; try { manifest = JSON.parse(await pj.async('string')); } catch { showNotification('project.json non valido'); return; }
+  if (_customStatusBusy) { showNotification('Attendi: caricamento bundle già in corso'); return; }
+  _customStatusBusy = true;
+  try {
+    if (typeof JSZip === 'undefined') { setCustomStatus('⚠ JSZip non disponibile (controlla la connessione)', 'err'); showNotification('JSZip non disponibile'); return; }
+    setCustomStatus('Lettura dello zip…'); setProgress(8, 'Lettura dello zip…');
+    let zip; try { zip = await JSZip.loadAsync(file); } catch (e) { setCustomStatus('⚠ Zip non valido o danneggiato', 'err'); showNotification('Zip non valido'); return; }
+    const pj = zip.file('project.json'); if (!pj) { setCustomStatus('⚠ Manca project.json nello zip', 'err'); showNotification('Manca project.json nello zip'); return; }
+    let manifest; try { manifest = JSON.parse(await pj.async('string')); } catch { setCustomStatus('⚠ project.json non valido', 'err'); showNotification('project.json non valido'); return; }
 
-  // blob URL per ogni file del bundle (entry.js come text/javascript → import() funziona)
-  const map = {};
-  const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
-  for (const n of names) {
-    const ext = n.split('.').pop().toLowerCase();
-    const blob = await zip.files[n].async('blob');
-    map[n] = URL.createObjectURL(new Blob([blob], { type: _CUSTOM_CT[ext] || 'application/octet-stream' }));
-  }
-  const resolve = rel => { const k = String(rel).replace(/^\.?\//, ''); return map[k] || rel; };
-  const entryName = manifest.entry || 'entry.js';
+    // blob URL per ogni file del bundle (entry.js come text/javascript → import() funziona)
+    const map = {};
+    const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+    let _bytes = 0;
+    for (let i = 0; i < names.length; i++) {
+      const n = names[i];
+      setCustomStatus(`Estrazione file ${i + 1}/${names.length}… (${n.split('/').pop()})`);
+      const ext = n.split('.').pop().toLowerCase();
+      const blob = await zip.files[n].async('blob'); _bytes += blob.size;
+      map[n] = URL.createObjectURL(new Blob([blob], { type: _CUSTOM_CT[ext] || 'application/octet-stream' }));
+    }
+    const resolve = rel => { const k = String(rel).replace(/^\.?\//, ''); return map[k] || rel; };
+    const entryName = manifest.entry || 'entry.js';
 
-  const ok = await runCustomBundle({ manifest, base: '', resolve, entryUrl: map[entryName] || resolve(entryName) });
-  if (!ok) return;
-  _hideLoaderSoon();
-  showNotification('Progetto custom caricato ✓');
-  if (EDIT_MODE && cameraMode === 'fps') toggleOverhead();   // vista dall'alto per editare
-  // Persisti sul progetto corrente (così resta al reload e si può pubblicare)
-  if (PROJECT_SLUG) { uploadCustomToProject(zip).then(() => showNotification('Bundle salvato nel progetto')).catch(e => { console.warn('upload bundle custom', e); showNotification('Caricato qui, ma salvataggio sul server non riuscito'); }); }
+    setCustomStatus(`Avvio del progetto e caricamento modelli… (${names.length} file, ${(_bytes / 1048576).toFixed(1)} MB)`);
+    const ok = await runCustomBundle({ manifest, base: '', resolve, entryUrl: map[entryName] || resolve(entryName) });
+    if (!ok) { setCustomStatus('⚠ Errore nell\'esecuzione del progetto (vedi console)', 'err'); return; }
+    _hideLoaderSoon();
+    setCustomStatus('✓ Progetto caricato nell\'editor', 'ok');
+    showNotification('Progetto custom caricato ✓');
+    // (ri)inquadra il NUOVO contenuto del bundle: se sei già in vista aerea, esci e rientra così la
+    // camera si RI-CENTRA sul progetto appena caricato (altrimenti resta sulla vecchia vista vuota → "non vedo niente").
+    if (EDIT_MODE) { if (cameraMode === 'overhead') toggleOverhead(); if (cameraMode === 'fps') toggleOverhead(); }
+    // Persisti sul progetto corrente (così resta al reload e si può pubblicare)
+    if (PROJECT_SLUG) {
+      setCustomStatus('✓ Caricato · salvataggio sul progetto…');
+      try { await uploadCustomToProject(zip); setCustomStatus('✓ Caricato e salvato — premi “Salva” e poi pubblica per renderlo live', 'ok'); showNotification('Bundle salvato nel progetto'); }
+      catch (e) { console.warn('upload bundle custom', e); setCustomStatus('⚠ Caricato qui, ma il salvataggio sul server non è riuscito (riprova)', 'err'); showNotification('Caricato qui, ma salvataggio sul server non riuscito'); }
+    } else {
+      setCustomStatus('✓ Caricato (anteprima locale — apri un progetto del server per salvarlo)', 'ok');
+    }
+  } finally { _customStatusBusy = false; }
 }
 
 // Carica i file del bundle sul progetto corrente (stessa rotta della dashboard) → diventa un progetto custom.
@@ -7119,7 +7146,10 @@ async function loadGltfCharacters() {
   // unisci lista fissa + autodiscovery (così i nuovi file compaiono da soli)
   let fileList = await discoverCharacterGltfs();
   const discovered = fileList.length > 0;   // true = lista reale (models.json); false = ripiego (file forse inesistenti)
-  if (!fileList.length) fileList = CHARACTER_GLTF_FILES.map(f => `${ASSET_BASE}/gltfModels/` + f);
+  if (!fileList.length) {
+    if (!usesStatic32()) { console.log('📂 Nessun models.json: progetto non-32 → niente personaggi di default'); return; }   // evita i 404 sui personaggi del cantiere 32 per progetti che non li hanno
+    fileList = CHARACTER_GLTF_FILES.map(f => `${ASSET_BASE}/gltfModels/` + f);
+  }
   console.log(`📂 glTF personaggi da caricare (${fileList.length}):`, fileList);
 
   const _mb = b => (b / 1048576).toFixed(1);
