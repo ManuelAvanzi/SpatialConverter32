@@ -1,5 +1,14 @@
 # SDK Progetti Custom di MetaReality
 
+> ## 📥 Come si usa questo documento (flusso utente)
+> 1. **Scarica** questo file `.md`: è **autosufficiente**, contiene tutto il necessario.
+> 2. **Dàllo a una sessione Claude** (Claude Code o claude.ai) e chiedi: *«costruiscimi un progetto custom MetaReality che fa X, seguendo questo contratto»*.
+> 3. Claude crea sul tuo PC una cartella con `project.json` + `entry.js` (+ eventuali asset). Punto di partenza: l'esempio **§14.5 "Mini Sistema Solare"** — è procedurale e **non richiede NESSUN asset esterno**.
+> 4. **Zippa** la cartella (`project.json` nella root dello zip) e caricala: **Editor → Impostazioni → "Carica progetto custom (.zip)"**. La scena gira lì: la **vedi**, regoli i **parametri**, sistemi i dettagli.
+> 5. **Pubblica** dal progetto, oppure **torna in Claude** per iterare finché non ti piace, poi ricarica.
+>
+> **Cosa basta il solo `.md`:** **SCRIVERE** il bundle (`project.json` + `entry.js`) — l'esempio §14.5 è completo e copia-incollabile senza dipendenze. **Cosa richiede la piattaforma MetaReality** (l'editor in cui lo carichi al passo 4): **eseguirlo, vederlo, editarlo, pubblicarlo**. Col solo file **non puoi eseguire** la scena: il runtime è la piattaforma e non è incluso qui (non esiste oggi un harness offline). I rinvii a `custom.html`/`index.html`/`server`/"report" nel resto del documento sono **provenienza e contesto**: i fatti che ti servono per costruire sono enunciati **inline**.
+
 > **Versione SDK:** `1.0.0-draft` · **Piattaforma runtime di riferimento:** SpatialConverter / MetaReality viewer (Three.js `0.165.0`)
 > **Pubblico di questo documento:** un agente di coding (Claude Code) che, dato SOLO questo file, deve poter costruire da zero un progetto custom compatibile in una cartella locale.
 > **Convenzione di etichettatura usata ovunque:**
@@ -7,6 +16,14 @@
 > - **[DA COSTRUIRE LATO PIATTAFORMA — Fase 2]** = parte del contratto ancora da implementare. Oggi resta in Fase 2 SOLO il `ctx.ui` dichiarativo, `ctx.env` on-demand e l'harness locale offline. Tutto il resto del runtime (caricamento bundle, `ctx`, `createScene`, `update`, locomozione VR, pannello settings su PC+VR) **ESISTE OGGI**.
 >
 > **Onestà totale.** Il runtime esiste **oggi** ed è deployato: il file `platform/viewer/custom.html` carica il bundle custom, costruisce `ctx`, chiama `createScene(ctx)`, instrada `update`/VR lifecycle, fornisce la locomozione VR completa (movimento, snap-turn, salto/doppio salto, teletrasporto) e rende il **pannello impostazioni** del manifest IDENTICO su PC e in VR. Quello che resta `[DA COSTRUIRE — Fase 2]` è SOLO il `ctx.ui` **dichiarativo** (pannelli/pagine arbitrari decisi dal progetto, oltre ai settings) e `ctx.env` on-demand. Dove una capacità non esiste ancora lo dico e lo marco `[DA COSTRUIRE]`; dove invece gira già oggi nel runtime deployato la marco `[ESISTE OGGI]`. Leggi prima la sezione **"Stato di maturità"** qui sotto: è la mappa di cosa puoi usare oggi e cosa stai progettando contro la Fase 2.
+
+> ## 🔵 AGGIORNAMENTO (giugno 2026) — UNIFICAZIONE: un solo editor
+> Storicamente il runtime custom è `platform/viewer/custom.html`. È in corso l'**unificazione su UN solo editor**: l'**editor standard `platform/viewer/index.html`** ora **carica ed esegue anche i progetti custom** (Fasi A/B fatte). Cosa cambia rispetto al resto di questo documento:
+> - **Punto d'ingresso:** "Carica progetto custom (.zip)" è ora **nelle Impostazioni dell'EDITOR** (tab Opzioni → "Progetto custom"), **non più nella dashboard**. Legge lo zip **lato client** (esecuzione immediata, niente attesa server) e, se sei su un progetto del server, lo **salva** sul progetto corrente (`/api/projects/:slug/custom-file`) per pubblicarlo. (§13)
+> - **Host attuale (`index.html`):** espone un **SOTTOINSIEME** del `ctx` — `THREE, loader, assets, time, avatar, player.teleport, settings, events, log`; `ui.setMenu` e `input.onButton` sono per ora **stub** (presenti e pieni in `custom.html`). Onestà: se il tuo progetto dipende da `ctx.ui`/`ctx.input`, proteggilo con `if (...)`.
+> - **Pannello settings su PC:** reso anche nell'editor unificato (pannello "Parametri" generato dai `settings[]` del manifest, con rebuild al cambio). La resa **in VR** resta per ora in `custom.html`.
+> - **Esempio minimale DI RIFERIMENTO nel repo:** **`mr-sdk/projects/sistema-solare/`** (procedurale, parametrico, ~20K, niente GLB) — più adatto del porto per imparare il contratto. (§14.5)
+> - A fine unificazione `custom.html` verrà **dismesso**.
 
 > ## 🟢 PRINCIPIO CARDINE: STESSA UI SU PC E IN VISORE
 > **Il progetto NON costruisce due interfacce.** Dichiara i suoi parametri regolabili come `settings[]` nel manifest (§10), e la piattaforma li rende **come pannello IDENTICO in due posti**: sul PC (editor ridotto, inspector in alto a destra) E in VR (slider trascinabili con il raggio del controller, via `HTMLMesh` + `InteractiveGroup`). Stessa dichiarazione, stessa UI, due rendering. Vale per **OGNI** progetto custom, senza scrivere codice UI. Il file del runtime che lo fa è **`platform/viewer/custom.html`** [ESISTE OGGI], ereditato da ogni progetto custom caricato. Se in futuro (Fase 2, `ctx.ui`) vorrai UI 3D **arbitraria** oltre ai settings, quello è ancora da costruire (§7).
@@ -393,6 +410,7 @@ interface Ctx {
   assets:   AssetResolver;       // su ASSET_BASE [ESISTE OGGI]
   time:     TimeInfo;            // mirror di dt/elapsed/frame (§4.4) [ESISTE OGGI]
   avatar:   AvatarInfo;          // sola lettura: getWorldPosition, isPresentingVR [ESISTE OGGI]
+  player:   PlayerCtl;           // teleport(pos,yaw?) a punti DICHIARATI dal progetto [ESISTE OGGI]
   input:    InputInfo;           // onButton filtrato (no eventi raw) [ESISTE OGGI]
   settings: Record<string,any>;  // valori dal manifest/editor [ESISTE OGGI]
   ui:       UIController;        // menu spaziale DICHIARATIVO [DA COSTRUIRE — Fase 2]
@@ -462,7 +480,24 @@ interface AvatarInfo {
 }
 ```
 
-> **SOLA LETTURA.** Puoi *leggere* dove si trova il giocatore (utile: gli uccellini fuggono se ti avvicini) e se è in VR (`isPresentingVR`, §4.2). **Non puoi** spostarlo, ruotarlo, teletrasportarlo da codice arbitrario: spawn e teleport sono dichiarativi (§9). Muovere il giocatore = toccare la camera = vietato (§2).
+> **SOLA LETTURA per la posizione.** Puoi *leggere* dove si trova il giocatore (utile: gli uccellini fuggono se ti avvicini) e se è in VR (`isPresentingVR`, §4.2). **Non puoi** muoverlo liberamente per-frame (= toccare la camera, vietato §2). Per un **teleport a un punto che DECIDI tu** (es. un'azione di menu "vai al faro") usa `ctx.player.teleport` (§6.5-bis). Lo spawn iniziale resta dichiarativo via `entrances` (§9.2).
+
+### 6.5-bis `ctx.player` — teleport a punti dichiarati
+
+**[ESISTE OGGI]** (sia in `custom.html` sia nell'host unificato `index.html`). Non è movimento libero: è un **salto puntuale** a una destinazione che il progetto sceglie (tipicamente da un'azione del menu/interagibile). Lo usa il porto per le viste panoramiche ("Faro", "Banchina").
+
+```ts
+interface PlayerCtl {
+  teleport(pos: [number,number,number] | {x,y,z}, yaw?: number): void; // sposta il rig + grounding
+}
+```
+
+```js
+// es. dentro l'onActivate di un interagibile o un'azione di menu:
+if (ctx.player) ctx.player.teleport([330, 12, 230], 1.0);
+```
+
+> **Confine.** `teleport` è ammesso perché è un'azione **discreta e dichiarata** (il giocatore non perde il controllo della camera, si ritrova spostato). Resta **vietato** muovere il giocatore continuamente in `update` per simulare locomozione: quello è compito della piattaforma (§2.2). Proteggi sempre con `if (ctx.player)`. Muovere il giocatore = toccare la camera = vietato (§2).
 
 ### 6.6 `ctx.input` — input e routing (cosa passa e cosa NO)
 
@@ -546,7 +581,8 @@ interface EnvController {
 | `assets` | **[ESISTE OGGI]** | `base`=`ASSET_BASE`, `url(rel)`=concat |
 | `time` | **[ESISTE OGGI]** | `dt` (max 0.05), `elapsed`, `frame` |
 | `avatar` | **[ESISTE OGGI]** | sola lettura: `getWorldPosition`, `isPresentingVR`, `thirdPerson:false` |
-| `input` | **[ESISTE OGGI]** | `onButton('menu'\|'primary'\|'secondary')` filtrato |
+| `player` | **[ESISTE OGGI]** | `teleport(pos, yaw?)` a punti dichiarati (no movimento libero) |
+| `input` | **[ESISTE OGGI]** (stub in index.html) | `onButton('menu'\|'primary'\|'secondary')` filtrato |
 | `settings` | **[ESISTE OGGI]** | dal manifest; reso su PC+VR (HTMLMesh) |
 | `ui` | **[DA COSTRUIRE — Fase 2]** | menu DICHIARATIVO generico (≠ pannello settings) |
 | `env` | **[DA COSTRUIRE — Fase 2]** | `setSeaEnvironment`, `applyLighting` esistono ma non esposti |
@@ -780,6 +816,11 @@ return { root, /* ... */, colliders:[ground],
 
 **[ESISTE OGGI]:** il runtime `custom.html`, dopo `createScene`, registra questi collider/entrances chiamando le funzioni della piattaforma (`toggleCollider`, `addEntrance` + `applySpawn`). Se non dichiari entrance, usa il fallback `defaultSceneSpawn()` (centro scena, raycast pavimento).
 
+> **Convenzioni del mondo** (valgono per `position`/`yaw` e per tutta la tua scena):
+> - **1 unità Three = 1 metro**; **Y = su** (verticale); l'occhio del giocatore in piedi è a ~**1.6 m** da terra.
+> - **`yaw` in RADIANTI**, rotazione attorno a +Y. **A `yaw = 0` il giocatore guarda verso −Z.** Quindi per fargli guardare un oggetto, mettilo nella direzione −Z rispetto allo spawn (es. spawn a `z=+17`, oggetto al centro `z=0` → `yaw = 0`). `yaw = Math.PI` → guarda verso +Z; `yaw = Math.PI/2` → verso −X. Stessa convenzione per il `yaw?` di `ctx.player.teleport`.
+> - `position` è il punto **a terra**; il giocatore ci viene messo all'altezza dell'occhio.
+
 > Spawn e teleport restano **dichiarativi**: è così che muovi il giocatore senza toccare la camera (§2).
 
 ---
@@ -806,6 +847,7 @@ Quando lo carichi in piattaforma, zippi questa cartella (vedi §13). Il runtime 
 ```jsonc
 {
   "name": "Voliera Demo",          // nome mostrato in piattaforma
+  "description": "Uccellini che volano in VR.", // opzionale: mostrato nel loader/dashboard
   "version": "1.0.0",              // versione del TUO progetto (semver)
   "sdkVersion": "1.0.0",           // versione SDK richiesta (vedi §16)
   "entry": "entry.js",             // path relativo del modulo entry
@@ -816,8 +858,8 @@ Quando lo carichi in piattaforma, zippi questa cartella (vedi §13). Il runtime 
   },
 
   "capabilities": [                // white-list per la REVISIONE (vedi §10.3) — NON un gate runtime
-    "scene", "update", "interactables", "ui", "colliders", "entrances"
-    // valori ammessi: scene|update|interactables|ui|colliders|entrances|env|input|avatarRead
+    "scene", "update", "interactables", "ui", "colliders", "entrances", "settings"
+    // valori ammessi: scene|update|interactables|ui|colliders|entrances|env|input|avatarRead|settings
   ],
 
   "settings": [                    // GUIDANO l'editor ridotto (§13). Ogni voce genera un controllo.
@@ -856,6 +898,7 @@ Quando lo carichi in piattaforma, zippi questa cartella (vedi §13). Il runtime 
 | `label` | Sì | etichetta nell'editor |
 | `default` | Sì | valore iniziale (e fallback se assente) |
 | `min`/`max` | per numerici | range dello slider |
+| `step` | No (numerici) | granularità dello slider per `int`/`float` (es. `0.1` o `1`); se assente il runtime usa un passo ragionevole |
 | `options` | per `select` | valori ammessi |
 | `capability` | No | se `"vrUi"`, l'editor lo raggruppa sotto "UI da visore" |
 
@@ -961,9 +1004,11 @@ L'harness e la piattaforma condivideranno **lo stesso contratto `ctx`** e la ste
 
 Tutti i punti d'innesto qui sotto poggiano su infrastruttura **[ESISTE OGGI]** (report `project-lifecycle`); le parti nuove sono marcate **[DA COSTRUIRE]**.
 
-1. **Crea il progetto** dall'admin → `POST /api/projects` con `{ name }` **[ESISTE OGGI]**. Nasce `status:"draft"`.
-2. **Zippa** la tua cartella (`project.json` in root dello zip, `entry.js`, `models/`, ...).
-3. **"Carica progetto"** → `POST /api/projects/:slug/upload-custom` (multipart, campo `bundle`, `.zip`) **[DA COSTRUIRE]**. Il server salva lo zip in `<assetPrefix>/custom-bundle.zip` e marca `type:"custom"`, `customBundle:"/api/asset/<key>"`. (Il limite multer è 200 MB/file [ESISTE OGGI]; per bundle più grandi servirà chunking — vedi §15.)
+> **AGGIORNATO (unificazione, vedi banner in cima).** Il punto d'ingresso utente è cambiato: NON c'è un endpoint `/upload-custom` unico né un upload dalla dashboard. Il bundle si carica da **Editor → Impostazioni → "Carica progetto custom (.zip)"**: lo zip è scompattato **lato client** ed eseguito subito; i file sono inviati uno-a-uno su `POST /api/projects/:slug/custom-file` (l'upload di `project.json` marca il progetto come `custom`).
+
+1. **Crea il progetto** (vuoto) dalla dashboard → `POST /api/projects` **[ESISTE OGGI]**. Nasce `status:"draft"`.
+2. **Apri l'editor** del progetto e usa **Impostazioni → "Carica progetto custom (.zip)"** (zip con `project.json` in root, `entry.js`, `models/`, ...). [ESISTE OGGI]
+3. I file del bundle vengono caricati su `POST /api/projects/:slug/custom-file` **uno per file** **[ESISTE OGGI]**; quando arriva `project.json` il server scrive `sceneConfig.custom=true` + `customEntry` (è ciò che marca il progetto come custom). Limite multer 200 MB/file [ESISTE OGGI].
 4. **Compare tra i progetti** in admin, con badge "Custom" **[DA COSTRUIRE]** (`type` nel summary del record **[DA COSTRUIRE]**), accanto ai nativi.
 5. **Apri nel viewer ospitato** → il runtime `platform/viewer/custom.html` **[ESISTE OGGI]**: `resolveBundle()` (fetch `project.json` da `/api/projects/<slug>/custom/` o path DEV), esegue **loadManifest** (valida `sdkVersion`, merge `ctx.settings` da default manifest + `sceneConfig.customSettings` — §4.1), importa l'entry come ES module, costruisce `ctx`, chiama `mod.createScene(ctx)`.
 6. **Pannello settings / editor ridotto** (guidato dal manifest) **[ESISTE OGGI]**: invece dell'editor completo, per i progetti custom il runtime genera dai `settings[]` del manifest i controlli (slider/checkbox/select) e li mostra **sia sul PC** (`#editor`) **sia in VR** (`#vrpanel` via HTMLMesh) — stessa UI. I valori si modificano live in entrambi i posti; il pulsante di apertura in VR è configurabile (`sceneConfig.vrMenuButton`, default B/Y). Cambiare un valore → aggiornamento `ctx.settings` + `scheduleRebuild(keepPose=true)` → `dispose()`+`createScene()` (§4.5). I valori persistono in `sceneConfig.customSettings` (`PUT /api/projects/:slug` [ESISTE OGGI]).
@@ -974,8 +1019,8 @@ Tutti i punti d'innesto qui sotto poggiano su infrastruttura **[ESISTE OGGI]** (
 
 | Punto | File reale | Stato |
 |---|---|---|
-| Record progetto + `type` | `server/store.js` `createProject/saveProject/summary` | estendere [DA COSTRUIRE] |
-| Upload bundle custom | `server/index.js` nuova rotta `/upload-custom` | [DA COSTRUIRE] su pattern multer [ESISTE] |
+| Flag custom nel record | `server/store.js` `summary.custom = !!sceneConfig.custom` (impostato all'upload di `project.json`) | **[ESISTE OGGI]** |
+| Upload bundle custom | `server/index.js` `POST /api/projects/:slug/custom-file` (uno per file; NON esiste `/upload-custom`) | **[ESISTE OGGI]** |
 | loadManifest + caricamento runtime | `platform/viewer/custom.html` (`resolveBundle`, `loadProject`, `makeCtx`) | **[ESISTE OGGI]** |
 | Asset base | `viewer/index.html` `ASSET_BASE` | [ESISTE OGGI] |
 | Persistenza settings editor | `PUT /api/projects/:slug` `sceneConfig.customSettings` | [ESISTE OGGI] (nuova chiave) |
@@ -1194,6 +1239,132 @@ const ui = {
 > *Test con harness locale (quando esisterà, §12): metti il progetto in `mr-sdk/projects/voliera/`, `npx serve .`, apri `http://localhost:3000/harness/?project=voliera`.*
 
 > Questo esempio è realistico e pronto da adattare: sostituisci il cono con un GLB di uccello **non compresso** caricato via `ctx.loader`, aggiungi clip di battito d'ali con un mixer (§8.1), e — in Fase 2 — migra il pannello a `ctx.ui`.
+
+---
+
+### 14.5 Esempio COMPLETO senza alcun asset — "Mini Sistema Solare" (procedurale, parametrico)
+
+> **È l'esempio da cui partire.** Copia-incollabile e **senza NESSUN file esterno** (zero GLB, zero texture): bastano i due file qui sotto. Crei una cartella, incolli `project.json` ed `entry.js`, zippi e carichi dall'editor. (È anche versionato nel repo in `mr-sdk/projects/sistema-solare/`.)
+
+Illustra in poco codice tutto il contratto: usa **solo** `ctx.THREE` e `ctx.settings` (con fallback); ritorna `{ root, update, colliders, entrances, dispose }`; è **parametrico** (4 settings → slider/checkbox + rebuild al cambio); **niente allocazioni nel loop**; si crea il proprio **sfondo "spazio"** (l'host ha cielo azzurro e il progetto NON tocca `scene.background`). ⚠️ **Attento allo `yaw` dello spawn**: dipende dalla geometria della TUA scena (qui a z=+17 serve `yaw=0` per guardare il sistema; il porto usa `yaw=π`).
+
+**`project.json`**
+
+```json
+{
+  "name": "Mini Sistema Solare",
+  "description": "Una demo educativa e parametrica: il Sole e i suoi pianeti in orbita. Cammina attorno al sistema e regola i parametri dal pannello impostazioni.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "entry": "entry.js",
+  "type": "custom",
+  "capabilities": ["scene", "update", "colliders", "entrances", "settings"],
+  "settings": [
+    { "key": "velocita",     "type": "float", "label": "Velocità orbitale",     "default": 1,    "min": 0,   "max": 3, "step": 0.1 },
+    { "key": "numPianeti",   "type": "int",   "label": "Numero di pianeti",      "default": 6,    "min": 1,   "max": 9, "step": 1 },
+    { "key": "scala",        "type": "float", "label": "Dimensione del sistema",  "default": 1,    "min": 0.6, "max": 2, "step": 0.1 },
+    { "key": "mostraOrbite", "type": "bool",  "label": "Mostra le orbite",        "default": true }
+  ]
+}
+```
+
+**`entry.js`**
+
+```js
+// Mini Sistema Solare — progetto custom procedurale (zero asset).
+// Regole del contratto: usa SOLO ctx.THREE (niente import di three); ritorna
+// { root, update, colliders, entrances, dispose }; tutto nella closure; legge
+// ctx.settings (con fallback); update(dt) non alloca; non tocca camera/luci/VR.
+export function createScene(ctx) {
+  const THREE = ctx.THREE;
+  const S = ctx.settings || {};
+
+  // Parametri (sempre con fallback)
+  const velocita     = S.velocita     ?? 1;
+  const numPianeti   = Math.max(1, Math.min(9, Math.round(S.numPianeti ?? 6)));
+  const scala        = S.scala        ?? 1;
+  const mostraOrbite = S.mostraOrbite !== false;
+
+  const root = new THREE.Group(); root.name = 'mini-sistema-solare';
+  const CY = 3.0;            // il sistema "fluttua" a 3 m
+  const palette = [0x9aa7b4, 0xe3a14e, 0x4a90e2, 0xd9534f, 0xe6b800, 0xc69a6b, 0x6fcf97, 0x56ccf2, 0xb07de0];
+  const _keep = [];         // risorse da liberare in dispose()
+
+  // Sfondo "spazio" (l'host ha cielo azzurro; NON si tocca scene.background)
+  { const sg = new THREE.SphereGeometry(140, 24, 16);
+    const sm = new THREE.MeshBasicMaterial({ color: 0x05060d, side: THREE.BackSide, depthWrite: false });
+    root.add(new THREE.Mesh(sg, sm)); _keep.push(sg, sm); }
+
+  // Stelle (PRNG deterministico: niente Math.random sparso)
+  { const N = 700, pos = new Float32Array(N * 3); let seed = 1234567;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    for (let i = 0; i < N; i++) { const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = 60 + rnd() * 40, s = Math.sqrt(1 - u * u);
+      pos[i*3] = Math.cos(a)*s*r; pos[i*3+1] = Math.abs(u)*r*0.6 + 4; pos[i*3+2] = Math.sin(a)*s*r; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ color: 0xffffff, size: 0.5, sizeAttenuation: true, transparent: true, opacity: 0.85 });
+    root.add(new THREE.Points(g, m)); _keep.push(g, m); }
+
+  // Sole + luce puntiforme
+  const sunGeo = new THREE.SphereGeometry(1.1 * scala, 32, 24);
+  const sunMat = new THREE.MeshStandardMaterial({ color: 0xffd24d, emissive: 0xff9b00, emissiveIntensity: 1.6, roughness: 1 });
+  const sun = new THREE.Mesh(sunGeo, sunMat); sun.position.set(0, CY, 0); root.add(sun); _keep.push(sunGeo, sunMat);
+  const sunLight = new THREE.PointLight(0xfff1c2, 2.2, 80, 1.4); sunLight.position.set(0, CY, 0); root.add(sunLight);
+
+  // Pianeti su pivot orbitali (+ anelli)
+  const planets = [];
+  const planetGeo = new THREE.SphereGeometry(1, 20, 16); _keep.push(planetGeo);
+  for (let i = 0; i < numPianeti; i++) {
+    const r = (3 + i * 1.5) * scala, size = (0.28 + (i % 3) * 0.12) * scala;
+    const mat = new THREE.MeshStandardMaterial({ color: palette[i % palette.length], roughness: 0.65, metalness: 0.05 }); _keep.push(mat);
+    const mesh = new THREE.Mesh(planetGeo, mat); mesh.scale.setScalar(size); mesh.position.set(r, 0, 0);
+    const pivot = new THREE.Group(); pivot.position.set(0, CY, 0); pivot.rotation.y = i * 2.39996; pivot.add(mesh); root.add(pivot);
+    planets.push({ pivot, mesh, speed: 0.6 / Math.sqrt(r) });   // velocità ~ 1/√r (Keplero)
+    if (mostraOrbite) {
+      const seg = 96, op = new Float32Array(seg * 3);
+      for (let k = 0; k < seg; k++) { const a = (k / seg) * Math.PI * 2; op[k*3] = Math.cos(a)*r; op[k*3+1] = 0; op[k*3+2] = Math.sin(a)*r; }
+      const og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.BufferAttribute(op, 3));
+      const om = new THREE.LineBasicMaterial({ color: 0x6c7a89, transparent: true, opacity: 0.4 });
+      const ring = new THREE.LineLoop(og, om); ring.position.set(0, CY, 0); root.add(ring); _keep.push(og, om);
+    }
+  }
+
+  // Pavimento camminabile (collider)
+  const floorGeo = new THREE.CircleGeometry(22, 64);
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x121826, roughness: 1, metalness: 0 });
+  const floor = new THREE.Mesh(floorGeo, floorMat); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+  root.add(floor); _keep.push(floorGeo, floorMat);
+
+  // Titolo 3D (CanvasTexture offscreen, niente DOM nel mondo)
+  let label = null;
+  { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const g = cv.getContext('2d');
+    g.fillStyle = '#eaf2ff'; g.textAlign = 'center'; g.font = 'bold 92px system-ui, sans-serif';
+    g.fillText('Mini Sistema Solare', 512, 110);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const lm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    label = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), lm); label.position.set(0, CY + 3.2 * scala, 0);
+    root.add(label); _keep.push(tex, lm, label.geometry); }
+
+  // Loop — niente allocazioni qui (riusa _v)
+  const _v = new THREE.Vector3();
+  function update(dt) {
+    for (let i = 0; i < planets.length; i++) { planets[i].pivot.rotation.y += planets[i].speed * velocita * dt; planets[i].mesh.rotation.y += dt * 0.4; }
+    sun.rotation.y += dt * 0.05;
+    if (label && ctx.avatar) { ctx.avatar.getWorldPosition(_v); label.lookAt(_v.x, label.position.y, _v.z); }   // billboard
+  }
+
+  // Spawn + collider per la piattaforma (yaw 0 = guarda verso -z, il sistema al centro)
+  const entrances = [{ position: [0, 0, 17], yaw: 0, radius: 1.5 }];
+  const colliders = [floor];
+
+  // (Niente UI custom qui: i parametri regolabili sono i `settings` del manifest,
+  //  resi automaticamente dall'editor. Per una UI 3D oltre i settings vedi §7.5.)
+
+  function dispose() { for (const r of _keep) if (r && r.dispose) r.dispose(); }
+  return { root, update, colliders, entrances, dispose };
+}
+```
+
+**Per provarlo serve la piattaforma** (vedi cornice in cima — col solo `.md` lo scrivi ma non lo esegui): zippa la cartella (`project.json` nella root dello zip) → **Editor → Impostazioni → "Carica progetto custom (.zip)"**. *(Scorciatoia interna per chi sviluppa SULLA piattaforma: servire la root di `platform/` con un server statico e aprire il viewer con `?dev=<path della cartella>` — è una comodità del repo, NON l'harness offline di §12, che resta [DA COSTRUIRE].)*
 
 ---
 

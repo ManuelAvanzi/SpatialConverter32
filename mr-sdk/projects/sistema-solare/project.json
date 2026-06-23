@@ -1,0 +1,15 @@
+{
+  "name": "Mini Sistema Solare",
+  "description": "Una demo educativa e parametrica: il Sole e i suoi pianeti in orbita. Cammina attorno al sistema e regola i parametri (velocità orbitale, numero di pianeti, dimensione) dal pannello impostazioni.",
+  "version": "1.0.0",
+  "sdkVersion": "1.0.0",
+  "entry": "entry.js",
+  "type": "custom",
+  "capabilities": ["scene", "update", "colliders", "entrances", "settings"],
+  "settings": [
+    { "key": "velocita",     "type": "float", "label": "Velocità orbitale",     "default": 1,    "min": 0,   "max": 3,   "step": 0.1 },
+    { "key": "numPianeti",   "type": "int",   "label": "Numero di pianeti",      "default": 6,    "min": 1,   "max": 9,   "step": 1 },
+    { "key": "scala",        "type": "float", "label": "Dimensione del sistema",  "default": 1,    "min": 0.6, "max": 2,   "step": 0.1 },
+    { "key": "mostraOrbite", "type": "bool",  "label": "Mostra le orbite",        "default": true }
+  ]
+}
