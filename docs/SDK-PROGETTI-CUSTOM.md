@@ -40,7 +40,7 @@
 > - **Apertura dalla dashboard:** TUTTI i progetti (anche i custom) si aprono su `/?project=<slug>` (play) e `/?project=<slug>&edit` (editor). Niente più `/custom.html`.
 > - **Host (`index.html`):** espone `THREE, loader, assets, time, avatar, player.teleport, settings, events, log`. Onora anche la config salvata dal vecchio runtime (`customEnv` mare/ambiente → mare nativo; `customClickTeleport`; `customSpawn`; `customEdits`). `ui.setMenu` e `input.onButton` restano **stub** → vedi sotto. Onestà: se il tuo progetto dipende da `ctx.ui`/`ctx.input`, proteggilo con `if (...)` (così degrada senza rompersi).
 > - **Pannello settings su PC:** reso nell'editor unificato (pannello "Parametri" dai `settings[]` del manifest, con rebuild al cambio; visibile **solo in editor**, mai al visitatore in play).
-> - **HUD/DOM a schermo (desktop) → rispetta la chrome della piattaforma.** §3.3 **sconsiglia gli overlay DOM** (in VR non si vedono). Se però il tuo progetto disegna una **HUD DOM solo-desktop** (come il porto, nascosta in VR), in **play** la piattaforma occupa delle zone fisse e la tua UI **non deve accavallarcisi** (è la HUD a doversi spostare, non la chrome): **(a)** la **barra in alto** ≈`top 0–50px` a larghezza piena (play/stop al centro; impostazioni/⛶/Esci a destra); **(b)** i pulsanti di navigazione **"Vista aerea"/"Terza persona"** in alto a **SINISTRA** (`#scene-nav`, ≈`top:56px`, alti ~34px → fino a ~90px); **(c)** il pulsante **"+"** e la rotella in alto a **destra**. → Una HUD ancorata in alto a sinistra deve partire da **`top ≥ 100px`** (il porto era a `top:56px` e si accavallava ai nav; corretto a `100px`). Evita l'angolo in alto a destra.
+> - **HUD/DOM a schermo (desktop) ammessa, ma FUORI dalla chrome della piattaforma.** Un progetto **può** disegnare una HUD DOM solo-desktop (come il porto: 8 fasi, radar, controlli) purché **nascosta in VR** e **senza accavallarsi ai pulsanti della piattaforma in play** (Vista aerea/Terza persona in alto a sinistra ~`top:56px`; "+"/impostazioni in alto a destra; barra in alto). È la HUD a spostarsi, non i pulsanti. Dettaglio normativo e zone riservate in **§3.3 / §3.3-bis** (una HUD in alto a sinistra parte da `top ≥ 100px`).
 > - **UNICA Fase 2 residua = resa in VR.** La resa **in VR** dei `settings[]` (pannello a polso) e del menu dichiarativo **`ctx.ui.setMenu`** (es. le 8 fasi del porto) vivevano in `custom.html` e **NON sono ancora re-implementate** in `index.html`. Conseguenza concreta: un progetto custom navigato **in VR** perde, per ora, il menu a polso (su PC/visitatore tutto il resto funziona, incl. mare/HUD/manovra/teletrasporti). Anche `ctx.input.onButton` (tasto menu del controller) è inerte. Questi sono gli ultimi `[DA COSTRUIRE — Fase 2]`.
 > - **Esempio minimale DI RIFERIMENTO nel repo:** **`mr-sdk/projects/sistema-solare/`** (procedurale, parametrico, ~20K, niente GLB) — più adatto del porto per imparare il contratto. (§14.5)
 
@@ -191,11 +191,22 @@ Di questi, lo SDK ti **esporrà** solo ciò che ha senso per un progetto custom:
 
 **Non puoi caricare addon extra da CDN.** Se ti serve un helper Three (es. `MeshBVH`), includilo **bundlato** nel tuo progetto come modulo locale che riceve `THREE` da `ctx` (passaglielo come argomento), non come secondo import di three.
 
-### 3.3 Niente DOM overlay per la UI VR
+### 3.3 UI a schermo: in VR sempre 3D · su desktop una HUD DOM è ammessa (con vincoli)
 
-**[ESISTE OGGI]** dal report `interactables-ui`: in VR il DOM `#interact-panel` **non è visibile** (niente overlay 2D nel visore). I prompt in VR sono Sprite 3D `CanvasTexture` nel mondo.
+**In VR niente DOM** **[ESISTE OGGI]** (report `interactables-ui`): nel visore gli overlay HTML 2D **non si vedono**. La UI **in VR** è 3D — la **dichiari** in forma dati (§7; `ctx.ui` = Fase 2) e la piattaforma la spazializza, oppure la costruisci tu con `CanvasTexture` + `Mesh`/`Sprite` nel tuo gruppo (§7.5). Per il visore: **niente `<div>` flottanti**.
 
-**Regola:** la tua UI **non** è HTML/DOM. Tu **dichiari** contenuti UI (testi, voci, pagine) in forma dati (§7); la piattaforma li **spazializza** in 3D. Non creare `document.createElement`, non iniettare `<div>` flottanti: in VR non si vedrebbero e sono un escape vector (§11). Finché `ctx.ui` non esiste, l'UI 3D la costruisci **tu** con `CanvasTexture` + `Mesh`/`Sprite` nel tuo gruppo (workaround in §7.5).
+**Su desktop una HUD DOM del PROGETTO è ammessa.** È UI dell'applicazione: pannelli informativi e controlli della simulazione (es. le **8 fasi del porto**, il radar, i bottoni Pausa/Velocità). Vincoli **non negoziabili**:
+- **Nascondila in VR**: in sessione XR il DOM non si vede → mostra la HUD solo fuori dalla VR (usa `onEnterVR`/`onExitVR`, o controlla `ctx.avatar.isPresentingVR`).
+- **Non sovrapporti alla chrome della piattaforma**: in play la piattaforma disegna i **propri pulsanti nella scena** e la tua HUD **non deve coprirli** (§3.3-bis). È la HUD a doversi spostare, non i pulsanti.
+- **È contenuto del progetto, non finta-piattaforma**: una HUD che **imita l'interfaccia della piattaforma**, chiede credenziali o impersona dialoghi di sistema è **phishing → vietata** (§11).
+
+#### 3.3-bis Zone riservate alla chrome della piattaforma (in play)
+La piattaforma occupa **zone fisse** a schermo; la tua HUD/UI deve lasciarle libere:
+- **Barra in alto** (`top` 0–~50px, larghezza piena): play/stop al centro, impostazioni / schermo intero / Esci a destra.
+- **Pulsanti di navigazione "🗺️ Vista aerea" / "🧍 Terza persona"**: in alto a **SINISTRA** (`#scene-nav`, ~`top:56px`, alti ~34px → fino a ~90px).
+- **Pulsante "➕"** (aggiungi) e rotella impostazioni: in alto a **DESTRA**.
+
+→ **Regola pratica:** una HUD ancorata in alto a sinistra parte da **`top ≥ 100px`** (il porto era a `top:56px` e si accavallava ai nav: corretto a `100px`). Evita l'angolo in alto a destra e la fascia superiore a larghezza piena. Gli stessi pulsanti esistono nell'**harness** (§12), quindi li vedi e li eviti già in locale.
 
 ### 3.4 Path relativi e namespacing
 
@@ -954,7 +965,7 @@ Anche tra creatori fidati, queste cose sono **vietate** (la review le respinge; 
 1. **Toccare la camera / il rig.** Niente `camera.*`, niente `playerRig.*`, niente `OrbitControls`, niente spostare/ruotare il giocatore da codice. Spawn/teleport solo dichiarativi (§9). — *La sicurezza VR dipende da questo (§2).*
 2. **Toccare renderer / sessione XR.** Niente `renderer.*`, `setAnimationLoop`, `requestSession`, `xr.setSession`.
 3. **Importare un secondo Three.js** o addon da CDN (§3.1–3.2).
-4. **DOM escape / overlay.** Niente `document.body.appendChild`, niente `<iframe>`, niente UI HTML flottante. La UI è dichiarativa (§7) o costruita come 3D nel tuo gruppo (§7.5). *(Un `canvas` offscreen usato solo come sorgente di `CanvasTexture` è ammesso: non viene appeso al DOM.)*
+4. **DOM phishing / escape.** Una **HUD DOM del progetto su desktop è AMMESSA** (§3.3: contenuto del progetto — pannelli/controlli — nascosta in VR e **fuori dalle zone della chrome**, §3.3-bis). Vietati: overlay che **imitano la piattaforma** o chiedono credenziali (phishing), `<iframe>`, e **qualsiasi UI HTML in VR** (lì la UI è 3D, §7.5). *(Un `canvas` offscreen per `CanvasTexture` è ammesso.)*
 5. **Network arbitrario.** Niente `fetch`/`XMLHttpRequest`/`WebSocket` verso domini esterni. Gli asset si caricano **solo** via `ctx.loader`/`ctx.assets` (che restano nel dominio della piattaforma). Niente telemetria, niente chiamate a terze parti.
 6. **Listener globali.** Niente `window.addEventListener(...)` (collisione con la piattaforma). Usa `ctx.input`/`ctx.events`.
 7. **Globali / `window.*`.** Niente inquinamento del global scope; stato nella closure (§3.4).
@@ -967,7 +978,7 @@ Prima del publish, il revisore verifica che il bundle:
 - [ ] esporti `createScene(ctx)` e ritorni un `SceneAPI` valido;
 - [ ] non contenga `camera`, `renderer`, `playerRig`, `setAnimationLoop`, `requestSession`, `OrbitControls`;
 - [ ] non importi `three` (usa solo `ctx.THREE`);
-- [ ] non contenga `fetch`/`WebSocket`/`window.addEventListener`/`eval`/`new Function` (un `canvas` offscreen per `CanvasTexture` è ok; vietato `appendChild` di overlay nel DOM);
+- [ ] non contenga `fetch`/`WebSocket`/`window.addEventListener`/`eval`/`new Function` (un `canvas` offscreen per `CanvasTexture` è ok; una **HUD DOM desktop del progetto** è ok se nascosta in VR e fuori dalle zone della chrome — §3.3/§3.3-bis; vietati `<iframe>` e overlay che **imitano la piattaforma**);
 - [ ] **ogni `.glb` è non compresso** (verifica caricandolo su un glTF viewer online — es. gltf-viewer.donmccurdy.com — **senza** decoder Draco/Meshopt/KTX2: se carica correttamente lì, è non compresso; se serve un decoder, va decompresso prima — §3.5);
 - [ ] dichiari coerentemente `capabilities` e `settings` nel manifest (nessuna capability dichiarata-ma-non-usata o usata-ma-non-dichiarata, §10.3);
 - [ ] `sdkVersion` compatibile col runtime (major ≤ runtime, §16);
