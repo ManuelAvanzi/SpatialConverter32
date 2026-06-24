@@ -5647,6 +5647,9 @@ async function init() {
     if (EDIT_MODE && !_typingText && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); doUndo(); return; }
     // Ctrl/Cmd+D = duplica l'oggetto selezionato (solo in editor) — idem
     if (EDIT_MODE && !_typingText && (e.ctrlKey || e.metaKey) && e.code === 'KeyD') { e.preventDefault(); duplicateSelected(); return; }
+    // Ctrl/Cmd+C = copia l'oggetto selezionato; Ctrl/Cmd+V = incolla (duplica). Solo editor.
+    if (EDIT_MODE && !_typingText && (e.ctrlKey || e.metaKey) && e.code === 'KeyC') { if (copySelected()) e.preventDefault(); return; }
+    if (EDIT_MODE && !_typingText && (e.ctrlKey || e.metaKey) && e.code === 'KeyV') { e.preventDefault(); pasteClipboard(); return; }
 
     // Per il resto: non intercettare i tasti mentre si è in un campo del pannello
     if (_tag === 'INPUT' || _tag === 'SELECT' || _tag === 'TEXTAREA') return;
@@ -6388,17 +6391,24 @@ function migrateCustomEnv() {
 //  3) riapplica le pose salvate (transforms). Così le sistemazioni sopravvivono al rebuild.
 async function applyCustomEdits() {
   const ce = SCENE_CONFIG.customEdits || {};
-  // 1) istanze aggiunte dall'editor (Fase C.2)
-  if (Array.isArray(ce.added) && _customApi && typeof _customApi.createEditable === 'function') {
+  // 1) istanze aggiunte dall'editor (Fase C.2) — dalla palette "+" (key) o duplicate (cloneOf)
+  if (Array.isArray(ce.added)) {
     for (const a of ce.added) {
-      if (!a || !a.key || !a.id) continue;
+      if (!a || !a.id || (!a.key && !a.cloneOf)) continue;
       if (_customEditables.some(e => e.id === a.id)) continue;   // già presente (idempotente)
       try {
-        const obj = await _customApi.createEditable(a.key); if (!obj) continue;
+        let obj = null;
+        if (a.cloneOf) {                                          // DUPLICATO (Ctrl+V / Ctrl+D): clona l'editable originale
+          const src = _customEditables.find(e => e.id === a.cloneOf);
+          if (src && src.object) obj = src.object.clone();
+        } else if (_customApi && typeof _customApi.createEditable === 'function') {
+          obj = await _customApi.createEditable(a.key);           // istanza dalla palette "+"
+        }
+        if (!obj) continue;
         obj.userData.editId = a.id;
         (_customApi.root || scene).add(obj);
-        _customEditables.push({ id: a.id, object: obj, label: a.label || a.key, kind: a.key });
-      } catch (e) { console.warn('createEditable (added)', a, e); }
+        _customEditables.push({ id: a.id, object: obj, label: a.label || a.kind || a.key, kind: a.kind || a.key });
+      } catch (e) { console.warn('added editable', a, e); }
     }
   }
   // 2) editable di default eliminati dall'editor
@@ -7673,26 +7683,81 @@ function duplicateGltfCharacter(ch) {
   return copy;
 }
 
-// Duplica l'oggetto selezionato (Ctrl/Cmd+D). Solo editor. Modelli e oggetti "+".
-function duplicateSelected() {
-  if (!EDIT_MODE || _previewMode) return false;
-  // user-object (lo sfondo 360° è unico: non si duplica)
+// Riferimento all'oggetto selezionato che si può duplicare (user-object, modello GLTF, editabile custom)
+function currentDuplicableRef() {
   const uo = _uoSelected || (gizmoTarget && userObjects.find(o => o.group === gizmoTarget));
-  if (uo && uo.type !== 'bg360') {
-    const data = uoToData(uo); data.id = null;     // nuovo id
+  if (uo && uo.type !== 'bg360') return { kind: 'uo', uo, name: uo.name || 'oggetto' };   // lo sfondo 360° è unico
+  const g = gizmoTarget;
+  if (!g) return null;
+  const ch = gltfCharacters.find(c => c.root === g);
+  if (ch) return { kind: 'gltf', ch, name: ch.name };
+  const ed = (typeof _customEditables !== 'undefined') ? _customEditables.find(e => e.object === g) : null;
+  if (ed) return { kind: 'custom', ed, name: ed.label || ed.kind || 'oggetto' };
+  return null;   // i marker (teleport/entrata/…) per ora non si duplicano
+}
+
+// Duplica l'oggetto descritto da ref (se è ancora in scena). Ritorna true se fatto.
+function duplicateRef(ref) {
+  if (!ref) return false;
+  if (ref.kind === 'uo') {
+    if (!userObjects.includes(ref.uo)) return false;     // copiato ma poi eliminato
+    const data = uoToData(ref.uo); data.id = null;       // nuovo id
     if (data.pos) data.pos = [data.pos[0] + 1, data.pos[1], data.pos[2]];
-    const wasOwn = uo.own;
+    const wasOwn = ref.uo.own;
     addUserObject(data, { own: wasOwn, fresh: true }).then(copy => {
       if (copy) { undoStack.push(() => removeUserObject(copy)); if (undoStack.length > 60) undoStack.shift(); }
     });
-    showNotification(`⧉ ${uo.name || 'oggetto'} duplicato`);
+    showNotification(`⧉ ${ref.name} duplicato`);
     return true;
   }
-  const g = gizmoTarget;
-  if (!g) return false;
-  const ch = gltfCharacters.find(c => c.root === g);
-  if (ch) { duplicateGltfCharacter(ch); return true; }
-  return false;   // i marker (teleport/entrata/…) per ora non si duplicano
+  if (ref.kind === 'gltf') { if (!gltfCharacters.includes(ref.ch)) return false; duplicateGltfCharacter(ref.ch); return true; }
+  if (ref.kind === 'custom') {
+    if (typeof _customEditables === 'undefined' || !_customEditables.includes(ref.ed)) return false;
+    duplicateCustomEditable(ref.ed); return true;
+  }
+  return false;
+}
+
+// Duplica l'oggetto selezionato (Ctrl/Cmd+D). Solo editor.
+function duplicateSelected() {
+  if (!EDIT_MODE || _previewMode) return false;
+  return duplicateRef(currentDuplicableRef());
+}
+
+// Duplica un oggetto editabile custom: clona l'oggetto, lo registra come "added" con clone-of (persiste via applyCustomEdits).
+function duplicateCustomEditable(ed) {
+  if (!ed || !ed.object) return;
+  const clone = ed.object.clone();                  // condivide geometria/material (copia leggera)
+  clone.position.x += 1;                            // sfalsa un po' così la vedi
+  const newId = (ed.kind || 'obj').replace(/\.glb$/, '') + '#a' + Date.now().toString(36);
+  clone.userData.editId = newId;
+  const label = (ed.label || ed.kind || 'Oggetto') + ' (copia)';
+  (_customApi && _customApi.root ? _customApi.root : scene).add(clone);
+  _customEditables.push({ id: newId, object: clone, label, kind: ed.kind });
+  if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
+  const ce = SCENE_CONFIG.customEdits;
+  (ce.added = ce.added || []).push({ id: newId, label, cloneOf: ed.id, kind: ed.kind });
+  if (typeof saveCustomEdit === 'function') saveCustomEdit(clone);
+  if (typeof markDirty === 'function') markDirty();
+  if (typeof selectGeneric === 'function') selectGeneric(clone, label);
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  showNotification('⧉ ' + (ed.label || 'oggetto') + ' duplicato');
+}
+
+// ── Copia/Incolla (Ctrl/Cmd+C / Ctrl/Cmd+V) ───────────────────────────────────
+let _editorClipboard = null;
+function copySelected() {
+  if (!EDIT_MODE || _previewMode) return false;
+  const ref = currentDuplicableRef();
+  if (!ref) return false;
+  _editorClipboard = ref;
+  showNotification(`📋 ${ref.name} copiato — premi Ctrl+V per incollare`);
+  return true;
+}
+function pasteClipboard() {
+  if (!EDIT_MODE || _previewMode) return false;
+  const ref = _editorClipboard || currentDuplicableRef();   // se non hai copiato nulla, duplica la selezione corrente
+  return duplicateRef(ref);
 }
 function applyCoordEditorValues() {           // legge posizione/rotazione/scala dai campi (no persist)
   const o = gizmoTarget; if (!o) return false;
