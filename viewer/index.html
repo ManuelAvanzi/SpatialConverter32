@@ -6425,6 +6425,11 @@ async function applyCustomEdits() {
     if (s.r) ed.object.rotation.set(s.r[0], s.r[1], s.r[2]);
     if (s.s) ed.object.scale.set(s.s[0], s.s[1], s.s[2]);
   }
+  // 4) collider salvati (editabili resi "Solido" dall'Inspector → lista di editId)
+  const solid = Array.isArray(ce.solid) ? ce.solid : [];
+  if (solid.length) for (const ed of _customEditables) {
+    if (solid.includes(ed.id) && ed.object && !colliderRoots.has(ed.object)) toggleCollider(ed.object, null);
+  }
 }
 // Raycast sugli oggetti editabili (selezione col gizmo, in editor)
 function pickCustomEditable(clientX, clientY) {
@@ -7410,6 +7415,27 @@ function hideCoordEditor() {
 
 // Header + sezione "Caratteristiche" dell'Inspector. Il checkbox "attivo" riflette
 // la visibilità; le caratteristiche (Solido/Animazione) solo per i modelli.
+// Root su cui agisce il pulsante "Solido" (collider) dell'Inspector: modello, editabile custom o forma.
+function selectedColliderRoot() {
+  if (_inspectorModel) return _inspectorModel.root;
+  const g = gizmoTarget;
+  if (!g) return null;
+  if (g.userData && g.userData.editId) return g;                    // editabile custom (cubo/anello/forma del bundle)
+  const uo = userObjects.find(u => u.group === g);
+  if (uo && uo.type !== 'light' && uo.type !== 'bg360') return g;   // forma / pannello user-object
+  return null;                                                       // luci, mare, marker: niente collider
+}
+// Persiste il collider di un editabile custom in customEdits.solid (lista di editId). I modelli si salvano già per gizmoName.
+function persistColliderState(root) {
+  const id = root && root.userData && root.userData.editId;
+  if (!id) return;
+  if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
+  const ce = SCENE_CONFIG.customEdits;
+  ce.solid = Array.isArray(ce.solid) ? ce.solid : [];
+  const on = colliderRoots.has(root), i = ce.solid.indexOf(id);
+  if (on && i < 0) ce.solid.push(id);
+  else if (!on && i >= 0) ce.solid.splice(i, 1);
+}
 function refreshInspectorProps() {
   const act = document.getElementById('insp-active');
   if (act) act.checked = gizmoTarget ? gizmoTarget.visible : true;
@@ -7452,14 +7478,15 @@ function refreshInspectorProps() {
   const lbl = document.getElementById('ce-props-label');
   const animComp = document.getElementById('anim-comp');
   if (!box) return;
-  const ch = _inspectorModel;
-  if (!ch) { box.style.display = 'none'; if (lbl) lbl.style.display = 'none'; if (animComp) animComp.style.display = 'none'; return; }
+  const colRoot = selectedColliderRoot();      // modello / editabile custom / forma
+  if (!colRoot) { box.style.display = 'none'; if (lbl) lbl.style.display = 'none'; if (animComp) animComp.style.display = 'none'; return; }
   box.style.display = 'flex'; if (lbl) lbl.style.display = 'block';
   const cbtn = document.getElementById('ce-prop-collider');
-  if (cbtn) cbtn.classList.toggle('active', colliderRoots.has(ch.root));
+  if (cbtn) cbtn.classList.toggle('active', colliderRoots.has(colRoot));
   // Pannello "Animazione": solo per i modelli con una clip
+  const ch = _inspectorModel;
   if (animComp) {
-    if (ch.action) {
+    if (ch && ch.action) {
       animComp.style.display = 'block';
       syncAnimToggle(ch);
       const sp = document.getElementById('anim-speed'); const v = ch.action.timeScale ?? 1;
@@ -7868,7 +7895,11 @@ function setupCoordEditor() {
   // checkbox "attivo" = spegni/accendi l'oggetto
   document.getElementById('insp-active').addEventListener('change', e => setActiveSelected(e.target.checked));
   document.getElementById('ce-prop-collider').addEventListener('click', () => {
-    if (_inspectorModel) { toggleCollider(_inspectorModel.root, null); markDirty(); refreshInspectorProps(); }
+    const root = selectedColliderRoot();
+    if (!root) return;
+    toggleCollider(root, null);
+    persistColliderState(root);
+    markDirty(); refreshInspectorProps();
   });
   // Pannello "Animazione" (sotto Transform): play/pausa + velocità del modello selezionato
   document.getElementById('anim-toggle').addEventListener('click', () => {
@@ -8512,7 +8543,7 @@ function buildSceneConfigObject() {
     actionZones:   actionZoneDefArray(),
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
-    colliders:     [...colliderRoots].map(r => r.userData.gizmoName).filter(Boolean),
+    colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
     hidden:        gltfCharacters.filter(c => c.root && !c.root.visible).map(c => c.name),
     removed:       [..._removedModels],   // modelli cancellati (da non ricaricare)
     clones:        gltfCharacters.filter(c => c._cloneOf).map(c => ({   // duplicati (da ricreare)
