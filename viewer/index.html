@@ -669,6 +669,33 @@
       padding: 12px 14px; color: #fff; z-index: 41; display: block;
       font-size: .74rem; overflow-y: auto;
     }
+    /* Occhiolino per nascondere l'Inspector (e pulsante per riaprirlo) */
+    #insp-eye { position: absolute; top: 8px; right: 10px; width: 26px; height: 23px; padding: 0; z-index: 2;
+      border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #9fb2c8; border-radius: 6px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    #insp-eye:hover { background: rgba(255,255,255,.14); color: #cfe0ff; }
+    #insp-eye svg { width: 15px; height: 15px; }
+    #coord-editor.inspector-hidden { display: none; }
+    #insp-restore { position: fixed; top: 54px; right: 8px; z-index: 43; width: 32px; height: 29px; padding: 0;
+      border: 1px solid rgba(255,255,255,.16); background: rgba(10,14,20,.86); backdrop-filter: blur(10px); color: #9fb2c8;
+      border-radius: 8px; cursor: pointer; display: none; align-items: center; justify-content: center; }
+    #insp-restore.show { display: flex; }
+    #insp-restore:hover { color: #cfe0ff; background: rgba(20,28,40,.92); }
+    #insp-restore svg { width: 16px; height: 16px; }
+    /* HUD overlay dei bundle: pulsante "riduci a icona", icona di ripristino, stato "in modifica" (sposta/scala) */
+    .mr-hud-min { position: absolute; top: 4px; right: 4px; width: 20px; height: 18px; padding: 0; z-index: 5;
+      border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #cbd5e1; border-radius: 5px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .mr-hud-min:hover { background: rgba(255,255,255,.2); }
+    .mr-hud-min svg { width: 12px; height: 12px; }
+    .mr-hud-icon { position: fixed; z-index: 61; width: 34px; height: 32px; padding: 0; border: 1px solid rgba(255,255,255,.16);
+      background: rgba(16,20,26,.88); backdrop-filter: blur(6px); color: #9fb2c8; border-radius: 9px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+    .mr-hud-icon:hover { color: #cfe0ff; }
+    .mr-hud-icon svg { width: 18px; height: 18px; }
+    .mr-hud-editing { outline: 2px dashed #4a9eff !important; outline-offset: 3px; cursor: move; }
+    .mr-hud-handle { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: #4a9eff;
+      border: 2px solid #fff; border-radius: 50%; cursor: nwse-resize; z-index: 6; }
     #insp-empty { color: #6b7a8d; font-size: .74rem; text-align: center; padding: 28px 10px; line-height: 1.6; }
     #coord-editor::before {
       content: 'Inspector'; display: block; font-size: .68rem; text-transform: uppercase;
@@ -1381,6 +1408,7 @@
 
 <!-- Editor coordinate manuale (appare con il gizmo) -->
 <div id="coord-editor">
+  <button id="insp-eye" title="Nascondi l'Inspector (per navigare meglio)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <div id="insp-empty">Seleziona un oggetto<br>per vederne le proprietà</div>
   <div id="insp-content" style="display:none">
   <div class="insp-head">
@@ -6704,7 +6732,7 @@ async function loadCustomZip(file) {
       const _sjf = zip.file('scene.json');
       if (_sjf) {
         const _sj = JSON.parse(await _sjf.async('string'));
-        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
+        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
         try { if (_sj.lighting) applyLighting(_sj.lighting); } catch (e) {}
         try { if (_sj.environment === 'sea') { if (_sj.environmentParams) Object.assign(_seaParams, _sj.environmentParams); setSeaEnvironment(true); } } catch (e) {}
         for (const _ia of (_sj.interactables || [])) { try { addInteractable(_ia.pos, _ia.text, _ia.radius, _ia.anim, _ia.showRing !== false, _ia.id, false, _ia.uid, _ia.taskLink, _ia.vis); } catch (e) {} }
@@ -8048,6 +8076,17 @@ function setupCoordEditor() {
   });
   // checkbox "attivo" = spegni/accendi l'oggetto
   document.getElementById('insp-active').addEventListener('change', e => setActiveSelected(e.target.checked));
+  // Occhiolino: nascondi/riapri l'Inspector (per navigare meglio durante l'editing)
+  {
+    const _insp = document.getElementById('coord-editor');
+    const _restore = document.createElement('button');
+    _restore.id = 'insp-restore'; _restore.title = 'Riapri l\'Inspector';
+    _restore.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+    document.body.appendChild(_restore);
+    const _eye = document.getElementById('insp-eye');
+    if (_eye) _eye.addEventListener('click', () => { _insp.classList.add('inspector-hidden'); _restore.classList.add('show'); });
+    _restore.addEventListener('click', () => { _insp.classList.remove('inspector-hidden'); _restore.classList.remove('show'); });
+  }
   document.getElementById('ce-prop-collider').addEventListener('click', () => {
     const root = selectedColliderRoot();
     if (!root) return;
@@ -8705,6 +8744,7 @@ function buildSceneConfigObject() {
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
+    huds:          SCENE_CONFIG.huds || {},   // posizione/scala degli HUD spostati dall'editor
     hidden:        gltfCharacters.filter(c => c.root && !c.root.visible).map(c => c.name),
     removed:       [..._removedModels],   // modelli cancellati (da non ricaricare)
     clones:        gltfCharacters.filter(c => c._cloneOf).map(c => ({   // duplicati (da ricreare)
@@ -9478,6 +9518,115 @@ function makeBaseRow({ name, icon, color, onClick, vis, obj, guide }) {
   }
   return item;
 }
+// ════════════ HUD overlay dei bundle: rileva · riduci-a-icona · sposta/scala · persisti ════════════
+let _hudSelected = null;
+function _hudList() {
+  const out = [];
+  document.querySelectorAll('.mr-hud, [id*="hud" i]').forEach(el => {
+    if (!el.id || el.classList.contains('mr-hud-icon')) return;
+    if (el.id === 'insp-restore' || el.closest('#coord-editor, #toolbar, #models-panel, #add-menu, #scene-vitals, #preview-controls')) return;
+    if (!el.classList.contains('mr-hud')) { const pos = getComputedStyle(el).position; if (pos !== 'fixed' && pos !== 'absolute') return; }
+    out.push(el);
+  });
+  return out;
+}
+function _hudName(el) { const n = (el.id || 'hud').replace(/[-_]?hud$/i, '').replace(/[-_]/g, ' ').trim(); return n ? 'HUD ' + n : 'HUD'; }
+function scanHuds() { for (const el of _hudList()) { enhanceHud(el); if (_hudSelected !== el) applyHudConfig(el); } }
+function enhanceHud(el) {
+  if (el.dataset.mrEnhanced) return;
+  el.dataset.mrEnhanced = '1';
+  const min = document.createElement('button');
+  min.className = 'mr-hud-min'; min.title = 'Riduci a icona';
+  min.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+  min.addEventListener('pointerdown', e => e.stopPropagation());
+  min.addEventListener('click', e => { e.stopPropagation(); minimizeHud(el); });
+  el.appendChild(min);
+}
+function minimizeHud(el) {
+  if (_hudSelected === el) deselectHud();
+  el.style.display = 'none'; el.dataset.mrMin = '1';
+  const r = el.getBoundingClientRect();
+  const icon = document.createElement('button');
+  icon.className = 'mr-hud-icon'; icon.title = 'Riapri ' + _hudName(el);
+  icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 12h6M12 9v6"/></svg>';
+  icon.style.left = Math.max(8, Math.min(window.innerWidth - 42, r.left || 12)) + 'px';
+  icon.style.top  = Math.max(50, Math.min(window.innerHeight - 40, r.top || 60)) + 'px';
+  icon.addEventListener('click', () => { el.style.display = ''; delete el.dataset.mrMin; icon.remove(); el._mrIcon = null; });
+  document.body.appendChild(icon); el._mrIcon = icon;
+}
+function selectHud(el) {
+  if (_hudSelected === el) { deselectHud(); return; }
+  if (_hudSelected) deselectHud();
+  _hudSelected = el;
+  if (el.dataset.mrMin) { el.style.display = ''; delete el.dataset.mrMin; if (el._mrIcon) { el._mrIcon.remove(); el._mrIcon = null; } }
+  el.classList.add('mr-hud-editing');
+  [...el.children].forEach(c => { if (c.classList.contains('mr-hud-min')) return; c.dataset.mrPePrev = c.style.pointerEvents || ''; c.style.pointerEvents = 'none'; });
+  let h = el.querySelector('.mr-hud-handle');
+  if (!h) { h = document.createElement('div'); h.className = 'mr-hud-handle'; el.appendChild(h); h.addEventListener('pointerdown', e => _hudResizeStart(e, el)); }
+  el._mrDrag = e => _hudDragStart(e, el);
+  el.addEventListener('pointerdown', el._mrDrag);
+  if (typeof showNotification === 'function') showNotification('HUD selezionato — trascinalo per spostarlo, usa il pallino in basso a destra per scalarlo');
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+}
+function deselectHud() {
+  const el = _hudSelected; _hudSelected = null; if (!el) return;
+  el.classList.remove('mr-hud-editing');
+  const h = el.querySelector('.mr-hud-handle'); if (h) h.remove();
+  if (el._mrDrag) { el.removeEventListener('pointerdown', el._mrDrag); el._mrDrag = null; }
+  [...el.children].forEach(c => { if (c.dataset.mrPePrev !== undefined) { c.style.pointerEvents = c.dataset.mrPePrev; delete c.dataset.mrPePrev; } });
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+}
+function _hudGetScale(el) { const m = (el.style.transform || '').match(/scale\(([0-9.]+)\)/); return m ? +m[1] : 1; }
+function _hudDragStart(ev, el) {
+  if (ev.target.closest('.mr-hud-handle, .mr-hud-min')) return;
+  ev.preventDefault();
+  const r = el.getBoundingClientRect(); const ox = ev.clientX - r.left, oy = ev.clientY - r.top;
+  const move = e => { el.style.left = (e.clientX - ox) + 'px'; el.style.top = (e.clientY - oy) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.transformOrigin = 'top left'; el.style.transform = 'scale(' + _hudGetScale(el) + ')'; };
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); persistHud(el); };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+}
+function _hudResizeStart(ev, el) {
+  ev.preventDefault(); ev.stopPropagation();
+  const r = el.getBoundingClientRect(); const s0 = _hudGetScale(el); const x0 = ev.clientX, y0 = ev.clientY;
+  if (!el.style.left || el.style.left === 'auto') { el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; }
+  const move = e => { const d = Math.max(e.clientX - x0, e.clientY - y0); const s = Math.max(0.4, Math.min(3, s0 + d / 140)); el.style.transformOrigin = 'top left'; el.style.transform = 'scale(' + s.toFixed(3) + ')'; };
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); persistHud(el); };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+}
+function persistHud(el) {
+  if (!el.id) return;
+  if (!SCENE_CONFIG.huds) SCENE_CONFIG.huds = {};
+  const left = parseFloat(el.style.left), top = parseFloat(el.style.top);
+  SCENE_CONFIG.huds[el.id] = { left: isNaN(left) ? null : Math.round(left), top: isNaN(top) ? null : Math.round(top), scale: _hudGetScale(el) };
+  if (typeof markDirty === 'function') markDirty();
+}
+function applyHudConfig(el) {
+  const c = (SCENE_CONFIG.huds || {})[el.id]; if (!c) return;
+  if (c.left != null) { el.style.left = c.left + 'px'; el.style.right = 'auto'; }
+  if (c.top != null) { el.style.top = c.top + 'px'; el.style.bottom = 'auto'; }
+  if (c.scale && c.scale !== 1) { el.style.transformOrigin = 'top left'; el.style.transform = 'scale(' + c.scale + ')'; }
+}
+// Riga della categoria HUD: clicca = sposta/scala nella scena; occhio = riduci a icona / riapri.
+function buildHudRow(el) {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row';
+  item.title = 'Clicca per spostarlo / scalarlo nella scena';
+  if (_hudSelected === el) item.style.boxShadow = 'inset 2px 0 0 #4a9eff';
+  const minimized = el.dataset.mrMin === '1' || el.style.display === 'none';
+  item.innerHTML =
+    '<span class="out-ico" style="color:#7fd0ff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="13" width="18" height="7" rx="2"/><line x1="7" y1="16.5" x2="14" y2="16.5"/></svg></span>' +
+    '<span class="model-name">' + _escOutliner(_hudName(el)) + '</span>' +
+    '<button class="vis-btn" title="Riduci a icona / riapri">' + (minimized ? SVG_EYE_OFF : SVG_EYE) + '</button>';
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectHud(el); });
+  const vb = item.querySelector('.vis-btn');
+  vb.addEventListener('click', e => {
+    e.stopPropagation();
+    if (el.dataset.mrMin === '1' || el.style.display === 'none') { el.style.display = ''; delete el.dataset.mrMin; if (el._mrIcon) { el._mrIcon.remove(); el._mrIcon = null; } }
+    else minimizeHud(el);
+    if (typeof scheduleExtras === 'function') scheduleExtras();
+  });
+  return item;
+}
 function renderFundamentals() {
   if (!usesStatic32()) { rebuildModelsList(); return; }   // non-32 → ricostruzione completa (fondamentali + OGGETTI)
   const list = document.getElementById('models-list');
@@ -9569,6 +9718,14 @@ function rebuildModelsList() {
   for (const ia of interactables) after(buildExtraRow({ name: ia.group.userData.gizmoName || `Interagibile ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) }));
   for (const tr of questTriggers) after(buildExtraRow({ name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) }));
   for (const q of quests) after(buildQuestRow(q));
+
+  // 3c) HUD — overlay creati dai bundle: clicca un HUD per spostarlo/scalarlo nella scena (riduci-a-icona col pulsantino)
+  try { scanHuds(); } catch (e) {}   // rileva/enhance gli HUD + riapplica posizione/scala salvate
+  const _huds = _hudList();
+  if (_huds.length) {
+    after(makeCatHead({ label: 'HUD (' + _huds.length + ')', key: 'hud' }));
+    for (const hud of _huds) after(buildHudRow(hud));
+  }
 
   // 3) OGGETTI = pavimento + mesh GLB + forme + editabili del bundle custom; header con ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
