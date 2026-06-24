@@ -1556,8 +1556,10 @@ function inPlay() { return !EDIT_MODE || _previewMode; }
 // altrimenti dal file statico viewer/scene-config.json (modalità "singolo progetto").
 const PROJECT_SLUG = new URLSearchParams(location.search).get('project');
 let CURRENT_PROJECT = null;
-// Suffisso per isolare gli edit (localStorage) di un progetto dall'altro
-const _KP = PROJECT_SLUG ? '::' + PROJECT_SLUG : '';
+// Suffisso per isolare gli edit (localStorage) di un progetto dall'altro — INCLUSI i progetti locali ?dev
+// (sennò tutti i ?dev userebbero lo stesso localStorage e gli oggetti di un progetto comparirebbero in un altro)
+const _DEV_SLUG = (function () { const d = new URLSearchParams(location.search).get('dev'); const m = d && d.match(/projects\/([^\/&?]+)/); return m ? m[1] : ''; })();
+const _KP = PROJECT_SLUG ? '::' + PROJECT_SLUG : (_DEV_SLUG ? '::dev::' + _DEV_SLUG : '');
 // Progetto senza asset propri = scena completamente vuota (niente 32: modelli/audio/copertina)
 function isEmptyProject() { return !!(PROJECT_SLUG && !(CURRENT_PROJECT && CURRENT_PROJECT.assetPrefix)); }
 // I file STATICI (environment.glb, manifest.json, Audio/, copertina/) sono SOLO del 32.
