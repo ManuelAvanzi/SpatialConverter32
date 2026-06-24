@@ -7518,32 +7518,37 @@ function persistColliderState(root) {
   else if (!on && i >= 0) ce.solid.splice(i, 1);
 }
 
-// ── Materiale (colore / roughness / metalness) degli editabili custom con materiale standard ──
-function selectedMaterialMeshes() {
-  const g = gizmoTarget;
-  if (!g || !(g.userData && g.userData.editId)) return null;     // solo editabili custom
-  const meshes = [];
-  g.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) meshes.push(o); });
-  return meshes.length ? meshes : null;
+// ── Materiale (colore / roughness / metalness): editabili custom + forme "+" (userObject 'shape') ──
+function selectedMaterialTarget() {
+  const g = gizmoTarget; if (!g) return null;
+  const meshesOf = () => { const a = []; g.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) a.push(o); }); return a; };
+  if (g.userData && g.userData.editId) { const m = meshesOf(); return m.length ? { kind: 'editable', id: g.userData.editId, meshes: m } : null; }
+  const uo = userObjects.find(u => u.group === g);
+  if (uo && uo.type === 'shape') { const m = meshesOf(); return m.length ? { kind: 'shape', uo, meshes: m } : null; }   // forma aggiunta col "+"
+  return null;
 }
 let _matSnap = null;   // stato materiale prima della modifica (per l'undo)
-function _matEditId() { return gizmoTarget && gizmoTarget.userData && gizmoTarget.userData.editId; }
 function captureMatSnap() {
-  const mm = selectedMaterialMeshes(); if (!mm) { _matSnap = null; return; }
-  const m = mm[0].material;
-  _matSnap = { id: _matEditId(), meshes: mm, color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+  const tgt = selectedMaterialTarget(); if (!tgt) { _matSnap = null; return; }
+  const m = tgt.meshes[0].material;
+  _matSnap = { tgt, meshes: tgt.meshes, color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
 }
-function persistMaterial(id, meshes) {
-  if (!id || !meshes || !meshes.length) return;
-  const m = meshes[0].material;
-  if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
-  const ce = SCENE_CONFIG.customEdits; ce.materials = ce.materials || {};
-  ce.materials[id] = { color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+function persistMaterial(tgt) {
+  if (!tgt || !tgt.meshes.length) return;
+  const m = tgt.meshes[0].material;
+  const data = { color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+  if (tgt.kind === 'editable') {
+    if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
+    (SCENE_CONFIG.customEdits.materials = SCENE_CONFIG.customEdits.materials || {})[tgt.id] = data;
+  } else if (tgt.kind === 'shape') {
+    tgt.uo.extra = tgt.uo.extra || {};
+    tgt.uo.extra.color = data.color; tgt.uo.extra.roughness = data.roughness; tgt.uo.extra.metalness = data.metalness;   // salvato con l'userObject
+  }
 }
 function applyMat(prop, val) {   // niente needsUpdate: color/roughness/metalness sono uniform (no ricompilo shader)
-  const mm = selectedMaterialMeshes(); if (!mm) return;
-  for (const mesh of mm) { if (prop === 'color') mesh.material.color.set(val); else mesh.material[prop] = val; }
-  persistMaterial(_matEditId(), mm);
+  const tgt = selectedMaterialTarget(); if (!tgt) return;
+  for (const mesh of tgt.meshes) { if (prop === 'color') mesh.material.color.set(val); else mesh.material[prop] = val; }
+  persistMaterial(tgt);
   if (typeof markDirty === 'function') markDirty();
 }
 function pushMatUndo() {
@@ -7552,7 +7557,7 @@ function pushMatUndo() {
   undoStack.push(() => {
     if (!s.meshes) return false;
     for (const mesh of s.meshes) { mesh.material.color.set(s.color); mesh.material.roughness = s.roughness; mesh.material.metalness = s.metalness; }
-    if (s.id) { const ce = SCENE_CONFIG.customEdits || (SCENE_CONFIG.customEdits = {}); ce.materials = ce.materials || {}; ce.materials[s.id] = { color: s.color, roughness: s.roughness, metalness: s.metalness }; }
+    persistMaterial(s.tgt);
     if (typeof markDirty === 'function') markDirty();
     refreshInspectorProps();
     showNotification('↩️ Materiale ripristinato');
@@ -7601,10 +7606,10 @@ function refreshInspectorProps() {
   // Pannello "Materiale": colore/roughness/metalness degli editabili custom con materiale standard
   const matComp = document.getElementById('mat-comp');
   if (matComp) {
-    const mm = selectedMaterialMeshes();
-    if (mm) {
+    const tgt = selectedMaterialTarget();
+    if (tgt) {
       matComp.style.display = 'block';
-      const mat = mm[0].material;
+      const mat = tgt.meshes[0].material;
       document.getElementById('mat-color').value = '#' + mat.color.getHexString();
       const rv = Math.round((mat.roughness ?? 1) * 100), mv = Math.round((mat.metalness ?? 0) * 100);
       document.getElementById('mat-rough').value = rv; document.getElementById('mat-rough-v').textContent = rv + '%';
@@ -9056,13 +9061,18 @@ function applyCatCollapse(container) {
 // ma mostrate nella sezione OGGETTI insieme ai mesh GLB.
 const PRIM_LABEL = { cube: 'Cubo', sphere: 'Sfera', torus: 'Toroide', cone: 'Cono' };
 const PRIM_ICON  = { cube: SVG_CUBE, sphere: SVG_SPHERE, torus: SVG_TORUS, cone: SVG_CONE };
-function makePrimitiveMesh(shape) {
+function makePrimitiveMesh(shape, spec) {
   let geo, y = 0.5;
   if (shape === 'sphere')      { geo = new THREE.SphereGeometry(0.5, 32, 24); y = 0.5; }
   else if (shape === 'torus')  { geo = new THREE.TorusGeometry(0.42, 0.16, 18, 40); y = 0.42; }
   else if (shape === 'cone')   { geo = new THREE.ConeGeometry(0.5, 1, 32); y = 0.5; }
   else                         { geo = new THREE.BoxGeometry(0.8, 0.8, 0.8); y = 0.4; }
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.0 });
+  // colore/roughness/metalness da extra (sezione Materiale) o default bianco
+  const mat = new THREE.MeshStandardMaterial({
+    color:     (spec && spec.color != null) ? spec.color : 0xffffff,
+    roughness: (spec && spec.roughness != null) ? spec.roughness : 0.85,
+    metalness: (spec && spec.metalness != null) ? spec.metalness : 0.0,
+  });
   const mesh = new THREE.Mesh(geo, mat);
   if (shape === 'torus') mesh.rotation.x = Math.PI / 2;   // toroide disteso a terra
   mesh.position.y = y;
@@ -9070,7 +9080,7 @@ function makePrimitiveMesh(shape) {
   return mesh;
 }
 function buildUoShape(o) {
-  o.group.add(makePrimitiveMesh((o.extra && o.extra.shape) || 'cube'));
+  o.group.add(makePrimitiveMesh((o.extra && o.extra.shape) || 'cube', o.extra));
 }
 
 // ── Luci di scena: Point · Spot · Barra neon (user-object 'light', persistite in extra) ──
