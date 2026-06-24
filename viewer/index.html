@@ -6717,6 +6717,11 @@ async function loadCustomZip(file) {
     setCustomStatus(`Avvio del progetto e caricamento modelli… (${names.length} file, ${(_bytes / 1048576).toFixed(1)} MB)`);
     const ok = await runCustomBundle({ manifest, base: '', resolve, entryUrl: map[entryName] || resolve(entryName) });
     if (!ok) { setCustomStatus('⚠ Errore nell\'esecuzione del progetto (vedi console)', 'err'); return; }
+    // Marca il progetto come CUSTOM: senza, il Salva (buildSceneConfigObject) perde il flag → alla
+    // riapertura parte il loader di default → 404 sui modelli → scena vuota. (Lo scene.json non basta:
+    // la whitelist di applicazione qui sotto non include 'custom'.)
+    SCENE_CONFIG.custom = true;
+    SCENE_CONFIG.customEntry = entryName;
     _hideLoaderSoon();
     // AZZERA la scena precedente (interagibili/marker/oggetti utente) → un nuovo .zip non eredita avanzi dal progetto caricato prima.
     try {
