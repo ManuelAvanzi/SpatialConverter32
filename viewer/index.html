@@ -6688,7 +6688,16 @@ async function loadCustomZip(file) {
     const ok = await runCustomBundle({ manifest, base: '', resolve, entryUrl: map[entryName] || resolve(entryName) });
     if (!ok) { setCustomStatus('⚠ Errore nell\'esecuzione del progetto (vedi console)', 'err'); return; }
     _hideLoaderSoon();
-    // Se lo .zip contiene scene.json (sistemazioni: luci/mare/interagibili/pose), applicalo → il progetto arriva "vestito".
+    // AZZERA la scena precedente (interagibili/marker/oggetti utente) → un nuovo .zip non eredita avanzi dal progetto caricato prima.
+    try {
+      for (const ia of interactables.splice(0)) { scene.remove(ia.group); if (ia.row) ia.row.remove(); }
+      for (const tp of teleports.splice(0)) { scene.remove(tp.padGroup); scene.remove(tp.targetGroup); if (tp.link) scene.remove(tp.link); if (tp.row) tp.row.remove(); }
+      for (const ep of entrances.splice(0)) { scene.remove(ep.group); if (ep.row) ep.row.remove(); }
+      for (const tr of questTriggers.splice(0)) { scene.remove(tr.group); if (tr.row) tr.row.remove(); }
+      for (const uo of [...userObjects]) removeUserObject(uo, true);
+      currentSpatialIA = null; if (gizmoTarget) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+    } catch (e) { console.warn('reset scena (zip)', e); }
+    // Se lo .zip contiene scene.json (sistemazioni: luci/mare/interagibili/pose/materiali), applicalo → il progetto arriva "vestito".
     try {
       const _sjf = zip.file('scene.json');
       if (_sjf) {
@@ -6697,7 +6706,8 @@ async function loadCustomZip(file) {
         try { if (_sj.lighting) applyLighting(_sj.lighting); } catch (e) {}
         try { if (_sj.environment === 'sea') { if (_sj.environmentParams) Object.assign(_seaParams, _sj.environmentParams); setSeaEnvironment(true); } } catch (e) {}
         for (const _ia of (_sj.interactables || [])) { try { addInteractable(_ia.pos, _ia.text, _ia.radius, _ia.anim, _ia.showRing !== false, _ia.id, false, _ia.uid, _ia.taskLink, _ia.vis); } catch (e) {} }
-        try { if (typeof initUserObjects === 'function') await initUserObjects(); } catch (e) {}
+        for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
+        try { if (typeof saveUserObjects === 'function') saveUserObjects(); } catch (e) {}
         try { if (typeof applyCustomEdits === 'function') await applyCustomEdits(); } catch (e) {}
         try { if (typeof applyGridVisibility === 'function') { _gridShown = (_sj.settings || {}).grid !== false; applyGridVisibility(); } } catch (e) {}
         try { if (typeof scheduleExtras === 'function') scheduleExtras(); } catch (e) {}
