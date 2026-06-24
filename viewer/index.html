@@ -697,6 +697,13 @@
     #coord-editor .anim-lbl { width: 56px; flex: none; font-size: .68rem; color: #9fb2c8; }
     #coord-editor .anim-speed { flex: 1; min-width: 0; accent-color: #4a9eff; cursor: pointer; }
     #coord-editor .anim-val { width: 38px; flex: none; text-align: right; font-size: .7rem; color: #aeb9c8; font-family: monospace; }
+    /* Componente Materiale (colore / roughness / metalness) */
+    #coord-editor #mat-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
+    #coord-editor .mat-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+    #coord-editor .mat-row > span:first-child { width: 62px; flex: none; font-size: .68rem; color: #9fb2c8; }
+    #coord-editor .mat-row input[type=color] { width: 34px; height: 22px; flex: none; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 5px; background: none; cursor: pointer; }
+    #coord-editor .mat-row input[type=range] { flex: 1; min-width: 0; accent-color: #4a9eff; cursor: pointer; }
+    #coord-editor .mat-val { width: 38px; flex: none; text-align: right; font-size: .7rem; color: #aeb9c8; font-family: monospace; }
     /* Header oggetto: checkbox "attivo" + icona + nome (stile Unity) */
     #coord-editor .insp-head { display: flex; align-items: center; gap: 8px;
       padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 10px; }
@@ -1403,6 +1410,13 @@
   <div id="ce-props-label" class="ce-props-label" style="display:none">Caratteristiche</div>
   <div id="ce-props" class="ce-props" style="display:none">
     <button id="ce-prop-collider" class="ce-prop" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">Solido</button>
+  </div>
+  <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
+  <div id="mat-comp" style="display:none">
+    <div class="ce-props-label">Materiale</div>
+    <div class="mat-row"><span>Colore</span><input type="color" id="mat-color" title="Colore del materiale"></div>
+    <div class="mat-row"><span>Ruvidità</span><input type="range" id="mat-rough" min="0" max="100" step="1" title="Roughness"><span id="mat-rough-v" class="mat-val"></span></div>
+    <div class="mat-row"><span>Metallo</span><input type="range" id="mat-metal" min="0" max="100" step="1" title="Metalness"><span id="mat-metal-v" class="mat-val"></span></div>
   </div>
   <!-- Componente Animazione (solo modelli con clip) -->
   <div id="anim-comp" style="display:none">
@@ -6460,6 +6474,18 @@ async function applyCustomEdits() {
   if (solid.length) for (const ed of _customEditables) {
     if (solid.includes(ed.id) && ed.object && !colliderRoots.has(ed.object)) toggleCollider(ed.object, null);
   }
+  // 5) materiali salvati (colore/roughness/metalness per editId)
+  const mats = ce.materials || {};
+  for (const ed of _customEditables) {
+    const mm = mats[ed.id]; if (!mm || !ed.object) continue;
+    ed.object.traverse(o => {
+      if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) {
+        if (mm.color != null) o.material.color.set(mm.color);
+        if (mm.roughness != null) o.material.roughness = mm.roughness;
+        if (mm.metalness != null) o.material.metalness = mm.metalness;
+      }
+    });
+  }
 }
 // Raycast sugli oggetti editabili (selezione col gizmo, in editor)
 function pickCustomEditable(clientX, clientY) {
@@ -7491,6 +7517,49 @@ function persistColliderState(root) {
   if (on && i < 0) ce.solid.push(id);
   else if (!on && i >= 0) ce.solid.splice(i, 1);
 }
+
+// ── Materiale (colore / roughness / metalness) degli editabili custom con materiale standard ──
+function selectedMaterialMeshes() {
+  const g = gizmoTarget;
+  if (!g || !(g.userData && g.userData.editId)) return null;     // solo editabili custom
+  const meshes = [];
+  g.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) meshes.push(o); });
+  return meshes.length ? meshes : null;
+}
+let _matSnap = null;   // stato materiale prima della modifica (per l'undo)
+function _matEditId() { return gizmoTarget && gizmoTarget.userData && gizmoTarget.userData.editId; }
+function captureMatSnap() {
+  const mm = selectedMaterialMeshes(); if (!mm) { _matSnap = null; return; }
+  const m = mm[0].material;
+  _matSnap = { id: _matEditId(), meshes: mm, color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+}
+function persistMaterial(id, meshes) {
+  if (!id || !meshes || !meshes.length) return;
+  const m = meshes[0].material;
+  if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
+  const ce = SCENE_CONFIG.customEdits; ce.materials = ce.materials || {};
+  ce.materials[id] = { color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+}
+function applyMat(prop, val) {   // niente needsUpdate: color/roughness/metalness sono uniform (no ricompilo shader)
+  const mm = selectedMaterialMeshes(); if (!mm) return;
+  for (const mesh of mm) { if (prop === 'color') mesh.material.color.set(val); else mesh.material[prop] = val; }
+  persistMaterial(_matEditId(), mm);
+  if (typeof markDirty === 'function') markDirty();
+}
+function pushMatUndo() {
+  if (!_matSnap) return;
+  const s = _matSnap; _matSnap = null;
+  undoStack.push(() => {
+    if (!s.meshes) return false;
+    for (const mesh of s.meshes) { mesh.material.color.set(s.color); mesh.material.roughness = s.roughness; mesh.material.metalness = s.metalness; }
+    if (s.id) { const ce = SCENE_CONFIG.customEdits || (SCENE_CONFIG.customEdits = {}); ce.materials = ce.materials || {}; ce.materials[s.id] = { color: s.color, roughness: s.roughness, metalness: s.metalness }; }
+    if (typeof markDirty === 'function') markDirty();
+    refreshInspectorProps();
+    showNotification('↩️ Materiale ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
 function refreshInspectorProps() {
   const act = document.getElementById('insp-active');
   if (act) act.checked = gizmoTarget ? gizmoTarget.visible : true;
@@ -7528,6 +7597,19 @@ function refreshInspectorProps() {
     _selTrigger = gizmoTarget ? (questTriggers.find(t => t.group === gizmoTarget) || null) : null;
     trComp.style.display = _selTrigger ? 'block' : 'none';
     if (_selTrigger) syncTriggerUI(_selTrigger);
+  }
+  // Pannello "Materiale": colore/roughness/metalness degli editabili custom con materiale standard
+  const matComp = document.getElementById('mat-comp');
+  if (matComp) {
+    const mm = selectedMaterialMeshes();
+    if (mm) {
+      matComp.style.display = 'block';
+      const mat = mm[0].material;
+      document.getElementById('mat-color').value = '#' + mat.color.getHexString();
+      const rv = Math.round((mat.roughness ?? 1) * 100), mv = Math.round((mat.metalness ?? 0) * 100);
+      document.getElementById('mat-rough').value = rv; document.getElementById('mat-rough-v').textContent = rv + '%';
+      document.getElementById('mat-metal').value = mv; document.getElementById('mat-metal-v').textContent = mv + '%';
+    } else matComp.style.display = 'none';
   }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
@@ -7956,6 +8038,13 @@ function setupCoordEditor() {
     persistColliderState(root);
     markDirty(); refreshInspectorProps();
   });
+  // Pannello "Materiale": colore + ruvidità (roughness) + metallo (metalness). pointerdown=snapshot, input=live, change=undo
+  {
+    const _mc = document.getElementById('mat-color'), _mr = document.getElementById('mat-rough'), _mm = document.getElementById('mat-metal');
+    if (_mc) { _mc.addEventListener('pointerdown', captureMatSnap); _mc.addEventListener('input', e => applyMat('color', e.target.value)); _mc.addEventListener('change', pushMatUndo); }
+    if (_mr) { _mr.addEventListener('pointerdown', captureMatSnap); _mr.addEventListener('input', e => { const v = +e.target.value; applyMat('roughness', v / 100); document.getElementById('mat-rough-v').textContent = v + '%'; }); _mr.addEventListener('change', pushMatUndo); }
+    if (_mm) { _mm.addEventListener('pointerdown', captureMatSnap); _mm.addEventListener('input', e => { const v = +e.target.value; applyMat('metalness', v / 100); document.getElementById('mat-metal-v').textContent = v + '%'; }); _mm.addEventListener('change', pushMatUndo); }
+  }
   // Pannello "Animazione" (sotto Transform): play/pausa + velocità del modello selezionato
   document.getElementById('anim-toggle').addEventListener('click', () => {
     const ch = _inspectorModel; if (!ch || !ch.action) return;
