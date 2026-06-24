@@ -6483,17 +6483,42 @@ async function addCustomEditable(key) {
 // Fase C.2: elimina un editable. Se era AGGIUNTO → toglilo da added; se era di DEFAULT → marcalo in removed.
 function removeCustomEditable(obj) {
   const id = obj && obj.userData && obj.userData.editId; if (!id) return false;
-  if (gizmoTarget === obj) deselectAll();
-  obj.removeFromParent();
-  const i = _customEditables.findIndex(e => e.object === obj); if (i >= 0) _customEditables.splice(i, 1);
+  const i = _customEditables.findIndex(e => e.object === obj); if (i < 0) return false;
+  const entry = _customEditables[i];                                            // {id, object, label, kind} (per l'undo)
+  const parent = obj.parent || (_customApi && _customApi.root) || scene;
   const ce = SCENE_CONFIG.customEdits || (SCENE_CONFIG.customEdits = {});
+  const prevTransform = ce.transforms ? ce.transforms[id] : undefined;          // posa salvata
+  const addedIdx = (ce.added || []).findIndex(a => a.id === id);
+  const prevAdded = addedIdx >= 0 ? ce.added[addedIdx] : null;                  // se era un'istanza aggiunta/clone
+  const wasColliderOn = (typeof colliderRoots !== 'undefined') && colliderRoots.has(obj);
+
+  if (gizmoTarget === obj) deselectAll();
+  if (wasColliderOn && typeof toggleCollider === 'function') toggleCollider(obj, null);   // togli il collider prima di rimuovere
+  obj.removeFromParent();
+  _customEditables.splice(i, 1);
   if (ce.transforms) delete ce.transforms[id];
-  const ai = (ce.added || []).findIndex(a => a.id === id);
-  if (ai >= 0) ce.added.splice(ai, 1);                                          // era aggiunto → semplicemente non ricrearlo
+  if (addedIdx >= 0) ce.added.splice(addedIdx, 1);                              // era aggiunto → non ricrearlo
   else { ce.removed = ce.removed || []; if (!ce.removed.includes(id)) ce.removed.push(id); }   // era di default → non ricrearlo al reload
+  if (Array.isArray(ce.solid)) { const si = ce.solid.indexOf(id); if (si >= 0) ce.solid.splice(si, 1); }
   if (typeof markDirty === 'function') markDirty();
   if (typeof scheduleExtras === 'function') scheduleExtras();   // aggiorna la gerarchia OGGETTI
-  showNotification('Oggetto eliminato');
+  showNotification('Oggetto eliminato — Ctrl+Z per annullare');
+
+  // UNDO (Ctrl+Z): ripristina oggetto, voce in OGGETTI, posa, stato added/removed e collider
+  undoStack.push(() => {
+    parent.add(obj);
+    if (!_customEditables.some(e => e.object === obj)) _customEditables.push(entry);
+    const ce2 = SCENE_CONFIG.customEdits || (SCENE_CONFIG.customEdits = {});
+    if (prevTransform) { ce2.transforms = ce2.transforms || {}; ce2.transforms[id] = prevTransform; }
+    if (prevAdded) { ce2.added = ce2.added || []; if (!ce2.added.some(a => a.id === id)) ce2.added.push(prevAdded); }
+    else if (ce2.removed) { const ri = ce2.removed.indexOf(id); if (ri >= 0) ce2.removed.splice(ri, 1); }
+    if (wasColliderOn && typeof toggleCollider === 'function' && !colliderRoots.has(obj)) { toggleCollider(obj, null); if (typeof persistColliderState === 'function') persistColliderState(obj); }
+    if (typeof markDirty === 'function') markDirty();
+    if (typeof scheduleExtras === 'function') scheduleExtras();
+    showNotification('↩️ Ripristinato: ' + (entry.label || 'oggetto'));
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
   return true;
 }
 
