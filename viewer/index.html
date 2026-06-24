@@ -1972,15 +1972,22 @@ function removeTeleport(tp) {
     transformControls.detach(); gizmoTarget = null; hideCoordEditor();
   }
   if (placingTarget === tp) exitPlaceTargetMode();
-  [tp.padGroup, tp.targetGroup].forEach(g => {
-    scene.remove(g);
-    g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-  });
-  if (tp.link) { scene.remove(tp.link); tp.link.geometry.dispose(); tp.link.material.dispose(); }
-  const i = teleports.indexOf(tp); if (i !== -1) teleports.splice(i, 1);
+  const idx = teleports.indexOf(tp);
+  scene.remove(tp.padGroup); scene.remove(tp.targetGroup);   // NON dispose: serve per l'undo
+  if (tp.link) scene.remove(tp.link);
+  if (idx !== -1) teleports.splice(idx, 1);
   if (tp.row) tp.row.remove();
   saveTeleports();
-  showNotification(`🗑 Teleport ${tp.id} rimosso`);
+  showNotification(`🗑 Teleport ${tp.id} rimosso — Ctrl+Z per annullare`);
+  undoStack.push(() => {
+    scene.add(tp.padGroup); scene.add(tp.targetGroup);
+    if (tp.link) scene.add(tp.link);
+    if (teleports.indexOf(tp) === -1) teleports.splice(Math.min(idx < 0 ? teleports.length : idx, teleports.length), 0, tp);
+    saveTeleports();
+    showNotification('↩️ Teleport ' + tp.id + ' ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
 }
 
 function saveTeleports() {
@@ -2409,12 +2416,20 @@ function addEntrance(posArr, yaw, radius, id, save) {
 
 function removeEntrance(ep) {
   if (gizmoTarget === ep.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
-  scene.remove(ep.group);
-  ep.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-  const i = entrances.indexOf(ep); if (i !== -1) entrances.splice(i, 1);
+  const idx = entrances.indexOf(ep);
+  scene.remove(ep.group);                  // NON dispose: serve per l'undo
+  if (idx !== -1) entrances.splice(idx, 1);
   if (ep.row) ep.row.remove();
   saveEntrances();
-  showNotification(`🗑 Entrance ${ep.id} rimosso`);
+  showNotification(`🗑 Entrance ${ep.id} rimosso — Ctrl+Z per annullare`);
+  undoStack.push(() => {
+    scene.add(ep.group);
+    if (entrances.indexOf(ep) === -1) entrances.splice(Math.min(idx < 0 ? entrances.length : idx, entrances.length), 0, ep);
+    saveEntrances();
+    showNotification('↩️ Entrance ' + ep.id + ' ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
 }
 
 function saveEntrances() {
@@ -2715,15 +2730,20 @@ function addInteractable(posArr, text, radius, anim, showRing, id, save, uid, ta
 function removeInteractable(ia) {
   if (currentSpatialIA === ia) { currentSpatialIA = null; hideInteractPanel(); }
   if (gizmoTarget === ia.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
-  scene.remove(ia.group);
-  ia.group.traverse(o => {
-    if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); }
-    if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
-  });
-  const i = interactables.indexOf(ia); if (i !== -1) interactables.splice(i, 1);
+  const idx = interactables.indexOf(ia);
+  scene.remove(ia.group);                  // NON dispose: serve per l'undo
+  if (idx !== -1) interactables.splice(idx, 1);
   if (ia.row) ia.row.remove();
   saveInteractables();
-  showNotification(`🗑 Interagibile ${ia.id} rimosso`);
+  showNotification(`🗑 Interagibile ${ia.id} rimosso — Ctrl+Z per annullare`);
+  undoStack.push(() => {
+    scene.add(ia.group);
+    if (interactables.indexOf(ia) === -1) interactables.splice(Math.min(idx < 0 ? interactables.length : idx, interactables.length), 0, ia);
+    saveInteractables();
+    showNotification('↩️ Interagibile ' + ia.id + ' ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
 }
 
 function saveInteractables() {
@@ -2963,12 +2983,22 @@ function addQuestTrigger(posArr, questId, taskId, radius, id, save, name) {
 }
 function removeQuestTrigger(tr) {
   if (gizmoTarget === tr.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
-  scene.remove(tr.group);
-  tr.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); } });
-  const i = questTriggers.indexOf(tr); if (i !== -1) questTriggers.splice(i, 1);
+  const idx = questTriggers.indexOf(tr);
+  scene.remove(tr.group);                  // NON dispose: serve per l'undo
+  if (idx !== -1) questTriggers.splice(idx, 1);
   if (tr.row) tr.row.remove();
   saveQuestTriggers();
   renderQuestEditorList();
+  showNotification('🗑 Trigger rimosso — Ctrl+Z per annullare');
+  undoStack.push(() => {
+    scene.add(tr.group);
+    if (questTriggers.indexOf(tr) === -1) questTriggers.splice(Math.min(idx < 0 ? questTriggers.length : idx, questTriggers.length), 0, tr);
+    saveQuestTriggers();
+    renderQuestEditorList();
+    showNotification('↩️ Trigger ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
 }
 function clearQuestTriggers() {
   for (const tr of questTriggers) {
@@ -7670,7 +7700,7 @@ function deleteUserObjectWithUndo(o) {
 }
 
 // Cancella l'oggetto attualmente selezionato. Solo editor. Ritorna true se ha cancellato.
-// Modelli e oggetti "+" sono ripristinabili con Ctrl+Z; i marker (teleport/entrata/…) no.
+// Tutto è ripristinabile con Ctrl+Z: modelli, oggetti "+", editabili custom e marker (teleport/entrata/interagibili/trigger).
 function deleteSelected() {
   if (!EDIT_MODE || _previewMode) return false;
   // user-object (selezionato da pannello o da scena) — con undo
