@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MetaReality — reindirizzamento…</title>
+<meta name="robots" content="noindex">
+<style>
+  html,body{margin:0;height:100%;background:#0b1018;color:#8ea0b8;
+    font-family:system-ui,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center}
+  .msg{font-size:14px;opacity:.85}
+  .msg a{color:#4aa3ff}
+</style>
+<script>
+  // custom.html è DISMESSO (Fase D): l'editor unificato (index.html) esegue anche i progetti custom.
+  // Reindirizza a index.html preservando l'INTERA query string (project, edit, dev, ...) e l'hash.
+  // location.replace() così il vecchio URL non resta nella history (il "back" non torna su questa pagina morta).
+  (function () {
+    var target = 'index.html' + window.location.search + window.location.hash;
+    window.location.replace(target);
+  })();
+</script>
+<noscript>
+  <meta http-equiv="refresh" content="0; url=index.html">
+</noscript>
+</head>
+<body>
+  <p class="msg">Reindirizzamento all'editor… <a href="index.html">continua</a></p>
+</body>
+</html>

@@ -21,9 +21,10 @@ content/
 viewer/models/
 *.fbx
 *.unitypackage
-# GLB pesanti esclusi, MA l'avatar 3a persona serve al viewer → va tenuto.
+# GLB pesanti esclusi, MA gli avatar 3a persona servono al viewer → vanno tenuti.
 *.glb
-!viewer/avatar/Xbot.glb
+!viewer/avatar/uomo.glb
+!viewer/avatar/donna.glb
 
 # Pipeline conversione offline (Blender/Unity): non serve nel container del server
 tools/legacy/
@@ -31,4 +32,5 @@ unity/
 
 # Documentazione/infra
 *.md
+!viewer/sdk-custom.md
 .vscode
