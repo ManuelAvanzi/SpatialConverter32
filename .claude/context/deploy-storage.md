@@ -67,7 +67,9 @@
 - **Deploy**: `deploy.sh` (git pull --ff-only + `docker compose up -d --build` + `docker image prune -f`) + `.github/workflows/deploy.yml` (SSH all'EC2 su push main/master, secrets EC2_HOST/USER/SSH_KEY). EC2→GitHub via **deploy key read-only**. GitHub→EC2 via chiave `gha_key` (privata nel secret `EC2_SSH_KEY`). Secret: `EC2_HOST`=16.22.70.48, `EC2_USER`=ec2-user.
 - ⚠️ Action `appleboy/ssh-action`: `missing server host` = secret `EC2_HOST` vuoto/mancante.
 - ⚠️ Workflow trigger `branches: [main]` ma il repo è su **master** → l'auto-deploy su push NON scatta; serve `[main, master]` o solo `workflow_dispatch` manuale.
-- IP `16.22.70.48` è **Elastic** (fisso) → il secret `EC2_HOST` non cambia mai.
+- IP `16.22.70.48` è **Elastic** (fisso) → il secret `EC2_HOST` non cambia mai. Branch repo = **main**.
+- ⚠️ Primo deploy uovo-gallina: l'Action lancia `deploy.sh` ma lo script arriva col pull → la primissima volta serve `git pull` manuale sull'EC2. `deploy.sh` reso eseguibile in git (`100755`) per non rifare `chmod` a ogni clone.
+- Errori Action visti: 127 `No such file` (script non pullato), 126 `Permission denied` (bit +x mancante).
 - `R2_PREFIX` è nome **legacy** = prefisso/cartella nel bucket per il lab "32" (`spatial32/`), NON ha a che fare con R2. Da rinominare `ASSET_PREFIX` in pulizia finale (insieme a `upload-to-r2.js`→`upload-to-s3.js`).
 - Modifica più delicata: il viewer (monolite) deve chiedere l'URL firmato al server prima di `GLTFLoader.load()`, in più punti (environment, `models.json`, oggetti utente).
 - HTTPS obbligatorio su EC2 (Nginx + Let's Encrypt): senza, WebXR/VR non parte.
