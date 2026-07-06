@@ -88,6 +88,14 @@
   #themeBtn:hover { opacity:1; color:var(--accent); background:var(--accent-soft); }
   #themeBtn svg { width:16px; height:16px; }
 
+  /* Toggle vista griglia/elenco */
+  .view-toggle { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .view-toggle button { border:none; background:var(--panel); padding:7px 9px; cursor:pointer;
+    color:var(--muted); display:inline-flex; transition:all .15s; }
+  .view-toggle button:hover { color:var(--accent); }
+  .view-toggle button.active { background:var(--accent-soft); color:var(--accent); }
+  .view-toggle button svg { width:15px; height:15px; }
+
   .searchbar { margin-bottom:16px; position:relative; max-width:520px; }
   .searchbar .ico { position:absolute; left:14px; top:50%; transform:translateY(-50%);
     color:var(--muted); pointer-events:none; display:flex; }
@@ -131,17 +139,33 @@
   .tags { display:flex; flex-wrap:wrap; gap:6px; min-height:4px; }
   .tag { font-size:.7rem; color:var(--muted); background:var(--bg); border:1px solid var(--line);
     border-radius:7px; padding:2px 9px; }
+  .card .info { display:flex; flex-direction:column; gap:11px; flex:1; min-width:0; }
+  .card .acts { display:flex; flex-direction:column; gap:7px; margin-top:auto; }
   .card .actions { display:grid; gap:7px; }
   /* Le azioni si ancorano al fondo: bottoni alla stessa altezza in tutte le card
      della riga, qualunque sia la lunghezza di titolo e tag */
-  .card .actions.first { grid-template-columns:1fr 1fr; border-top:1px solid var(--line); padding-top:12px; margin-top:auto; }
+  .card .actions.first { grid-template-columns:1fr 1fr; border-top:1px solid var(--line); padding-top:12px; }
   .card .actions.mid { grid-template-columns:repeat(3, 1fr); }
   .card .actions.last { grid-template-columns:1fr auto; }
   .card .actions.last .btn.red { padding:7px 12px; }
   .empty { color:var(--muted); text-align:center; padding:50px; grid-column:1/-1; }
+
+  /* Vista ELENCO (righe orizzontali): thumb a sinistra, info al centro, azioni a destra */
+  .grid.list { display:flex; flex-direction:column; }
+  .grid.list .card { flex-direction:row; align-items:center; gap:18px; padding:14px 16px; flex-wrap:wrap; }
+  .grid.list .card:hover { transform:none; }
+  .grid.list .card .thumb { width:200px; min-width:200px; height:104px; margin:0; border-radius:10px; }
+  .grid.list .card .acts { margin-top:0; min-width:300px; }
+  .grid.list .card .actions.first { border-top:none; padding-top:0; }
+  @media (max-width: 760px) {
+    .grid.list .card { flex-direction:column; align-items:stretch; }
+    .grid.list .card .thumb { width:100%; min-width:0; }
+    .grid.list .card .acts { min-width:0; }
+  }
   .cover-edit { display:flex; gap:10px; align-items:flex-start; }
   .cover-prev { width:96px; height:54px; border-radius:7px; background:var(--thumb-bg) center/cover no-repeat;
     border:1px solid var(--line); flex-shrink:0; }
+  .cover-prev.logo { background-size:contain; background-origin:content-box; padding:5px; }
   .cover-controls { flex:1; display:flex; flex-direction:column; gap:7px; }
   .cover-controls .btn { justify-content:center; }
 
@@ -197,8 +221,12 @@
   </aside>
   <main class="main">
     <div class="topbar">
-      <div><h1>Progetti</h1><p id="sub">…</p></div>
+      <div><h1>Dashboard</h1><p id="sub">…</p></div>
       <div class="topbar-actions">
+        <div class="view-toggle" title="Vista griglia / elenco">
+          <button id="viewGridBtn" title="Griglia"></button>
+          <button id="viewListBtn" title="Elenco"></button>
+        </div>
         <button id="themeBtn" title="Tema chiaro / scuro"></button>
         <button class="btn primary" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg> Nuovo progetto</button>
       </div>
@@ -225,6 +253,16 @@
         <label class="btn ghost sm" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Carica immagine
           <input type="file" id="mCoverFile" accept="image/*" style="display:none">
         </label>
+      </div>
+    </div>
+    <label>Logo partner (a sinistra nella schermata di caricamento; opzionale)</label>
+    <div class="cover-edit">
+      <div class="cover-prev logo" id="mLogoPrev"></div>
+      <div class="cover-controls">
+        <label class="btn ghost sm" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Carica logo
+          <input type="file" id="mLogoFile" accept="image/*" style="display:none">
+        </label>
+        <button class="btn ghost sm" id="mLogoClear" style="display:none">Rimuovi logo</button>
       </div>
     </div>
     <div class="modal-actions">
@@ -265,6 +303,8 @@ const I = {
   sun:      SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
   moon:     SVG('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>'),
   box:      SVG('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>'),
+  grid:     SVG('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'),
+  list:     SVG('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>'),
 };
 
 let PROJECTS = [];
@@ -272,6 +312,7 @@ let activeTag = null;
 let editingSlug = null;     // null = nuovo progetto
 let deletingSlug = null;
 let coverFile = null;       // file copertina selezionato nella modale
+let logoData = undefined;   // logo partner: undefined = non toccato, '' = rimosso, 'data:…' = nuovo
 
 /* ── Tema chiaro/scuro ── */
 function applyTheme(t) {
@@ -282,6 +323,19 @@ function applyTheme(t) {
 applyTheme(document.documentElement.dataset.theme);
 $('#themeBtn').onclick = () =>
   applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* ── Vista griglia / elenco ── */
+function applyView(v) {
+  localStorage.setItem('sc-admin-view', v);
+  $('#grid').classList.toggle('list', v === 'list');
+  $('#viewGridBtn').classList.toggle('active', v !== 'list');
+  $('#viewListBtn').classList.toggle('active', v === 'list');
+}
+$('#viewGridBtn').innerHTML = I.grid;
+$('#viewListBtn').innerHTML = I.list;
+$('#viewGridBtn').onclick = () => applyView('grid');
+$('#viewListBtn').onclick = () => applyView('list');
+applyView(localStorage.getItem('sc-admin-view') || 'grid');
 
 /* Caricamento progetti custom (.zip dell'SDK): spostato NELL'EDITOR (Impostazioni → "Carica progetto custom").
    La dashboard non crea più progetti custom: si crea un progetto con "Nuovo progetto" e poi si carica lo .zip
@@ -339,22 +393,26 @@ function render() {
       ? `<div class="thumb" style="background-image:url('${p.cover.replace(/'/g, '%27')}')"></div>`
       : `<div class="thumb ph">${I.box}</div>`;
     const ev = '/?project=';   // Fase D: TUTTI i progetti (anche i custom) si aprono nell'editor standard (index.html)
-    card.innerHTML = coverHtml +
-        `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}</div></div>`
-      +   `<span class="status ${p.status}">${p.status === 'published' ? 'Pubblicato' : 'Bozza'}</span></div>`
-      + `<div class="tags">${tagsHtml}</div>`
-      + `<div class="actions first">`
-      +   `<a class="btn sm accent" href="${ev}${encodeURIComponent(p.slug)}&edit">${I.pencil} Editor</a>`
-      +   `<a class="btn sm" href="${ev}${encodeURIComponent(p.slug)}" target="_blank">${I.play} Play</a>`
+    card.innerHTML = coverHtml
+      + `<div class="info">`
+      +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}</div></div>`
+      +     `<span class="status ${p.status}">${p.status === 'published' ? 'Pubblicato' : 'Bozza'}</span></div>`
+      +   `<div class="tags">${tagsHtml}</div>`
       + `</div>`
-      + `<div class="actions mid">`
-      +   `<button class="btn sm" data-a="dup">${I.copy} Duplica</button>`
-      +   `<a class="btn sm" href="/api/projects/${encodeURIComponent(p.slug)}/download">${I.download} Scarica</a>`
-      +   `<button class="btn sm" data-a="edit">${I.sliders} Modifica</button>`
-      + `</div>`
-      + `<div class="actions last">`
-      +   `<button class="btn sm ${p.status === 'published' ? '' : 'green'}" data-a="pub" title="${p.status === 'published' ? 'Mette in bozza: lo vede solo la redazione' : 'Rende pubblico: link play per tutti'}">${p.status === 'published' ? I.lock + ' Rendi privato' : I.globe + ' Pubblica'}</button>`
-      +   `<button class="btn sm red" data-a="del" title="Elimina">${I.trash}</button>`
+      + `<div class="acts">`
+      +   `<div class="actions first">`
+      +     `<a class="btn sm accent" href="${ev}${encodeURIComponent(p.slug)}&edit">${I.pencil} Editor</a>`
+      +     `<a class="btn sm" href="${ev}${encodeURIComponent(p.slug)}" target="_blank">${I.play} Play</a>`
+      +   `</div>`
+      +   `<div class="actions mid">`
+      +     `<button class="btn sm" data-a="dup">${I.copy} Duplica</button>`
+      +     `<a class="btn sm" href="/api/projects/${encodeURIComponent(p.slug)}/download">${I.download} Scarica</a>`
+      +     `<button class="btn sm" data-a="edit">${I.sliders} Modifica</button>`
+      +   `</div>`
+      +   `<div class="actions last">`
+      +     `<button class="btn sm ${p.status === 'published' ? '' : 'green'}" data-a="pub" title="${p.status === 'published' ? 'Mette in bozza: lo vede solo la redazione' : 'Rende pubblico: link play per tutti'}">${p.status === 'published' ? I.lock + ' Rendi privato' : I.globe + ' Pubblica'}</button>`
+      +     `<button class="btn sm red" data-a="del" title="Elimina">${I.trash}</button>`
+      +   `</div>`
       + `</div>`;
     card.querySelector('.name').textContent = p.name;
     card.querySelectorAll('.tag').forEach((el, i) => el.textContent = p.tags[i]);
@@ -377,11 +435,22 @@ function render() {
 function openModal(project) {
   editingSlug = project ? project.slug : null;
   coverFile = null;
+  logoData = undefined;
   $('#modalTitle').textContent = project ? 'Modifica progetto' : 'Nuovo progetto';
   $('#mName').value = project ? project.name : '';
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
   $('#mCover').value = project ? (project.cover || '') : '';
   $('#mCoverPrev').style.backgroundImage = project && project.cover ? `url('${project.cover}')` : 'none';
+  $('#mLogoPrev').style.backgroundImage = 'none';
+  $('#mLogoClear').style.display = 'none';
+  // Il logo attuale vive in sceneConfig.settings.partnerLogo: lo prendo dal progetto completo
+  if (project) api('/api/projects/' + encodeURIComponent(project.slug)).then(r => r.ok ? r.json() : null).then(full => {
+    const lg = full && full.sceneConfig && full.sceneConfig.settings && full.sceneConfig.settings.partnerLogo;
+    if (lg && logoData === undefined && editingSlug === project.slug) {
+      $('#mLogoPrev').style.backgroundImage = `url('${lg}')`;
+      $('#mLogoClear').style.display = '';
+    }
+  }).catch(() => {});
   $('#mSave').textContent = project ? 'Salva modifiche' : 'Crea e apri editor';
   $('#editModal').classList.add('show');
   setTimeout(() => $('#mName').focus(), 50);
@@ -397,6 +466,23 @@ $('#mCoverFile').addEventListener('change', e => {
     reader.readAsDataURL(coverFile);
   }
 });
+$('#mLogoFile').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    logoData = reader.result;
+    $('#mLogoPrev').style.backgroundImage = `url('${logoData}')`;
+    $('#mLogoClear').style.display = '';
+  };
+  reader.readAsDataURL(f);
+  e.target.value = '';   // permette di riscegliere lo stesso file
+});
+$('#mLogoClear').onclick = () => {
+  logoData = '';
+  $('#mLogoPrev').style.backgroundImage = 'none';
+  $('#mLogoClear').style.display = 'none';
+};
 $('#mSave').onclick = async () => {
   const name = $('#mName').value.trim();
   if (!name) { $('#mName').focus(); return; }
@@ -418,6 +504,19 @@ $('#mSave').onclick = async () => {
     await fetch('/api/projects/' + encodeURIComponent(slug) + '/cover', { method: 'POST', body: fd });
   } else if (coverUrl) {
     await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ cover: coverUrl }) });
+  }
+  // Logo partner: vive in sceneConfig.settings.partnerLogo (stesso posto usato dall'editor).
+  // Rileggo il progetto e ri-salvo l'intero sceneConfig col solo campo cambiato.
+  if (logoData !== undefined) {
+    const r = await api('/api/projects/' + encodeURIComponent(slug));
+    if (r.ok) {
+      const full = await r.json();
+      const sc = full.sceneConfig || {};
+      sc.settings = Object.assign({}, sc.settings);
+      if (logoData) sc.settings.partnerLogo = logoData;
+      else delete sc.settings.partnerLogo;
+      await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ sceneConfig: sc }) });
+    }
   }
 
   if (isNew) location.href = `/?project=${encodeURIComponent(slug)}&edit`;
