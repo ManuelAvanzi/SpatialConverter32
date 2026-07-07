@@ -1193,14 +1193,8 @@
         <div id="userobj-list"></div>
       </div>
     </div>
-    <div class="sec collapsed" data-sec="entrance">
-      <h3 class="sec-head">Entrance Points <span class="sec-count"></span><span class="sec-arrow">▾</span></h3>
-      <div class="sec-body">
-        <button id="btn-place-entrance" class="import-unity-btn" title="Scegli sulla mappa il punto di partenza dell'avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-2px;margin-right:6px"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Posiziona entrata sulla mappa</button>
-        <div class="sf-hint">Muovi il mouse sulla mappa e clicca: <b style="color:#4aff8a">verde</b> = pavimento ok, <b style="color:#ff5a5a">rosso</b> = l'avatar cadrebbe. Se non la imposti, l'entrata è al centro della scena.</div>
-        <div id="entrance-list"></div>
-      </div>
-    </div>
+    <!-- (Sezione "Entrance Points" RIMOSSA: l'entrance point è un oggetto fisso della
+         gerarchia OGGETTI — si seleziona e si sposta da lì. Niente doppioni. -->
     <div class="sec collapsed" data-sec="import">
       <h3 class="sec-head">Importa da Unity <span class="sec-arrow">▾</span></h3>
       <div class="sec-body">
@@ -2145,7 +2139,7 @@ function buildSpatialPalette() {
   if (!pal) return;
   pal.innerHTML =
       featureCardHTML('teleport',     '🌀', 'Teleport', 'Sali sul cilindro → ti sposti')
-    + featureCardHTML('entrance',     '📍', 'Entrance Point', 'Dove appari entrando nella scena')
+    // (Entrance Point rimosso dalla palette: è un oggetto fisso in OGGETTI, sempre presente)
     + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
     + featureCardHTML('trigger',      '⚡', 'Trigger Quest', 'Entra nella zona → spunta una task')
     + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare');
