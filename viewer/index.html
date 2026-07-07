@@ -722,6 +722,24 @@
     .anim-select { flex: 1; min-width: 0; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
       color: #cdd6e2; border-radius: 6px; padding: 4px 6px; font-size: .72rem; font-family: inherit; }
     .anim-select option { background: #121624; color: #e7eaf2; }
+    /* Editor azioni dell'Interactable (righe: cosa fa + su cosa + cestino) */
+    .iac-act-row { display: flex; gap: 5px; margin-bottom: 5px; align-items: center; }
+    .iac-act-row select { flex: 1; min-width: 0; }
+    .iac-act-row .iac-act-del { flex: 0 0 auto; padding: 4px 6px; }
+    .iac-act-row .iac-act-del svg { width: 12px; height: 12px; display: block; }
+    /* Pannello informativo dell'Interactable (titolo + testo) mostrato all'interazione in play */
+    #ia-info-card { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(12px);
+      width: min(480px, 92vw); background: rgba(10,14,24,.94); border: 1px solid rgba(255,255,255,.14);
+      border-radius: 14px; padding: 16px 18px 14px; color: #e8edf5; z-index: 60; opacity: 0;
+      pointer-events: none; transition: opacity .22s, transform .22s; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+    #ia-info-card.open { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+    #ia-info-card .iai-title { font-weight: 700; font-size: 1rem; margin-bottom: 6px; padding-right: 28px; }
+    #ia-info-card .iai-body { font-size: .85rem; line-height: 1.5; color: #c6d0de; white-space: pre-wrap;
+      max-height: 38vh; overflow: auto; }
+    #ia-info-card .iai-x { position: absolute; top: 8px; right: 8px; background: none; border: none;
+      color: #8ea0b8; cursor: pointer; padding: 4px; }
+    #ia-info-card .iai-x:hover { color: #fff; }
+    #ia-info-card .iai-x svg { width: 15px; height: 15px; display: block; }
     /* Componente Animazione (modelli con clip) */
     #coord-editor #anim-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
     #coord-editor .anim-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
@@ -1536,13 +1554,17 @@
   </div>
   <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
   <div id="ia-comp" style="display:none">
-    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interagibile</div>
-    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo (pill di interazione)</span></div>
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interactable</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo (pill di interazione)</span></div>
     <input type="text" id="iac-text" placeholder="Es. Applica le misure preventive" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo (pannello all'interazione, opzionale)</span></div>
+    <textarea id="iac-desc" rows="3" placeholder="Se lo scrivi, interagendo si apre un pannello con titolo e questo testo" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
     <div class="lp-row"><label>Raggio</label><input type="number" id="iac-radius" min="0.5" step="0.5" style="flex:0 0 70px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"><span class="lp-val" style="opacity:.5">m</span></div>
     <div class="lp-row"><label>Animazione</label><select id="iac-anim" class="ia-anim" style="flex:1;min-width:0"></select></div>
     <button class="ce-prop" id="iac-state" style="margin-top:6px" title="Stato all'avvio: se SPENTO, lo accende un'azione">Acceso all'avvio</button>
-    <div id="iac-actions" class="sf-hint" style="display:none;margin-top:7px"></div>
+    <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Azioni all'interazione</span></div>
+    <div id="iac-act-list"></div>
+    <button class="ce-prop" id="iac-act-add" style="margin-top:4px" title="Aggiungi un'azione: mostra/nascondi un oggetto, avvia un audio…">＋ Aggiungi azione</button>
   </div>
   <!-- Componente Trigger quest — visibile quando è selezionato un trigger -->
   <div id="trigger-comp" style="display:none">
@@ -2678,7 +2700,8 @@ function togglePreview() {
   }
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
-  for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); }   // icone Empty/Audio: solo in editor
+  for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); if (!inPlay()) o._triggered = false; }   // icone Empty/Audio: solo in editor; reset audio triggerati
+  { const ic = document.getElementById('ia-info-card'); if (ic) ic.classList.remove('open'); }   // chiudi il pannello info Interactable
   // Animazioni con "Parte da sola in play" spenta: ferme al primo frame in anteprima/play, libere in editor
   for (const c of gltfCharacters) if (c.action && c._auto === false) {
     if (inPlay()) { c.action.reset(); c.action.paused = true; }
@@ -2841,7 +2864,7 @@ function addInteractable(posArr, text, radius, anim, showRing, id, save, uid, ta
   if (showRing == null) showRing = true;
   const group = createInteractableVisual(radius);
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
-  group.userData.gizmoName = `Interagibile ${id}`;
+  group.userData.gizmoName = `Interactable ${id}`;
   scene.add(group);   // l'anello del raggio resta nascosto finché non si seleziona
   const ia = { id, group, text: text || '', radius, anim: anim || '', showRing, uid: uid || null, taskLink: taskLink || null, vis: vis || 0, enabled: true, on: true, actions: null, row: null };
   interactables.push(ia);
@@ -2858,12 +2881,12 @@ function removeInteractable(ia) {
   if (idx !== -1) interactables.splice(idx, 1);
   if (ia.row) ia.row.remove();
   saveInteractables();
-  showNotification(`🗑 Interagibile ${ia.id} rimosso — Ctrl+Z per annullare`);
+  showNotification(`🗑 Interactable ${ia.id} rimosso — Ctrl+Z per annullare`);
   undoStack.push(() => {
     scene.add(ia.group);
     if (interactables.indexOf(ia) === -1) interactables.splice(Math.min(idx < 0 ? interactables.length : idx, interactables.length), 0, ia);
     saveInteractables();
-    showNotification('↩️ Interagibile ' + ia.id + ' ripristinato');
+    showNotification('↩️ Interactable ' + ia.id + ' ripristinato');
     return true;
   });
   if (undoStack.length > 60) undoStack.shift();
@@ -2875,6 +2898,7 @@ function saveInteractables() {
     id: ia.id,
     pos: ia.group.position.toArray().map(v => +v.toFixed(3)),
     text: ia.text || '', radius: +ia.radius.toFixed(3), anim: ia.anim || '', showRing: ia.showRing !== false,
+    ...(ia.desc ? { desc: ia.desc } : {}),
     ...(ia.uid ? { uid: ia.uid } : {}),
     ...(ia.vis ? { vis: +ia.vis.toFixed(2) } : {}),
     ...(ia.enabled === false ? { enabled: false } : {}),
@@ -3717,6 +3741,29 @@ function setNodeCollision(node, on) {
 function execActions(actions) {
   if (!Array.isArray(actions) || !actions.length) return;
   for (const a of actions) {
+    // ── Azioni create dall'EDITOR: target con chiave 'm:<modello>' / 'u:<id oggetto>' ──
+    if (typeof a.target === 'string' && (a.target.startsWith('m:') || a.target.startsWith('u:'))) {
+      const uo = a.target.startsWith('u:') ? userObjects.find(u => u.id === a.target.slice(2)) : null;
+      if (a.op === 'audio-play' || a.op === 'audio-stop') {
+        if (uo && uo._audio) {
+          if (a.op === 'audio-play') { uo._triggered = true; uo._audio.currentTime = 0; const pr = uo._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+          else { uo._triggered = false; uo._audio.pause(); uo._audio.currentTime = 0; }
+        }
+        continue;
+      }
+      if (a.op === 'anim') {
+        const ch = gltfCharacters.find(c => 'm:' + c.name === a.target);
+        if (ch && ch.action) { ch.action.reset(); ch.action.paused = false; ch.action.play(); }
+        continue;
+      }
+      const obj = _resolveHierKey(a.target);
+      if (obj) {
+        const on = a.op === 'toggle' ? !obj.visible : a.op !== 'hide';
+        obj.visible = on;
+        setNodeCollision(obj, on);
+      }
+      continue;
+    }
     if (a.op === 'audio') { playClick(); continue; }
     if (a.op !== 'show' && a.op !== 'hide') continue;          // call: non supportato (v1)
     const on = a.op === 'show';
@@ -3789,8 +3836,11 @@ function triggerSpatialIA(ia) {
   if (ia.anim) playInteractableAnim(ia.anim);
   pulseInteractableSprite(ia.group.userData.sprite);   // l'anello lampeggia azzurro (niente popup)
   if (ia.taskLink) completeTask(ia.taskLink.questId, ia.taskLink.taskId);  // spunta la task collegata
-  // Macchina a stati: in play esegue le azioni (accende/spegne interactable e oggetti)
-  if (inPlay()) execInteractableActions(ia);
+  // Macchina a stati: in play esegue le azioni (accende/spegne oggetti, audio, animazioni)
+  if (inPlay()) {
+    execInteractableActions(ia);
+    if (ia.desc) showIaInfoCard(ia);   // titolo + testo in un pannello
+  }
   else if (Array.isArray(ia.actions) && ia.actions.length) showNotification('⚙ ' + ia.actions.length + ' azioni (attive in play)');
 }
 
@@ -5270,17 +5320,24 @@ function drawUoYtCtrl(o) {
 const _uoTmpP = new THREE.Vector3(), _uoTmpQ = new THREE.Quaternion(), _uoTmpS = new THREE.Vector3();
 function animateUserObjects(t) {
   for (const o of userObjects) {
-    // Audio posizionale: in play suona in loop, volume in base alla distanza dal giocatore
+    // Audio posizionale: in play suona in loop, volume in base alla distanza dal giocatore.
+    // Se un'azione lo ha AVVIATO (_triggered), suona a volume pieno ovunque finché non lo si ferma.
     if (o._audio) {
       if (inPlay()) {
-        const d = o.group.getWorldPosition(_uoTmpP).distanceTo(camera.position);
-        const range = (o.extra && o.extra.range) || 12;
-        const prox = Math.max(0, 1 - d / Math.max(1, range));
-        o._audio.volume = Math.max(0, Math.min(1, prox * (typeof _masterVol === 'number' ? _masterVol : 1)));
-        o._audio.muted = (typeof _masterMuted !== 'undefined' && _masterMuted) || prox <= 0;
-        if (prox > 0 && o._audio.paused) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
-        else if (prox <= 0 && !o._audio.paused) o._audio.pause();
-      } else if (!o._audio.paused) o._audio.pause();
+        if (o._triggered) {
+          o._audio.volume = Math.max(0, Math.min(1, typeof _masterVol === 'number' ? _masterVol : 1));
+          o._audio.muted = (typeof _masterMuted !== 'undefined' && _masterMuted);
+          if (o._audio.paused) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+        } else {
+          const d = o.group.getWorldPosition(_uoTmpP).distanceTo(camera.position);
+          const range = (o.extra && o.extra.range) || 12;
+          const prox = Math.max(0, 1 - d / Math.max(1, range));
+          o._audio.volume = Math.max(0, Math.min(1, prox * (typeof _masterVol === 'number' ? _masterVol : 1)));
+          o._audio.muted = (typeof _masterMuted !== 'undefined' && _masterMuted) || prox <= 0;
+          if (prox > 0 && o._audio.paused) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+          else if (prox <= 0 && !o._audio.paused) o._audio.pause();
+        }
+      } else if (!o._audio.paused) { o._audio.pause(); o._triggered = false; }
     }
     if (o._portalMat) {
       o._portalMat.uniforms.uTime.value = t;
@@ -6981,6 +7038,7 @@ async function loadScene() {
   // Ricrea gli interactable salvati (dopo i personaggi → animazioni disponibili nel select)
   for (const sd of loadSavedInteractables()) {
     const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
+    if (sd.desc) ia.desc = sd.desc;
     if (sd.enabled === false) ia.enabled = false;
     if (Array.isArray(sd.actions)) ia.actions = sd.actions;
     ia.on = ia.enabled !== false;
@@ -7848,13 +7906,75 @@ function _fmtSpeed(v) { return (Math.round(v * 100) / 100) + '×'; }
 // Riallinea i campi del pannello "Interagibile" all'oggetto selezionato.
 function syncIaUI(ia) {
   const t = document.getElementById('iac-text'); if (t) t.value = ia.text || '';
+  const d = document.getElementById('iac-desc'); if (d) d.value = ia.desc || '';
   const r = document.getElementById('iac-radius'); if (r) r.value = ia.radius;
   const a = document.getElementById('iac-anim'); if (a) a.innerHTML = animOptions(ia.anim);
   const s = document.getElementById('iac-state'); if (s) { const on = ia.enabled !== false; s.textContent = on ? 'Acceso all\'avvio' : 'Spento all\'avvio'; s.classList.toggle('active', on); }
-  const act = document.getElementById('iac-actions');
-  if (act) { const n = Array.isArray(ia.actions) ? ia.actions.length : 0; act.style.display = n ? 'block' : 'none'; if (n) act.textContent = `⚙ ${n} azioni configurate (da Unity)`; }
+  renderIaActions(ia);
 }
-// Riallinea i campi del pannello "Trigger quest" all'oggetto selezionato.
+// ── Editor delle AZIONI dell'Interactable: cosa succede quando il visitatore interagisce ──
+const IA_ACT_OPS = [
+  ['show',       'Mostra oggetto'],
+  ['hide',       'Nascondi oggetto'],
+  ['toggle',     'Alterna (mostra/nascondi)'],
+  ['audio-play', 'Avvia audio'],
+  ['audio-stop', 'Ferma audio'],
+  ['anim',       'Riavvia animazione'],
+];
+function _iaActTargets(op) {
+  if (op === 'audio-play' || op === 'audio-stop')
+    return userObjects.filter(o => o.type === 'audio').map(o => ['u:' + o.id, o.name || 'Audio']);
+  if (op === 'anim')
+    return gltfCharacters.filter(c => c.action && c.name).map(c => ['m:' + c.name, c.label || c.name]);
+  const t = gltfCharacters.filter(c => c.name).map(c => ['m:' + c.name, c.label || c.name]);
+  for (const o of userObjects) if (o.group && ['shape', 'empty', 'audio', 'light'].includes(o.type)) t.push(['u:' + o.id, o.name || UO_TYPE_LABEL[o.type] || o.type]);
+  return t;
+}
+function renderIaActions(ia) {
+  const list = document.getElementById('iac-act-list'); if (!list) return;
+  list.innerHTML = '';
+  const acts = Array.isArray(ia.actions) ? ia.actions : (ia.actions = []);
+  acts.forEach((a, i) => {
+    const row = document.createElement('div'); row.className = 'iac-act-row';
+    const opSel = document.createElement('select'); opSel.className = 'anim-select';
+    opSel.innerHTML = IA_ACT_OPS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    if (!IA_ACT_OPS.some(([v]) => v === a.op)) { const o = document.createElement('option'); o.value = a.op; o.textContent = '(Unity) ' + a.op; opSel.appendChild(o); }
+    opSel.value = a.op;
+    const tgSel = document.createElement('select'); tgSel.className = 'anim-select';
+    const fill = () => {
+      const opts = _iaActTargets(opSel.value);
+      tgSel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${_escOutliner(l)}</option>`).join('');
+      if (a.target && !opts.some(([v]) => v === a.target)) { const o = document.createElement('option'); o.value = a.target; o.textContent = '(Unity) ' + a.target; tgSel.appendChild(o); }
+      tgSel.value = a.target || (opts[0] ? opts[0][0] : '');
+    };
+    fill();
+    const del = document.createElement('button'); del.className = 'ce-prop iac-act-del'; del.innerHTML = SVG_TRASH; del.title = 'Rimuovi azione';
+    opSel.addEventListener('change', () => { a.op = opSel.value; fill(); a.target = tgSel.value; saveInteractables(); markDirty(); });
+    tgSel.addEventListener('change', () => { a.target = tgSel.value; saveInteractables(); markDirty(); });
+    del.addEventListener('click', () => { acts.splice(i, 1); renderIaActions(ia); saveInteractables(); markDirty(); });
+    row.append(opSel, tgSel, del);
+    list.appendChild(row);
+  });
+  if (!acts.length) {
+    const e = document.createElement('div'); e.className = 'sf-hint';
+    e.textContent = 'Nessuna azione. Esempi: mostra/nascondi un oggetto, avvia un audio, riavvia un\'animazione.';
+    list.appendChild(e);
+  }
+}
+// Pannello informativo (titolo + testo) mostrato in play quando l'Interactable ha una descrizione.
+function showIaInfoCard(ia) {
+  let card = document.getElementById('ia-info-card');
+  if (!card) {
+    card = document.createElement('div'); card.id = 'ia-info-card';
+    card.innerHTML = '<button class="iai-x" title="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>'
+      + '<div class="iai-title"></div><div class="iai-body"></div>';
+    document.body.appendChild(card);
+    card.querySelector('.iai-x').addEventListener('click', () => card.classList.remove('open'));
+  }
+  card.querySelector('.iai-title').textContent = ia.text || 'Informazioni';
+  card.querySelector('.iai-body').textContent = ia.desc || '';
+  card.classList.add('open');
+}// Riallinea i campi del pannello "Trigger quest" all'oggetto selezionato.
 function syncTriggerUI(tr) {
   const q = document.getElementById('trc-quest'); if (q) q.innerHTML = questOptions(tr.questId);
   const t = document.getElementById('trc-task'); if (t) t.innerHTML = taskOptions(tr.questId, tr.taskId);
@@ -8330,6 +8450,20 @@ function setupCoordEditor() {
     iacText.addEventListener('input', () => { if (!_selIA) return; _selIA.text = iacText.value; if (currentSpatialIA === _selIA) showInteractPanel(_selIA.text || 'Interagisci'); });
     iacText.addEventListener('change', () => saveInteractables());
   }
+  const iacDesc = document.getElementById('iac-desc');
+  if (iacDesc) {
+    iacDesc.addEventListener('input', () => { if (_selIA) _selIA.desc = iacDesc.value; });
+    iacDesc.addEventListener('change', () => { saveInteractables(); markDirty(); });
+    iacDesc.addEventListener('keydown', e => e.stopPropagation());   // mentre scrivi, WASD non muove la scena
+  }
+  const iacActAdd = document.getElementById('iac-act-add');
+  if (iacActAdd) iacActAdd.addEventListener('click', () => {
+    if (!_selIA) return;
+    const acts = Array.isArray(_selIA.actions) ? _selIA.actions : (_selIA.actions = []);
+    const opts = _iaActTargets('toggle');
+    acts.push({ op: 'toggle', target: opts[0] ? opts[0][0] : '' });
+    renderIaActions(_selIA); saveInteractables(); markDirty();
+  });
   const iacRadius = document.getElementById('iac-radius');
   if (iacRadius) iacRadius.addEventListener('change', () => { if (!_selIA) return; const r = Math.max(0.5, parseFloat(iacRadius.value) || 3); _selIA.radius = r; if (_selIA.group.userData.ring) _selIA.group.userData.ring.scale.setScalar(r); saveInteractables(); });
   const iacAnim = document.getElementById('iac-anim');
@@ -9698,7 +9832,7 @@ function openSpatialMenu(anchorBtn) {
   const menu = document.createElement('div'); menu.id = 'prim-menu';
   const items = [
     { ico: SVG_TELEPORT, label: 'Teleport',     fn: addTeleportInFront },
-    { ico: SVG_HAND,     label: 'Interagibile', fn: addInteractableInFront },
+    { ico: SVG_HAND,     label: 'Interactable', fn: addInteractableInFront },
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
   ];
@@ -10053,7 +10187,7 @@ function rebuildSceneExtras() {
       for (const tp of teleports) appendExtraRow(list, { name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) });
     }
     if (interactables.length) { head('Interagibili', 'interagibili');
-      for (const ia of interactables) appendExtraRow(list, { name: ia.group.userData.gizmoName || `Interagibile ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) });
+      for (const ia of interactables) appendExtraRow(list, { name: ia.group.userData.gizmoName || `Interactable ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) });
     }
     if (questTriggers.length) { head('Trigger quest', 'trigger');
       for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
@@ -10205,7 +10339,7 @@ function rebuildModelsList() {
   const nFeat = teleports.length + interactables.length + questTriggers.length + quests.length;
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
   for (const tp of teleports) after(buildExtraRow({ name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) }));
-  for (const ia of interactables) after(buildExtraRow({ name: ia.group.userData.gizmoName || `Interagibile ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) }));
+  for (const ia of interactables) after(buildExtraRow({ name: ia.group.userData.gizmoName || `Interactable ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) }));
   for (const tr of questTriggers) after(buildExtraRow({ name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) }));
   for (const q of quests) after(buildQuestRow(q));
 
