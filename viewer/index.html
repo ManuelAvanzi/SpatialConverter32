@@ -712,6 +712,13 @@
     #coord-editor .ce-prop.active { background: rgba(74,158,255,.28); border-color: rgba(74,158,255,.5); color: #cfe6ff; }
     #coord-editor .ce-props-label { font-size: .62rem; text-transform: uppercase; letter-spacing: .06em;
       color: #8ea0b8; font-weight: 700; margin-top: 10px; }
+    /* Gerarchia stile Unity: drag&drop per il parenting + rinomina inline */
+    .outliner-row.dragging { opacity: .4; }
+    .outliner-row.drop-hover { outline: 1px dashed #4a9eff; outline-offset: -1px; background: rgba(74,158,255,.14) !important; }
+    .outliner-head.drop-hover, .cat-head.drop-hover { outline: 1px dashed #4a9eff; outline-offset: -1px; background: rgba(74,158,255,.10); }
+    .outliner-row.child-row { border-left: 2px solid rgba(255,255,255,.08); }
+    .rename-input { background: #0d1220; border: 1px solid #4a9eff; color: #e7eaf2; border-radius: 4px;
+      font-size: .78rem; padding: 2px 5px; flex: 1; min-width: 0; font-family: inherit; }
     /* Componente Animazione (modelli con clip) */
     #coord-editor #anim-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
     #coord-editor .anim-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
@@ -2656,6 +2663,7 @@ function togglePreview() {
   }
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
+  for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); }   // icone Empty/Audio: solo in editor
   for (const ia of interactables) applyIaRuntimeVisibility(ia);
   refreshAllTriggerVisibility();
   applyGridVisibility();   // la griglia sparisce in anteprima, ricompare in editor
@@ -4682,8 +4690,8 @@ function toggleUoLock(o) {
 function renderUoPlayList() {
   const body = document.getElementById('uo-list-body'); if (!body) return;
   body.innerHTML = '';
-  // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Le forme stanno in OGGETTI.
-  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape' && o.type !== 'light');
+  // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Forme/Empty/Audio stanno in OGGETTI.
+  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
@@ -4762,6 +4770,8 @@ async function addUserObject(data, opts = {}) {
     else if (o.type === 'model') await buildUoModel(o, opts.fresh);
     else if (o.type === 'shape') buildUoShape(o);
     else if (o.type === 'light') buildUoLight(o);
+    else if (o.type === 'empty') buildUoEmpty(o);
+    else if (o.type === 'audio') await buildUoAudio(o);
     else if (o.type === 'pdf') await buildUoPdf(o);
     else if (o.type === 'youtube') buildUoYoutube(o);
     else if (o.type === 'mp4') await buildUoMp4(o);
@@ -5003,6 +5013,7 @@ async function changeUoPdfPage(o, delta) {
 // ── Rimozione ──
 function removeUserObject(o, silent) {
   const i = userObjects.indexOf(o); if (i === -1) return;
+  if (typeof releaseParentedChildren === 'function') releaseParentedChildren('u:' + o.id);   // i figli tornano alla radice
   userObjects.splice(i, 1);
   if (o.type === 'bg360') { scene.background = _uoPrevBg; if (o._tex) o._tex.dispose(); }
   if (o.group) {
@@ -5011,6 +5022,7 @@ function removeUserObject(o, silent) {
   }
   if (o._yt) stopUoYoutube(o);
   if (o._video) { o._video.pause(); o._video.src = ''; }
+  if (o._audio) { o._audio.pause(); o._audio.src = ''; o._audio = null; }
   if (o.src && o.src.startsWith('idb:') && o.own) uoIdbDel(o.src.slice(4));
   if (_uoSelected === o) { _uoSelected = null; document.getElementById('uo-pill').classList.remove('open'); }
   if (!silent) saveUserObjects();
@@ -5032,7 +5044,7 @@ async function storeUserFile(file) {
   return 'idb:' + key;
 }
 // Soglie oltre le quali avvisare che il file è pesante (in MB)
-const FILE_WARN_MB = { model: 40, glb: 40, image: 8, bg360: 8, pdf: 20, mp4: 60 };
+const FILE_WARN_MB = { model: 40, glb: 40, image: 8, bg360: 8, pdf: 20, mp4: 60, audio: 3 };
 // Ritorna true se si può procedere (sotto soglia o l'utente conferma)
 function confirmHeavyFile(type, file) {
   const limit = FILE_WARN_MB[type] || 25;
@@ -5238,6 +5250,18 @@ function drawUoYtCtrl(o) {
 const _uoTmpP = new THREE.Vector3(), _uoTmpQ = new THREE.Quaternion(), _uoTmpS = new THREE.Vector3();
 function animateUserObjects(t) {
   for (const o of userObjects) {
+    // Audio posizionale: in play suona in loop, volume in base alla distanza dal giocatore
+    if (o._audio) {
+      if (inPlay()) {
+        const d = o.group.getWorldPosition(_uoTmpP).distanceTo(camera.position);
+        const range = (o.extra && o.extra.range) || 12;
+        const prox = Math.max(0, 1 - d / Math.max(1, range));
+        o._audio.volume = Math.max(0, Math.min(1, prox * (typeof _masterVol === 'number' ? _masterVol : 1)));
+        o._audio.muted = (typeof _masterMuted !== 'undefined' && _masterMuted) || prox <= 0;
+        if (prox > 0 && o._audio.paused) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+        else if (prox <= 0 && !o._audio.paused) o._audio.pause();
+      } else if (!o._audio.paused) o._audio.pause();
+    }
     if (o._portalMat) {
       o._portalMat.uniforms.uTime.value = t;
       if (o._portalRing) o._portalRing.rotation.y = t * 1.1;
@@ -5331,7 +5355,7 @@ function hideUoPill() {
   document.getElementById('uo-pill').classList.remove('open');
 }
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
-const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma', light: 'Luce' };
+const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma', light: 'Luce', empty: 'Empty', audio: 'Audio' };
 function renderUserObjectList() {
   const list = document.getElementById('userobj-list'); if (!list) return;
   list.innerHTML = '';
@@ -6951,7 +6975,8 @@ async function loadScene() {
   applyLighting(SCENE_CONFIG.lighting);
 
   // Oggetti del menu + (pubblicati dalla redazione + locali del visitatore)
-  initUserObjects().then(scheduleExtras).catch(e => console.warn('initUserObjects', e));
+  // poi la GERARCHIA salvata (parenting): serve che modelli e oggetti esistano entrambi
+  initUserObjects().then(() => { applyParenting(); scheduleExtras(); }).catch(e => console.warn('initUserObjects', e));
   scheduleExtras();   // costruisce l'outliner con teleport/entrate/interagibili/trigger appena caricati
 
   // Spawn: entrance point piazzato (random se più d'uno), altrimenti vecchio singolo
@@ -7833,6 +7858,7 @@ function updateModelsHeader() {
 // Cancella un modello/personaggio dalla scena con UNDO (Ctrl+Z lo ripristina).
 // Non distrugge oggetto né riga: li stacca soltanto, così l'undo li riaggancia.
 function deleteGltfCharacter(ch) {
+  if (typeof releaseParentedChildren === 'function') releaseParentedChildren('m:' + ch.name);   // i figli tornano alla radice
   const parent = ch.root.parent || scene;
   const idx = gltfCharacters.indexOf(ch);
   if (gizmoTarget === ch.root) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
@@ -8887,6 +8913,8 @@ function buildSceneConfigObject() {
     levelSpawns:   levelSpawns,
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
     wireframes:    gltfCharacters.filter(c => c._wireframe && c.name).map(c => c.name),   // modelli pubblicati in fil di ferro
+    parenting:     SCENE_CONFIG.parenting || {},   // gerarchia figlio→genitore (drag&drop stile Unity)
+    labels:        (() => { const m = {}; for (const c of gltfCharacters) if (c.label && c.label !== c.name) m[c.name] = c.label; return m; })(),   // nomi personalizzati dei modelli
     huds:          SCENE_CONFIG.huds || {},   // posizione/scala degli HUD spostati dall'editor
     hidden:        gltfCharacters.filter(c => c.root && !c.root.visible).map(c => c.name),
     removed:       [..._removedModels],   // modelli cancellati (da non ricaricare)
@@ -9144,7 +9172,9 @@ const SVG_VIDEO = _SVG('<rect x="2" y="5" width="20" height="14" rx="3"/><polygo
 const SVG_PDF = _SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>');
 const SVG_PORTAL = _SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>');
 const SVG_360 = _SVG('<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/>');
-const UO_ICON = t => ({ model: SVG_CUBE, image: SVG_IMG, bg360: SVG_360, youtube: SVG_VIDEO, mp4: SVG_VIDEO, pdf: SVG_PDF, portal: SVG_PORTAL }[t] || SVG_CUBE);
+const SVG_AXES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 12V3M12 12l7 5M12 12l-7 5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
+const SVG_SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+const UO_ICON = t => ({ model: SVG_CUBE, image: SVG_IMG, bg360: SVG_360, youtube: SVG_VIDEO, mp4: SVG_VIDEO, pdf: SVG_PDF, portal: SVG_PORTAL, empty: SVG_AXES, audio: SVG_SPEAKER }[t] || SVG_CUBE);
 const SVG_GRID = _SVG('<rect x="3" y="3" width="18" height="18" rx="1"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>');
 const SVG_FLOOR = _SVG('<path d="M2 16l10-5 10 5-10 5z"/><path d="M2 16v-1.6l10-5 10 5V16"/>');
 const SVG_CHEVRON = _SVG('<polyline points="9 6 15 12 9 18"/>');                         // tendina categoria
@@ -9280,6 +9310,56 @@ function buildUoShape(o) {
   o.group.add(makePrimitiveMesh((o.extra && o.extra.shape) || 'cube', o.extra));
 }
 
+// ── Empty (stile Unity): contenitore senza mesh, utile come genitore di altri oggetti. ──
+// In editor si vede una crocetta assi (X rossa, Y verde, Z blu); in play è invisibile.
+function buildUoEmpty(o) {
+  const icon = new THREE.Group();
+  const bar = (w, h, d, col, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ color: col, toneMapped: false, depthTest: false, transparent: true, opacity: .95 }));
+    m.position.set(x, y, z); m.renderOrder = 900; return m;
+  };
+  const L = 0.44, T = 0.035;
+  icon.add(bar(L, T, T, 0xff5a52, L / 2, 0, 0));
+  icon.add(bar(T, L, T, 0x6ee06e, 0, L / 2, 0));
+  icon.add(bar(T, T, L, 0x5aa2ff, 0, 0, L / 2));
+  const c = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, depthTest: false }));
+  c.renderOrder = 901; icon.add(c);
+  icon.visible = !inPlay();
+  o._icon = icon;
+  o.group.add(icon);
+}
+
+// ── Audio posizionale: altoparlante (icona solo in editor); in play suona in loop
+//    col volume che scala con la distanza (extra.range, default 12 m). ──
+async function buildUoAudio(o) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = 'rgba(16,22,36,.88)'; g.fill();
+  g.strokeStyle = '#7fd4a0'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#fff';
+  g.beginPath(); g.moveTo(36, 52); g.lineTo(54, 52); g.lineTo(72, 36); g.lineTo(72, 92); g.lineTo(54, 76); g.lineTo(36, 76); g.closePath(); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath(); g.arc(76, 64, 15, -0.85, 0.85); g.stroke();
+  g.beginPath(); g.arc(76, 64, 26, -0.85, 0.85); g.stroke();
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+  sp.scale.setScalar(0.55); sp.position.y = 0.5;
+  sp.visible = !inPlay();
+  o._icon = sp; o.group.add(sp);
+  // sfera invisibile per la selezione col click (gli Sprite non si raycastano bene)
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  hit.position.y = 0.5; hit.visible = !inPlay();
+  o._hit = hit; o.group.add(hit);
+  const url = await resolveUoSrc(o.src);
+  if (url) {
+    const a = new Audio(); a.src = url; a.loop = true; a.preload = 'auto';
+    try { a.crossOrigin = 'anonymous'; } catch {}
+    o._audio = a;
+  }
+}
+
 // ── Luci di scena: Point · Spot · Barra neon (user-object 'light', persistite in extra) ──
 const LIGHT_LABEL = { point: 'Point light', spot: 'Spot light', neon: 'Barra neon' };
 const LIGHT_ICON  = { point: SVG_BULB, spot: SVG_SPOTLIGHT, neon: SVG_TUBE };
@@ -9330,7 +9410,8 @@ function applyLightParams(o) {
 async function addLight(kind) {
   const def = Object.assign({}, LIGHT_DEFAULTS[kind] || LIGHT_DEFAULTS.point);
   const p = _spawnPoint(); p[1] = 3;   // un po' in alto
-  await addUserObject({ type: 'light', name: LIGHT_LABEL[kind] || 'Luce', extra: def, pos: p }, { fresh: true, own: false });
+  const o = await addUserObject({ type: 'light', name: LIGHT_LABEL[kind] || 'Luce', extra: def, pos: p }, { fresh: true, own: false });
+  if (o) pushUoAddUndo(o, LIGHT_LABEL[kind] || 'Luce');
 }
 // Menu "+" della categoria ILLUMINAZIONE: aggiunge una luce.
 function openLightMenu(anchorBtn) {
@@ -9413,8 +9494,41 @@ function _spawnPoint() {
 }
 async function addPrimitive(shape) {
   const label = PRIM_LABEL[shape] || 'Forma';
-  await addUserObject({ type: 'shape', name: _uniqueUoName(label), extra: { shape }, pos: _spawnPoint() },
+  const o = await addUserObject({ type: 'shape', name: _uniqueUoName(label), extra: { shape }, pos: _spawnPoint() },
     { fresh: true, own: false });
+  if (o) pushUoAddUndo(o, label);
+}
+// Undo per l'AGGIUNTA di un oggetto (+): Ctrl+Z lo rimuove.
+function pushUoAddUndo(o, label) {
+  undoStack.push(() => {
+    if (userObjects.indexOf(o) === -1) return false;
+    removeUserObject(o);
+    scheduleExtras();
+    showNotification('↩️ ' + (label || 'Oggetto') + ' rimosso');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
+// Empty stile Unity: contenitore vuoto da usare come genitore (trascina altri oggetti sopra la sua riga).
+async function addEmpty() {
+  const o = await addUserObject({ type: 'empty', name: _uniqueUoName('Empty'), pos: _spawnPoint() }, { fresh: true, own: false });
+  if (o) { pushUoAddUndo(o, 'Empty'); showNotification('Empty aggiunto: trascina altri oggetti sulla sua riga per farli diventare figli'); }
+}
+// Audio ambientale: file picker → controllo peso (devono pesare POCO) → upload → oggetto in scena.
+function pickAudioFile() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a';
+  inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (f) addAudioObject(f); });
+  inp.click();
+}
+async function addAudioObject(file) {
+  const mb = file.size / 1048576;
+  if (mb > 10) { alert(`"${file.name}" pesa ${mb.toFixed(1)} MB: troppo per un audio di scena.\n\nGli audio devono pesare POCO (max 10 MB, consigliato sotto i 3): esporta in MP3/OGG a bitrate più basso e riprova.`); return; }
+  if (mb > 3 && !confirm(`"${file.name}" pesa ${mb.toFixed(1)} MB.\n\nGli audio devono pesare poco (consigliato sotto i 3 MB) per non rallentare il caricamento della scena.\n\nCaricarlo comunque?`)) return;
+  showNotification('Carico l\'audio…');
+  const src = await storeUserFile(file);
+  const o = await addUserObject({ type: 'audio', name: _uniqueUoName(file.name.replace(/\.[^.]+$/, '') || 'Audio'), src, extra: { range: 12 }, pos: _spawnPoint() }, { fresh: true, own: false });
+  if (o) { pushUoAddUndo(o, 'Audio'); showNotification('Audio aggiunto: in play suona in loop, più forte da vicino'); }
 }
 // Nome univoco fra gli user-object (evita "Cubo" doppio)
 function _uniqueUoName(base) {
@@ -9427,12 +9541,21 @@ function _uniqueUoName(base) {
 function openPrimitiveMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
-  for (const shape of ['cube', 'sphere', 'torus', 'cone']) {
+  const addRow = (ico, label, fn, hint) => {
     const row = document.createElement('div'); row.className = 'prim-row';
-    row.innerHTML = `<span class="prim-ico">${PRIM_ICON[shape]}</span>${PRIM_LABEL[shape]}`;
-    row.addEventListener('click', () => { closePrimitiveMenu(); addPrimitive(shape); });
+    row.innerHTML = `<span class="prim-ico">${ico}</span>${label}` + (hint ? `<span style="margin-left:auto;opacity:.45;font-size:.62rem;padding-left:8px">${hint}</span>` : '');
+    row.addEventListener('click', () => { closePrimitiveMenu(); fn(); });
     menu.appendChild(row);
-  }
+  };
+  // Modello GLB: stesso flusso del pulsante "Carica contenuti" (upload sul progetto)
+  addRow(SVG_CUBE, 'Modello 3D (.glb)', () => {
+    const up = document.getElementById('btn-upload-model');
+    if (up && up.style.display !== 'none') up.click();
+    else showNotification('Per caricare GLB apri un progetto in modalità editor');
+  });
+  for (const shape of ['cube', 'sphere', 'torus', 'cone']) addRow(PRIM_ICON[shape], PRIM_LABEL[shape], () => addPrimitive(shape));
+  addRow(SVG_AXES, 'Empty (contenitore)', addEmpty);
+  addRow(SVG_SPEAKER, 'Audio…', pickAudioFile, 'file leggero');
   document.body.appendChild(menu);
   const r = anchorBtn.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
@@ -9837,14 +9960,125 @@ function rebuildSceneExtras() {
       for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
     }
   }
-  // Contenuti = user-object media (immagini/video/PDF/portal). Le "forme" stanno in OGGETTI.
-  const uobjs = userObjects.filter(o => o.group && o.type !== 'shape' && o.type !== 'light');
+  // Contenuti = user-object media (immagini/video/PDF/portal). Forme/Empty/Audio stanno in OGGETTI.
+  const uobjs = userObjects.filter(o => o.group && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
   if (uobjs.length) { head('Contenuti', 'contenuti');
     for (const o of uobjs) appendExtraRow(list, { name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
       onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o) });
   }
   applyCatCollapse(list);
   highlightOutliner(gizmoTarget);
+}
+
+// ═══ Parenting stile Unity (drag&drop nell'outliner) ═══
+// Mappa persistita in SCENE_CONFIG.parenting = { childKey: parentKey } con
+// chiavi 'm:<nomeModello>' (GLB di progetto) e 'u:<id>' (forme/empty/audio).
+// Le posizioni salvate sono LOCALI al genitore: al load basta parent.add(child).
+let _dragKey = null;   // riga in trascinamento
+function _resolveHierKey(key) {
+  if (!key) return null;
+  if (key.startsWith('m:')) { const ch = gltfCharacters.find(c => c.name === key.slice(2)); return ch ? ch.root : null; }
+  if (key.startsWith('u:')) { const o = userObjects.find(u => u.id === key.slice(2)); return o && o.group ? o.group : null; }
+  return null;
+}
+function _persistAfterReparent(childKey, obj) {
+  if (!obj) return;
+  if (childKey.startsWith('m:')) saveObjectPosition(childKey.slice(2), obj);   // nuova posa LOCALE del modello
+  else saveUserObjects();
+}
+function reparentByKeys(childKey, parentKey, opts = {}) {
+  const child = _resolveHierKey(childKey); if (!child) return false;
+  const parent = parentKey ? _resolveHierKey(parentKey) : null;
+  if (parentKey && !parent) return false;
+  if (parent === child) return false;
+  if (parent) { let p = parent; while (p) { if (p === child) { showNotification('Non puoi mettere un oggetto dentro un suo discendente'); return false; } p = p.parent; } }
+  const map = SCENE_CONFIG.parenting = SCENE_CONFIG.parenting || {};
+  const prevKey = map[childKey] || null;
+  if ((prevKey || null) === (parentKey || null)) return false;   // già lì
+  const prevLocal = { p: child.position.toArray(), r: [child.rotation.x, child.rotation.y, child.rotation.z], s: child.scale.toArray() };
+  (parent || scene).attach(child);   // attach = conserva la posa nel MONDO
+  if (parentKey) map[childKey] = parentKey; else delete map[childKey];
+  _persistAfterReparent(childKey, child);
+  markDirty(); scheduleExtras();
+  if (!opts.silent) showNotification(parentKey ? 'Agganciato come figlio — Ctrl+Z per annullare' : 'Sganciato dal genitore — Ctrl+Z per annullare');
+  if (!opts.noUndo) {
+    undoStack.push(() => {
+      const c2 = _resolveHierKey(childKey); if (!c2) return false;
+      const par2 = prevKey ? _resolveHierKey(prevKey) : null;
+      (par2 || scene).add(c2);
+      c2.position.fromArray(prevLocal.p); c2.rotation.set(prevLocal.r[0], prevLocal.r[1], prevLocal.r[2]); c2.scale.fromArray(prevLocal.s);
+      if (prevKey) map[childKey] = prevKey; else delete map[childKey];
+      _persistAfterReparent(childKey, c2);
+      markDirty(); scheduleExtras();
+      showNotification('↩️ Gerarchia ripristinata');
+      return true;
+    });
+    if (undoStack.length > 60) undoStack.shift();
+  }
+  return true;
+}
+// Al load: ricrea la gerarchia salvata. add() (non attach) = conserva le pose LOCALI salvate.
+function applyParenting() {
+  const map = SCENE_CONFIG.parenting || {};
+  for (const [ck, pk] of Object.entries(map)) {
+    const c = _resolveHierKey(ck), p = _resolveHierKey(pk);
+    if (c && p && c !== p && c.parent !== p) p.add(c);
+  }
+}
+// Prima di eliminare un genitore: i figli tornano alla radice (mantenendo la posa nel mondo).
+function releaseParentedChildren(key) {
+  const map = SCENE_CONFIG.parenting; if (!map) return;
+  for (const [ck, pk] of Object.entries(map)) {
+    if (pk !== key) continue;
+    const c = _resolveHierKey(ck);
+    if (c) { scene.attach(c); _persistAfterReparent(ck, c); }
+    delete map[ck];
+  }
+  delete map[key];   // e l'oggetto eliminato esce a sua volta dalla mappa
+}
+// Rende una riga dell'outliner trascinabile/bersaglio per il parenting.
+function _wireRowDnd(item, key) {
+  item.draggable = true;
+  item.addEventListener('dragstart', e => { _dragKey = key; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', key); } catch {} item.classList.add('dragging'); });
+  item.addEventListener('dragend', () => { _dragKey = null; item.classList.remove('dragging'); document.querySelectorAll('.drop-hover').forEach(el => el.classList.remove('drop-hover')); });
+  item.addEventListener('dragover', e => { if (_dragKey && _dragKey !== key) { e.preventDefault(); item.classList.add('drop-hover'); } });
+  item.addEventListener('dragleave', () => item.classList.remove('drop-hover'));
+  item.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); item.classList.remove('drop-hover'); if (_dragKey && _dragKey !== key) reparentByKeys(_dragKey, key); });
+}
+// L'header "Oggetti" come bersaglio = sgancia (torna figlio della scena).
+function _wireHeaderDnd(head) {
+  head.addEventListener('dragover', e => { if (_dragKey) { e.preventDefault(); head.classList.add('drop-hover'); } });
+  head.addEventListener('dragleave', () => head.classList.remove('drop-hover'));
+  head.addEventListener('drop', e => { e.preventDefault(); head.classList.remove('drop-hover'); if (_dragKey) reparentByKeys(_dragKey, null); });
+}
+// ═══ Rinomina con doppio clic sul nome (Enter conferma, Esc annulla, Ctrl+Z ripristina) ═══
+function wireRename(item, getName, commit) {
+  const span = item.querySelector('.model-name');
+  if (!span) return;
+  span.title = 'Doppio clic per rinominare';
+  span.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    const old = getName();
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.value = old; inp.className = 'rename-input';
+    span.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const finish = ok => {
+      if (done) return; done = true;
+      const nv = inp.value.trim();
+      inp.replaceWith(span);
+      if (ok && nv && nv !== old) {
+        commit(nv);
+        undoStack.push(() => { commit(old); showNotification('↩️ Nome ripristinato: ' + old); return true; });
+        if (undoStack.length > 60) undoStack.shift();
+      }
+    };
+    // stopPropagation: mentre scrivi, WASD/Canc/spazio non devono agire sulla scena
+    inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+    inp.addEventListener('keyup', ev => ev.stopPropagation());
+    inp.addEventListener('click', ev => ev.stopPropagation());
+    inp.addEventListener('blur', () => finish(true));
+  });
 }
 
 // ── Outliner non-32: ricostruzione completa di #models-list ────────────────
@@ -9884,16 +10118,35 @@ function rebuildModelsList() {
     for (const hud of _huds) after(buildHudRow(hud));
   }
 
-  // 3) OGGETTI = entrance point (fisso) + pavimento + mesh GLB + forme + editabili del bundle custom; header con ＋ (primitive)
-  const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
+  // 3) OGGETTI = entrance point (fisso) + pavimento + mesh GLB + forme/empty/audio + editabili del bundle custom.
+  //    Vista ad ALBERO: i figli (parenting drag&drop) compaiono indentati sotto il genitore.
+  const shapes = userObjects.filter(o => (o.type === 'shape' || o.type === 'empty' || o.type === 'audio') && o.group);
   const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0) + (entrances[0] ? 1 : 0) + _customEditables.length;
   const headObjs = makeCatHead({ label: `Oggetti (${nObjs})`, key: 'objects', onPlus: openPrimitiveMenu });
   _modelsHeaderEl = headObjs;
+  _wireHeaderDnd(headObjs);   // trascina qui una riga per SGANCIARLA dal genitore
   after(headObjs);
   if (entrances[0]) after(buildEntranceObjRow(entrances[0]));
   if (_sceneFloor) after(buildFloorRow());
-  for (const ch of gltfCharacters) after(buildObjectRow(ch));
-  for (const o of shapes) after(buildShapeRow(o));
+  {
+    const entries = [];
+    for (const ch of gltfCharacters) entries.push({ key: 'm:' + ch.name, mk: () => buildObjectRow(ch) });
+    for (const o of shapes) entries.push({ key: 'u:' + o.id, mk: () => buildShapeRow(o) });
+    const pmap = SCENE_CONFIG.parenting || {};
+    const byKey = {}; for (const e of entries) byKey[e.key] = e;
+    const emitted = new Set();
+    const emit = (e, depth) => {
+      if (emitted.has(e.key)) return;   // guardia contro cicli sporchi nella mappa
+      emitted.add(e.key);
+      const it = e.mk();
+      if (depth) { it.style.paddingLeft = (8 + depth * 16) + 'px'; it.classList.add('child-row'); }
+      _wireRowDnd(it, e.key);
+      after(it);
+      for (const c of entries) if (pmap[c.key] === e.key) emit(c, depth + 1);
+    };
+    for (const e of entries) if (!(pmap[e.key] && byKey[pmap[e.key]])) emit(e, 0);
+    for (const e of entries) emit(e, 0);   // eventuali orfani di mappa (genitore sparito): a radice
+  }
   // Oggetti editabili dichiarati dal bundle custom (Fase C/C.2): selezione (gizmo) + Inquadra + elimina
   for (const ed of _customEditables) if (ed.object) after(buildExtraRow({ name: ed.label || ed.kind || 'Oggetto', icon: SVG_CUBE, color: '#9fe8b6', obj: ed.object, onSelect: () => selectGeneric(ed.object, ed.label || ed.kind), onDelete: () => removeCustomEditable(ed.object) }));
 
@@ -9912,10 +10165,17 @@ function buildObjectRow(ch) {
   const visible = ch.root.visible !== false;
   item.innerHTML =
     `<span class="out-ico" style="color:${ch.action ? '#4a9eff' : '#4aff8a'}" title="${ch.action ? 'Modello animato' : 'Mesh statica'}">${icon}</span>`
-    + `<span class="model-name">${_escOutliner(ch.name)}</span>`
+    + `<span class="model-name">${_escOutliner(ch.label || ch.name)}</span>`
     + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectProjectModel(ch); });
+  // Doppio clic sul nome = rinomina (il nome interno resta il file: le posizioni non si perdono)
+  wireRename(item, () => ch.label || ch.name, nv => {
+    ch.label = (nv === ch.name) ? null : nv;
+    SCENE_CONFIG.labels = SCENE_CONFIG.labels || {};
+    if (ch.label) SCENE_CONFIG.labels[ch.name] = ch.label; else delete SCENE_CONFIG.labels[ch.name];
+    markDirty(); scheduleExtras();
+  });
   // ripristino una-tantum di collider/visibilità dalla config (solo modelli base, non forme/cloni)
   if (!ch._restored) {
     ch._restored = true;
@@ -9925,6 +10185,8 @@ function buildObjectRow(ch) {
     }
     // wireframe salvato: per nome, vale per qualsiasi voce (anche cloni) — così in play si vede come pubblicato
     if (!ch._wireframe && (SCENE_CONFIG.wireframes || []).includes(ch.name)) { ch._wireframe = true; applyModelWireframe(ch.root, true); }
+    // nome personalizzato salvato (rinomina): solo etichetta, la chiave resta il nome file
+    if (!ch.label && SCENE_CONFIG.labels && SCENE_CONFIG.labels[ch.name]) ch.label = SCENE_CONFIG.labels[ch.name];
   }
   const vb = item.querySelector('.vis-btn');
   if (!ch.root.visible) vb.classList.add('off');
@@ -9940,12 +10202,17 @@ function buildShapeRow(o) {
   item._obj = o.group;
   item.title = 'Clicca per selezionare nella scena';
   const visible = o.group.visible !== false;
+  // icona per tipo: forma (primitiva), Empty (assi), Audio (altoparlante)
+  const ico = o.type === 'empty' ? { s: SVG_AXES, c: '#e0b34d', t: 'Empty (contenitore)' }
+            : o.type === 'audio' ? { s: SVG_SPEAKER, c: '#7fd4a0', t: 'Audio' }
+            : { s: PRIM_ICON[shape] || SVG_CUBE, c: '#cfd6e0', t: 'Forma' };
   item.innerHTML =
-    `<span class="out-ico" style="color:#cfd6e0" title="Forma">${PRIM_ICON[shape] || SVG_CUBE}</span>`
-    + `<span class="model-name">${_escOutliner(o.name || PRIM_LABEL[shape] || 'Forma')}</span>`
+    `<span class="out-ico" style="color:${ico.c}" title="${ico.t}">${ico.s}</span>`
+    + `<span class="model-name">${_escOutliner(o.name || UO_TYPE_LABEL[o.type] || PRIM_LABEL[shape] || 'Oggetto')}</span>`
     + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectUserObject(o); });
+  wireRename(item, () => o.name || '', nv => { o.name = nv; saveUserObjects(); scheduleExtras(); });
   const vb = item.querySelector('.vis-btn');
   if (!visible) vb.classList.add('off');
   vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
