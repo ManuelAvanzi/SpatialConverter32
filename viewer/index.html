@@ -1437,7 +1437,8 @@
   </div>
   <div id="ce-props-label" class="ce-props-label" style="display:none">Caratteristiche</div>
   <div id="ce-props" class="ce-props" style="display:none">
-    <button id="ce-prop-collider" class="ce-prop" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">Solido</button>
+    <button id="ce-prop-collider" class="ce-prop" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">Mesh collider</button>
+    <button id="ce-prop-wire" class="ce-prop" title="Mostra il modello in fil di ferro (wireframe) — salvato col progetto, si vede anche in play" style="display:none">Wireframe</button>
   </div>
   <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
   <div id="mat-comp" style="display:none">
@@ -7238,7 +7239,7 @@ async function loadManifestAndUpdatePanel(preloadedManifest) {
         const btns = root
           ? `<button class="gizmo-btn"    title="Sposta col gizmo">${SVG_MOVE}</button>`
             + `<button class="confirm-btn" title="Conferma e salva">${SVG_CHECK}</button>`
-            + `<button class="collider-btn" title="Solido: il giocatore ci cammina sopra / non lo attraversa">${SVG_WALL}</button>`
+            + `<button class="collider-btn" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">${SVG_WALL}</button>`
             + `<button class="delete-btn"  title="Nascondi dalla scena">${SVG_EYE}</button>`
           : '';
         item.innerHTML = `${dot}${name}${btns}${info}`;
@@ -7617,6 +7618,22 @@ function persistColliderState(root) {
   else if (!on && i >= 0) ce.solid.splice(i, 1);
 }
 
+// ── Wireframe per-modello: mostra il GLB in fil di ferro. Salvato in scene-config
+//    (lista di nomi `wireframes`) → vale anche in play per chi visita il progetto.
+//    Al primo ON i materiali vengono resi "propri" (clone): i duplicati che
+//    condividono i materiali del GLB originale non devono diventare wireframe anche loro.
+function applyModelWireframe(root, on) {
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    if (on && !o.userData._wfOwnMat) {
+      o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+      o.userData._wfOwnMat = true;
+    }
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) m.wireframe = !!on;
+  });
+}
+
 // ── Materiale (colore / roughness / metalness): editabili custom + forme "+" (userObject 'shape') ──
 function selectedMaterialTarget() {
   const g = gizmoTarget; if (!g) return null;
@@ -7724,6 +7741,12 @@ function refreshInspectorProps() {
   box.style.display = 'flex'; if (lbl) lbl.style.display = 'block';
   const cbtn = document.getElementById('ce-prop-collider');
   if (cbtn) cbtn.classList.toggle('active', colliderRoots.has(colRoot));
+  // Spunta "Wireframe": solo per i modelli GLB (non forme/editabili custom)
+  const wbtn = document.getElementById('ce-prop-wire');
+  if (wbtn) {
+    wbtn.style.display = _inspectorModel ? '' : 'none';
+    wbtn.classList.toggle('active', !!(_inspectorModel && _inspectorModel._wireframe));
+  }
   // Pannello "Animazione": solo per i modelli con una clip
   const ch = _inspectorModel;
   if (animComp) {
@@ -8151,6 +8174,14 @@ function setupCoordEditor() {
     if (!root) return;
     toggleCollider(root, null);
     persistColliderState(root);
+    markDirty(); refreshInspectorProps();
+  });
+  // Spunta "Wireframe" del modello selezionato: applica subito + si salva col progetto (vale in play)
+  document.getElementById('ce-prop-wire').addEventListener('click', () => {
+    const ch = _inspectorModel;
+    if (!ch || !ch.root) return;
+    ch._wireframe = !ch._wireframe;
+    applyModelWireframe(ch.root, ch._wireframe);
     markDirty(); refreshInspectorProps();
   });
   // Pannello "Materiale": colore + ruvidità (roughness) + metallo (metalness). pointerdown=snapshot, input=live, change=undo
@@ -8803,6 +8834,7 @@ function buildSceneConfigObject() {
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
+    wireframes:    gltfCharacters.filter(c => c._wireframe && c.name).map(c => c.name),   // modelli pubblicati in fil di ferro
     huds:          SCENE_CONFIG.huds || {},   // posizione/scala degli HUD spostati dall'editor
     hidden:        gltfCharacters.filter(c => c.root && !c.root.visible).map(c => c.name),
     removed:       [..._removedModels],   // modelli cancellati (da non ricaricare)
@@ -8851,6 +8883,7 @@ function applySceneConfig(cfg) {
   for (const n of (cfg.hidden || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch) setCharacterActive(ch, false); }
   // 5) collider (toggle → guardia per non spegnerlo)
   for (const n of (cfg.colliders || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !colliderRoots.has(ch.root)) { toggleCollider(ch.root, null); nCol++; } }
+  for (const n of (cfg.wireframes || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !ch._wireframe) { ch._wireframe = true; applyModelWireframe(ch.root, true); } }
   // 6) luce
   if (cfg.lighting) applyLighting(cfg.lighting);
   // 7) ambiente (mare)
@@ -9112,6 +9145,7 @@ function appendCharacterRow(ch, list, restoreCollider) {
   // Il collider si attiva dall'Inspector (a destra). Qui ripristino solo lo stato salvato.
   if (restoreCollider && (SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null);
   if (restoreCollider && (SCENE_CONFIG.hidden || []).includes(ch.name)) setCharacterActive(ch, false);   // ripristina lo stato "spento"
+  if (restoreCollider && !ch._wireframe && (SCENE_CONFIG.wireframes || []).includes(ch.name)) { ch._wireframe = true; applyModelWireframe(ch.root, true); }
 
   const vb = item.querySelector('.vis-btn');
   vb.addEventListener('click', e => {
@@ -9837,6 +9871,8 @@ function buildObjectRow(ch) {
       if ((SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null);
       if ((SCENE_CONFIG.hidden || []).includes(ch.name)) setCharacterActive(ch, false);
     }
+    // wireframe salvato: per nome, vale per qualsiasi voce (anche cloni) — così in play si vede come pubblicato
+    if (!ch._wireframe && (SCENE_CONFIG.wireframes || []).includes(ch.name)) { ch._wireframe = true; applyModelWireframe(ch.root, true); }
   }
   const vb = item.querySelector('.vis-btn');
   if (!ch.root.visible) vb.classList.add('off');
