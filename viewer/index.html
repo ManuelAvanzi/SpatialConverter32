@@ -704,7 +704,7 @@
     #coord-editor .ce-title { font-size: .82rem; color: #ffb060; margin-bottom: 9px; font-weight: 600;
       word-break: break-word; }
     /* Caratteristiche dell'oggetto (proxy ai controlli della riga in Gerarchia) */
-    #coord-editor .ce-props { display: flex; gap: 5px; margin-top: 9px; padding-top: 9px;
+    #coord-editor .ce-props { display: flex; flex-direction: column; gap: 5px; margin-top: 9px; padding-top: 9px;
       border-top: 1px solid rgba(255,255,255,.1); }
     #coord-editor .ce-prop { flex: 1; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
       color: #cdd6e2; border-radius: 6px; padding: 5px 4px; cursor: pointer; font-size: .64rem; white-space: nowrap; }
@@ -1321,7 +1321,7 @@
     </div>
     <div class="lp-row">
       <label>Intensità</label>
-      <input type="range" id="lp-sun-int" min="0" max="20" step="0.05" value="1.2" class="lp-slider">
+      <input type="range" id="lp-sun-int" min="0" max="8" step="0.01" value="1.2" class="lp-slider">
       <span id="lp-sun-int-val" class="lp-val">1.20</span>
     </div>
     <div class="lp-row">
@@ -1330,7 +1330,7 @@
     </div>
     <div class="lp-row">
       <label>Elevazione</label>
-      <input type="range" id="lp-sun-elev" min="2" max="90" step="1" value="60" class="lp-slider">
+      <input type="range" id="lp-sun-elev" min="-10" max="90" step="1" value="60" class="lp-slider">
       <span id="lp-sun-elev-val" class="lp-val">60°</span>
     </div>
     <div class="lp-row">
@@ -1338,7 +1338,7 @@
       <input type="range" id="lp-sun-azim" min="0" max="360" step="1" value="45" class="lp-slider">
       <span id="lp-sun-azim-val" class="lp-val">45°</span>
     </div>
-    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina il sole nel pad (o usa Elevazione/Azimut) per muovere luce e ombre dal vivo. Con <b>Cielo realistico</b> il cielo si colora e i materiali riflettono l'atmosfera.</div>
+    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina il sole nel pad (o usa Elevazione/Azimut) per muovere luce e ombre dal vivo. Con <b>Cielo realistico</b> il cielo si colora e i materiali riflettono l'atmosfera. <b>Elevazione sotto 0°</b> = sole tramontato: è notte.</div>
   </div>
 
   <div class="lp-section">
@@ -1353,7 +1353,7 @@
     <div class="lp-section-title">Luce ambiente</div>
     <div class="lp-row">
       <label>Intensità</label>
-      <input type="range" id="lp-amb-int" min="0" max="10" step="0.02" value="0.6" class="lp-slider">
+      <input type="range" id="lp-amb-int" min="0" max="4" step="0.01" value="0.6" class="lp-slider">
       <span id="lp-amb-int-val" class="lp-val">0.60</span>
     </div>
     <div class="lp-row">
@@ -1366,7 +1366,7 @@
     <div class="lp-section-title">Camera</div>
     <div class="lp-row">
       <label>Esposizione</label>
-      <input type="range" id="lp-exposure" min="0" max="5" step="0.02" value="1.2" class="lp-slider">
+      <input type="range" id="lp-exposure" min="0" max="3" step="0.01" value="1.2" class="lp-slider">
       <span id="lp-exposure-val" class="lp-val">1.20</span>
 
       <label>Riflessi (IBL)</label>
@@ -1605,6 +1605,9 @@ let dirLight     = null;   // sole direzionale
 // Cielo atmosferico "Twinmotion": il sole illumina e colora il cielo, le ombre si muovono.
 let _sky = null, _skyOn = false, _skyEnvScene = null, _skyRT = null, _skyEnvTimer = null, _skyPrevBg = null;
 let _lpBg360Tex = null;   // foto 360° (equirettangolare) caricata come sfondo dal pannello Illuminazione
+// Stato della foto 360: url = asset caricato sul progetto (persiste col Salva, vale anche in play).
+// La 360 ha la PRECEDENZA ASSOLUTA su cielo realistico e colore sfondo.
+let _lpBg360State = { url: null, rot: 0, int: 1, blur: 0 };
 const _skyParams = { turbidity: 6, rayleigh: 1.5, mie: 0.005, mieG: 0.8 };
 let _sunElev = 60, _sunAzim = 45;   // direzione del sole (condivisa tra pannello e applyLighting)
 let _sunSprite   = null;   // disco del SOLE visibile in scena (solo editor) — mostra dove punta la luce
@@ -8235,7 +8238,7 @@ function setupLightingPanel() {
   const PRESETS = {
     day:     { bg:'#87ceeb', fogDens:0.008,  fogOn:true,  ambInt:0.60, ambCol:'#ffffff', sunInt:1.2,  sunCol:'#ffffff', elev:60, azim:45,  exp:1.20, sky:{ turbidity:4,  rayleigh:1.4,  mie:0.005, mieG:0.80 } },
     sunset:  { bg:'#ff6e40', fogDens:0.014,  fogOn:true,  ambInt:0.35, ambCol:'#ffb74d', sunInt:1.0,  sunCol:'#ff6f00', elev:8,  azim:270, exp:1.00, sky:{ turbidity:10, rayleigh:2.6,  mie:0.010, mieG:0.86 } },
-    night:   { bg:'#080818', fogDens:0.018,  fogOn:true,  ambInt:0.08, ambCol:'#304080', sunInt:0.20, sunCol:'#b0c4de', elev:3,  azim:180, exp:0.55, sky:{ turbidity:2,  rayleigh:0.6,  mie:0.003, mieG:0.70 } },
+    night:   { bg:'#04060f', fogDens:0.012,  fogOn:true,  ambInt:0.16, ambCol:'#33415e', sunInt:0.10, sunCol:'#aebfdd', elev:-8, azim:180, exp:0.70, sky:{ turbidity:2,  rayleigh:0.4,  mie:0.002, mieG:0.70 } },   // sole SOTTO l'orizzonte: buio vero, luce residua "da luna"
     overcast:{ bg:'#a8b4bc', fogDens:0.022,  fogOn:true,  ambInt:0.95, ambCol:'#ccd4dc', sunInt:0.25, sunCol:'#dce4ec', elev:45, azim:90,  exp:1.00, sky:{ turbidity:14, rayleigh:0.5,  mie:0.020, mieG:0.75 } },
   };
   // "Giorno" è il preset di default. Se l'utente l'ha ridefinito ("Imposta luce attuale come Giorno"), riprendilo.
@@ -8261,7 +8264,7 @@ function setupLightingPanel() {
 
   // Sorgente UNICA per muovere il sole: luce + cielo + sprite + slider + pad restano sincronizzati.
   function setSun(elev, azim) {
-    _sunElev = Math.max(2, Math.min(90, elev));
+    _sunElev = Math.max(-10, Math.min(90, elev));   // sotto 0° il sole è tramontato (notte)
     _sunAzim = ((azim % 360) + 360) % 360;
     updateSunPos(_sunElev, _sunAzim);
     updateSkySun(_sunElev, _sunAzim);
@@ -8276,7 +8279,7 @@ function setupLightingPanel() {
 
   function applyPreset(p) {
     const bgCol = new THREE.Color(p.bg);
-    if (_skyOn) _skyPrevBg = bgCol; else scene.background = bgCol;   // col cielo attivo lo sfondo resta il cielo
+    if (_skyOn) _skyPrevBg = bgCol; else if (!_lpBg360Tex) scene.background = bgCol;   // cielo attivo o foto 360: lo sfondo non si tocca
     scene.fog = p.fogOn ? new THREE.FogExp2(bgCol, p.fogDens) : null;
     ambientLight.intensity = p.ambInt;  ambientLight.color.set(p.ambCol);
     dirLight.intensity     = p.sunInt;  dirLight.color.set(p.sunCol);
@@ -8366,15 +8369,32 @@ function setupLightingPanel() {
           _lpBg360Tex = tex; scene.background = tex;
           scene.backgroundRotation.set(0, THREE.MathUtils.degToRad(+rot.value), 0);
           scene.backgroundIntensity = +intg.value; scene.backgroundBlurriness = +blur.value;
+          Object.assign(_lpBg360State, { rot: +rot.value, int: +intg.value, blur: +blur.value });
+          // PRECEDENZA: la foto 360 spegne il Cielo realistico (tornerà disponibile rimuovendola)
+          if (_skyOn) { setSkyEnabled(false); showNotification('La foto 360° ha la precedenza: Cielo realistico disattivato'); }
           params.style.display = ''; if (typeof markDirty === 'function') markDirty();
           showNotification('Sfondo 360° caricato');
+          // La carico anche sul progetto: così persiste col Salva e la vedono i visitatori in play
+          if (PROJECT_SLUG && EDIT_MODE) {
+            const fd = new FormData(); fd.append('file', f);
+            fetch('/api/projects/' + encodeURIComponent(PROJECT_SLUG) + '/asset', { method: 'POST', body: fd })
+              .then(r => r.ok ? r.json() : null)
+              .then(j => {
+                if (j && j.url) { _lpBg360State.url = j.url; markDirty(); showNotification('Foto 360° salvata col progetto — premi Salva per pubblicarla'); }
+                else showNotification('⚠ Upload della 360° fallito: visibile solo in questa sessione');
+              })
+              .catch(() => showNotification('⚠ Upload della 360° fallito: visibile solo in questa sessione'));
+          } else {
+            _lpBg360State.url = null;   // senza progetto (?dev) resta solo locale
+          }
         }, undefined, () => { URL.revokeObjectURL(url); showNotification('Immagine 360° non valida'); });
       });
-      rot.addEventListener('input', () => { document.getElementById('lp-bg360-rot-val').textContent = rot.value + '°'; if (_lpBg360Tex) { scene.backgroundRotation.set(0, THREE.MathUtils.degToRad(+rot.value), 0); markDirty(); } });
-      intg.addEventListener('input', () => { document.getElementById('lp-bg360-int-val').textContent = (+intg.value).toFixed(2); if (_lpBg360Tex) { scene.backgroundIntensity = +intg.value; markDirty(); } });
-      blur.addEventListener('input', () => { document.getElementById('lp-bg360-blur-val').textContent = (+blur.value).toFixed(2); if (_lpBg360Tex) { scene.backgroundBlurriness = +blur.value; markDirty(); } });
+      rot.addEventListener('input', () => { document.getElementById('lp-bg360-rot-val').textContent = rot.value + '°'; if (_lpBg360Tex) { scene.backgroundRotation.set(0, THREE.MathUtils.degToRad(+rot.value), 0); _lpBg360State.rot = +rot.value; markDirty(); } });
+      intg.addEventListener('input', () => { document.getElementById('lp-bg360-int-val').textContent = (+intg.value).toFixed(2); if (_lpBg360Tex) { scene.backgroundIntensity = +intg.value; _lpBg360State.int = +intg.value; markDirty(); } });
+      blur.addEventListener('input', () => { document.getElementById('lp-bg360-blur-val').textContent = (+blur.value).toFixed(2); if (_lpBg360Tex) { scene.backgroundBlurriness = +blur.value; _lpBg360State.blur = +blur.value; markDirty(); } });
       document.getElementById('lp-bg360-clear').addEventListener('click', () => {
         if (_lpBg360Tex) { _lpBg360Tex.dispose(); _lpBg360Tex = null; }
+        _lpBg360State = { url: null, rot: 0, int: 1, blur: 0 };
         scene.backgroundRotation.set(0, 0, 0); scene.backgroundIntensity = 1; scene.backgroundBlurriness = 0;
         scene.background = new THREE.Color(document.getElementById('lp-bg-color').value || '#87ceeb');
         params.style.display = 'none'; rot.value = 0; intg.value = 1; blur.value = 0;
@@ -8411,7 +8431,7 @@ function setupLightingPanel() {
       const px = (ev.clientX - r.left) / r.width - 0.5;
       const py = (ev.clientY - r.top) / r.height - 0.5;
       const dist = Math.min(0.48, Math.hypot(px, py)) / 0.48;   // 0 (centro) .. 1 (bordo)
-      setSun(90 - dist * 88, Math.atan2(px, -py) * 180 / Math.PI);
+      setSun(90 - dist * 100, Math.atan2(px, -py) * 180 / Math.PI);   // bordo = -10° (sotto l'orizzonte)
       markDirty();
     };
     sunPad.addEventListener('pointerdown', e => { padDrag = true; try { sunPad.setPointerCapture(e.pointerId); } catch {} padTo(e); });
@@ -8704,6 +8724,12 @@ function regenSkyEnv() {
   } catch (e) { console.warn('sky env', e); }
 }
 function setSkyEnabled(on) {
+  // La foto 360° ha la precedenza assoluta: finché è attiva il Cielo realistico non si accende
+  if (on && _lpBg360Tex) {
+    const cb0 = document.getElementById('lp-sky-on'); if (cb0) cb0.checked = false;
+    showNotification('C\'è una foto 360° attiva: ha la precedenza sul cielo. Rimuovila per usare il Cielo realistico.');
+    return;
+  }
   ensureSky();
   if (!_sky) return;
   _skyOn = !!on;
@@ -8718,7 +8744,8 @@ function setSkyEnabled(on) {
   } else {
     if (_skyRT) { _skyRT.dispose(); _skyRT = null; }
     const bgEl = document.getElementById('lp-bg-color');
-    scene.background = _skyPrevBg || new THREE.Color(bgEl ? bgEl.value : '#87ceeb');
+    // Precedenza foto 360: se è attiva, lo sfondo torna a LEI, non al colore
+    scene.background = _lpBg360Tex || _skyPrevBg || new THREE.Color(bgEl ? bgEl.value : '#87ceeb');
     applyEnvBoost(_envBoost);                      // ripristina l'IBL "stanza"
   }
 }
@@ -8726,7 +8753,7 @@ function setSkyEnabled(on) {
 function syncSunPad(elev, azim) {
   const handle = document.getElementById('lp-sun-handle');
   if (!handle) return;
-  const rf = Math.max(0, Math.min(1, (90 - elev) / 88));
+  const rf = Math.max(0, Math.min(1, (90 - elev) / 100));
   const a = azim * Math.PI / 180;
   handle.style.left = (50 + Math.sin(a) * rf * 48) + '%';
   handle.style.top  = (50 - Math.cos(a) * rf * 48) + '%';
@@ -8752,6 +8779,8 @@ function captureLighting() {
     env: +_envBoost.toFixed(2),
     fogDens: scene.fog ? +scene.fog.density.toFixed(4) : null,
     sky: { on: _skyOn, turbidity: +_skyParams.turbidity, rayleigh: +_skyParams.rayleigh, mie: +_skyParams.mie, mieG: +_skyParams.mieG },
+    // Foto 360 di sfondo: persiste solo se caricata sul progetto (url asset). Ha la precedenza su cielo/sfondo.
+    bg360: (_lpBg360Tex && _lpBg360State.url) ? { url: _lpBg360State.url, rot: +_lpBg360State.rot, int: +_lpBg360State.int, blur: +_lpBg360State.blur } : null,
   };
 }
 // Applica un'illuminazione salvata (oggetti + sincronizza i campi del pannello Luce)
@@ -8780,26 +8809,49 @@ function applyLighting(L) {
   let _lEl = null, _lAz = null;
   if (Array.isArray(L.sunPos)) {
     const px = L.sunPos[0], py = L.sunPos[1], pz = L.sunPos[2], r = Math.hypot(px, py, pz) || 1;
-    _lEl = Math.max(2, Math.min(90, Math.asin(py / r) * 180 / Math.PI)); _lAz = (Math.atan2(px, pz) * 180 / Math.PI + 360) % 360;
+    _lEl = Math.max(-10, Math.min(90, Math.asin(py / r) * 180 / Math.PI)); _lAz = (Math.atan2(px, pz) * 180 / Math.PI + 360) % 360;
     _sunElev = _lEl; _sunAzim = _lAz;   // allinea lo stato condiviso (slider/pad ripartono giusti)
     v('lp-sun-elev', Math.round(_lEl)); t('lp-sun-elev-val', Math.round(_lEl) + '°');
     v('lp-sun-azim', Math.round(_lAz)); t('lp-sun-azim-val', Math.round(_lAz) + '°');
     syncSunPad(_lEl, _lAz);
   }
-  // Cielo realistico (Twinmotion): ripristina parametri + stato dal progetto
+  // Cielo realistico (Twinmotion): ripristina parametri + stato dal progetto.
+  // Se il progetto ha una foto 360 salvata, IL CIELO NON SI ACCENDE: la 360 ha la precedenza.
+  const _hasBg360 = !!(L.bg360 && L.bg360.url);
   if (L.sky) {
     if (L.sky.turbidity != null) _skyParams.turbidity = L.sky.turbidity;
     if (L.sky.rayleigh  != null) _skyParams.rayleigh  = L.sky.rayleigh;
     if (L.sky.mie       != null) _skyParams.mie       = L.sky.mie;
     if (L.sky.mieG      != null) _skyParams.mieG      = L.sky.mieG;
-    if (L.sky.on) {
+    if (L.sky.on && !_hasBg360) {
       ensureSky(); applySkyParams();
       if (_lEl != null) updateSkySun(_lEl, _lAz);
       setSkyEnabled(true);
     }
   }
+  if (_hasBg360) applyBg360FromConfig(L.bg360);
 }
-
+// Ricarica la foto 360 salvata col progetto (asset su S3 via /api/asset) e la applica come sfondo.
+// Vale in editor E in play: il visitatore vede la panoramica pubblicata.
+function applyBg360FromConfig(b) {
+  new THREE.TextureLoader().load(b.url, tex => {
+    tex.mapping = THREE.EquirectangularReflectionMapping; tex.colorSpace = THREE.SRGBColorSpace;
+    if (_lpBg360Tex) _lpBg360Tex.dispose();
+    _lpBg360Tex = tex;
+    Object.assign(_lpBg360State, { url: b.url, rot: b.rot || 0, int: (b.int != null ? b.int : 1), blur: b.blur || 0 });
+    if (_skyOn) setSkyEnabled(false);   // precedenza della 360 sul cielo
+    scene.background = tex;
+    scene.backgroundRotation.set(0, THREE.MathUtils.degToRad(_lpBg360State.rot), 0);
+    scene.backgroundIntensity = _lpBg360State.int;
+    scene.backgroundBlurriness = _lpBg360State.blur;
+    // riallinea il pannello Illuminazione (in play gli elementi esistono ma restano nascosti)
+    const set = (id, v, txt) => { const el = document.getElementById(id); if (el) el.value = v; const t = document.getElementById(id + '-val'); if (t) t.textContent = txt; };
+    set('lp-bg360-rot',  _lpBg360State.rot,  Math.round(_lpBg360State.rot) + '°');
+    set('lp-bg360-int',  _lpBg360State.int,  (+_lpBg360State.int).toFixed(2));
+    set('lp-bg360-blur', _lpBg360State.blur, (+_lpBg360State.blur).toFixed(2));
+    const p = document.getElementById('lp-bg360-params'); if (p) p.style.display = '';
+  }, undefined, () => console.warn('Foto 360 del progetto non caricabile:', b.url));
+}
 // Transform ATTUALE di tutti i modelli (pos+rot+scala, formato {p,r,s} come saveObjectPosition)
 function captureLivePositions() {
   const out = {}; const r4 = v => +v.toFixed(4);
@@ -10349,7 +10401,7 @@ function animate(timestamp, frame) {
     const _ss = Math.max(450, camera.far * 0.9);
     if (Math.abs(_sky.scale.x - _ss) > 1) _sky.scale.setScalar(_ss);
   }
-  if (_sunSprite) _sunSprite.visible = !inPlay() && !_skyOn;    // disco del sole: solo in editor e senza cielo realistico
+  if (_sunSprite) _sunSprite.visible = !inPlay() && !_skyOn && _sunElev > 0;    // disco del sole: solo in editor, senza cielo realistico, e sopra l'orizzonte
 
   // OrbitControls (vista aerea)
   if (cameraMode === 'overhead' && orbitControls) {
