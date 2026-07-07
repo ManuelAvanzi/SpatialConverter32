@@ -719,6 +719,9 @@
     .outliner-row.child-row { border-left: 2px solid rgba(255,255,255,.08); }
     .rename-input { background: #0d1220; border: 1px solid #4a9eff; color: #e7eaf2; border-radius: 4px;
       font-size: .78rem; padding: 2px 5px; flex: 1; min-width: 0; font-family: inherit; }
+    .anim-select { flex: 1; min-width: 0; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
+      color: #cdd6e2; border-radius: 6px; padding: 4px 6px; font-size: .72rem; font-family: inherit; }
+    .anim-select option { background: #121624; color: #e7eaf2; }
     /* Componente Animazione (modelli con clip) */
     #coord-editor #anim-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
     #coord-editor .anim-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
@@ -1459,12 +1462,30 @@
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Animazione</div>
     <div class="anim-row">
       <button id="anim-toggle" class="anim-toggle" title="Riproduci / Pausa"></button>
+      <button id="anim-restart" class="anim-toggle" title="Riavvia dall'inizio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
       <span id="anim-state" class="anim-state"></span>
+    </div>
+    <div class="anim-row" id="anim-clip-row" style="display:none">
+      <span class="anim-lbl">Clip</span>
+      <select id="anim-clip" class="anim-select" title="Quale animazione del file riprodurre"></select>
+    </div>
+    <div class="anim-row">
+      <span class="anim-lbl">Loop</span>
+      <select id="anim-loop" class="anim-select" title="Come si ripete l'animazione">
+        <option value="repeat">Ripeti all'infinito</option>
+        <option value="once">Una volta sola</option>
+        <option value="pingpong">Avanti e indietro</option>
+      </select>
     </div>
     <div class="anim-row">
       <span class="anim-lbl">Velocità</span>
       <input id="anim-speed" class="anim-speed" type="range" min="0" max="2" step="0.05" value="1">
       <span id="anim-speed-val" class="anim-val">1×</span>
+    </div>
+    <div class="anim-row">
+      <label style="display:flex;align-items:center;gap:7px;font-size:.72rem;color:#cdd6e2;cursor:pointer">
+        <input type="checkbox" id="anim-auto" checked> Parte da sola in play
+      </label>
     </div>
   </div>
   <!-- Componente Mare (caratteristiche acqua) — visibile solo quando è selezionato il Mare -->
@@ -2664,6 +2685,11 @@ function togglePreview() {
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
   for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); }   // icone Empty/Audio: solo in editor
+  // Animazioni con "Parte da sola in play" spenta: ferme al primo frame in anteprima/play, libere in editor
+  for (const c of gltfCharacters) if (c.action && c._auto === false) {
+    if (inPlay()) { c.action.reset(); c.action.paused = true; }
+    else c.action.paused = false;
+  }
   for (const ia of interactables) applyIaRuntimeVisibility(ia);
   refreshAllTriggerVisibility();
   applyGridVisibility();   // la griglia sparisce in anteprima, ricompare in editor
@@ -7456,7 +7482,10 @@ async function loadGltfCharacters() {
           action = mixer.clipAction(clip);
           action.reset(); action.setLoop(THREE.LoopRepeat); action.play();
         }
-        gltfCharacters.push({ name: charRoot.name, root: charRoot, action });
+        // _mixer/_clips: servono al pannello Animazione (scelta clip, loop…). Con più
+        // personaggi nello stesso file (32) ogni voce tiene SOLO la propria clip.
+        gltfCharacters.push({ name: charRoot.name, root: charRoot, action,
+          _mixer: mixer, _clips: chars.length === 1 ? anims : (clip ? [clip] : []) });
         const p = charRoot.position;
         console.log(`🧍 ${charRoot.name} @ (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})${saved?' [salvata]':''}`);
       });
@@ -7783,8 +7812,43 @@ function refreshInspectorProps() {
       syncAnimToggle(ch);
       const sp = document.getElementById('anim-speed'); const v = ch.action.timeScale ?? 1;
       sp.value = v; document.getElementById('anim-speed-val').textContent = _fmtSpeed(v);
+      // Clip: select popolata con tutte le animazioni del file (visibile solo se più d'una)
+      const clipRow = document.getElementById('anim-clip-row'), clipSel = document.getElementById('anim-clip');
+      if (clipRow && clipSel) {
+        const clips = ch._clips || [];
+        clipRow.style.display = clips.length > 1 ? '' : 'none';
+        if (clips.length > 1) {
+          clipSel.innerHTML = clips.map((c, i) => `<option value="${i}">${_escOutliner(c.name || ('Clip ' + (i + 1)))}</option>`).join('');
+          clipSel.value = String(ch._clipIndex || 0);
+        }
+      }
+      const loopSel = document.getElementById('anim-loop'); if (loopSel) loopSel.value = ch._loop || 'repeat';
+      const autoCb = document.getElementById('anim-auto'); if (autoCb) autoCb.checked = ch._auto !== false;
     } else animComp.style.display = 'none';
   }
+}
+// Cambia la clip riprodotta da un modello (mantiene velocità e stato play/pausa).
+// silent = ripristino dal salvataggio: non marca il progetto come modificato.
+function setModelClip(ch, idx, silent) {
+  if (!ch._mixer || !ch._clips || !ch._clips[idx]) return;
+  const wasPaused = ch.action ? !!ch.action.paused : false;
+  const speed = ch.action ? (ch.action.timeScale ?? 1) : 1;
+  if (ch.action) ch.action.stop();
+  ch.action = ch._mixer.clipAction(ch._clips[idx]);
+  ch._clipIndex = idx;
+  applyModelLoop(ch);
+  ch.action.reset().play();
+  ch.action.timeScale = speed;
+  ch.action.paused = wasPaused;
+  if (!silent) markDirty();
+}
+// Applica la modalità di loop scelta (ripeti / una volta / avanti-indietro).
+function applyModelLoop(ch) {
+  if (!ch.action) return;
+  const m = ch._loop || 'repeat';
+  if (m === 'once') { ch.action.setLoop(THREE.LoopOnce, 1); ch.action.clampWhenFinished = true; }
+  else if (m === 'pingpong') { ch.action.setLoop(THREE.LoopPingPong, Infinity); ch.action.clampWhenFinished = false; }
+  else { ch.action.setLoop(THREE.LoopRepeat, Infinity); ch.action.clampWhenFinished = false; }
 }
 function _fmtSpeed(v) { return (Math.round(v * 100) / 100) + '×'; }
 // Riallinea i campi del pannello "Interagibile" all'oggetto selezionato.
@@ -7901,14 +7965,14 @@ function recreateSavedClone(def) {
   if (def.r) clone.rotation.set(def.r[0], def.r[1], def.r[2]);
   if (def.s) clone.scale.set(def.s[0], def.s[1], def.s[2]);
   (src.root.parent || scene).add(clone);
-  let action = null;
+  let action = null, mixer = null;
   if (src.action) {
     const clip = src.action.getClip();
-    const mixer = new THREE.AnimationMixer(clone);
+    mixer = new THREE.AnimationMixer(clone);
     action = mixer.clipAction(clip); action.reset(); action.setLoop(THREE.LoopRepeat); action.play();
-    animationMixers.push({ mixer, clips: [clip] });
+    animationMixers.push({ mixer, clips: src._clips || [clip] });
   }
-  const copy = { name: def.name, root: clone, action, _cloneOf: def.src };
+  const copy = { name: def.name, root: clone, action, _cloneOf: def.src, _mixer: mixer, _clips: src._clips || (action ? [src.action.getClip()] : []) };
   gltfCharacters.push(copy);
   appendCharacterRow(copy, null, false);
 }
@@ -7975,16 +8039,16 @@ function duplicateGltfCharacter(ch) {
   clone.userData.gizmoName = clone.name;
   clone.position.x += 1;          // piccolo offset per distinguere la copia
   parent.add(clone);
-  let action = null;
+  let action = null, mixer = null;
   if (ch.action) {                // ricrea mixer+clip sul clone così si anima da solo
     const clip = ch.action.getClip();
-    const mixer = new THREE.AnimationMixer(clone);
+    mixer = new THREE.AnimationMixer(clone);
     action = mixer.clipAction(clip);
     action.reset(); action.setLoop(THREE.LoopRepeat); action.play();
-    animationMixers.push({ mixer, clips: [clip] });
+    animationMixers.push({ mixer, clips: ch._clips || [clip] });
   }
   // _cloneOf punta sempre a un modello ORIGINALE (così al reload si ricrea dall'originale)
-  const copy = { name: clone.name, root: clone, action, _cloneOf: ch._cloneOf || ch.name };
+  const copy = { name: clone.name, root: clone, action, _cloneOf: ch._cloneOf || ch.name, _mixer: mixer, _clips: ch._clips || (action ? [ch.action.getClip()] : []) };
   gltfCharacters.push(copy);
   appendCharacterRow(copy, null, false);
   updateModelsHeader();
@@ -8230,6 +8294,34 @@ function setupCoordEditor() {
     const ch = _inspectorModel; if (!ch || !ch.action) return;
     const v = +e.target.value; ch.action.timeScale = v;
     document.getElementById('anim-speed-val').textContent = _fmtSpeed(v);
+    markDirty();   // la velocità ora si salva col progetto
+  });
+  // Riavvia dall'inizio
+  document.getElementById('anim-restart').addEventListener('click', () => {
+    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    ch.action.reset(); ch.action.paused = false;
+    if (!ch.action.isRunning()) ch.action.play();
+    syncAnimToggle(ch);
+  });
+  // Scelta della clip (se il GLB ne ha più d'una)
+  document.getElementById('anim-clip').addEventListener('change', e => {
+    const ch = _inspectorModel; if (!ch) return;
+    setModelClip(ch, +e.target.value);
+    syncAnimToggle(ch);
+  });
+  // Modalità di loop
+  document.getElementById('anim-loop').addEventListener('change', e => {
+    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    ch._loop = e.target.value;
+    applyModelLoop(ch);
+    ch.action.reset().play(); ch.action.paused = false;   // riparte per mostrare subito l'effetto
+    syncAnimToggle(ch); markDirty();
+  });
+  // "Parte da sola in play": se spenta, in play l'animazione resta ferma al primo frame
+  document.getElementById('anim-auto').addEventListener('change', e => {
+    const ch = _inspectorModel; if (!ch) return;
+    ch._auto = e.target.checked;
+    markDirty();
   });
   // Pannello "Teleport" (nell'Inspector): sposta il pad / imposta destinazione / vai al pad
   const tpMovePad = document.getElementById('tp-move-pad');
@@ -8915,6 +9007,19 @@ function buildSceneConfigObject() {
     wireframes:    gltfCharacters.filter(c => c._wireframe && c.name).map(c => c.name),   // modelli pubblicati in fil di ferro
     parenting:     SCENE_CONFIG.parenting || {},   // gerarchia figlio→genitore (drag&drop stile Unity)
     labels:        (() => { const m = {}; for (const c of gltfCharacters) if (c.label && c.label !== c.name) m[c.name] = c.label; return m; })(),   // nomi personalizzati dei modelli
+    animStates:    (() => {   // pannello Animazione: clip scelta, loop, velocità, autoplay (solo valori non-default)
+      const m = {};
+      for (const c of gltfCharacters) {
+        if (!c.action) continue;
+        const st = {};
+        if (c._clipIndex) st.clip = c._clipIndex;
+        if (c._loop && c._loop !== 'repeat') st.loop = c._loop;
+        const ts = c.action.timeScale ?? 1; if (ts !== 1) st.speed = +ts.toFixed(2);
+        if (c._auto === false) st.auto = false;
+        if (Object.keys(st).length) m[c.name] = st;
+      }
+      return m;
+    })(),
     huds:          SCENE_CONFIG.huds || {},   // posizione/scala degli HUD spostati dall'editor
     hidden:        gltfCharacters.filter(c => c.root && !c.root.visible).map(c => c.name),
     removed:       [..._removedModels],   // modelli cancellati (da non ricaricare)
@@ -9133,14 +9238,14 @@ async function loadOneProjectModel(file) {
   fixTransparentMaterials(gltf.scene);
   applySavedToObject(gltf.scene, fileName);
   const anims = gltf.animations || [];
-  let action = null;
+  let action = null, mixer = null;
   if (anims.length) {
-    const mixer = new THREE.AnimationMixer(gltf.scene);
+    mixer = new THREE.AnimationMixer(gltf.scene);
     action = mixer.clipAction(anims[0]);
     action.reset(); action.setLoop(THREE.LoopRepeat); action.play();
     animationMixers.push({ mixer, clips: anims });
   }
-  gltfCharacters.push({ name: fileName, root: gltf.scene, action });
+  gltfCharacters.push({ name: fileName, root: gltf.scene, action, _mixer: mixer, _clips: anims });
   scene.add(gltf.scene);
   addCharactersToPanel();   // rigenera la lista (include il nuovo)
 }
@@ -10187,6 +10292,18 @@ function buildObjectRow(ch) {
     if (!ch._wireframe && (SCENE_CONFIG.wireframes || []).includes(ch.name)) { ch._wireframe = true; applyModelWireframe(ch.root, true); }
     // nome personalizzato salvato (rinomina): solo etichetta, la chiave resta il nome file
     if (!ch.label && SCENE_CONFIG.labels && SCENE_CONFIG.labels[ch.name]) ch.label = SCENE_CONFIG.labels[ch.name];
+    // stato Animazione salvato: clip scelta, loop, velocità, autoplay (vale anche in play)
+    const ast = (SCENE_CONFIG.animStates || {})[ch.name];
+    if (ast && ch.action) {
+      if (ast.loop) ch._loop = ast.loop;
+      if (ast.clip != null && ch._clips && ch._clips[ast.clip]) setModelClip(ch, ast.clip, true);
+      else applyModelLoop(ch);
+      if (ast.speed != null) ch.action.timeScale = ast.speed;
+      if (ast.auto === false) {
+        ch._auto = false;
+        if (inPlay()) { ch.action.reset(); ch.action.paused = true; }   // in play resta ferma al primo frame
+      }
+    }
   }
   const vb = item.querySelector('.vis-btn');
   if (!ch.root.visible) vb.classList.add('off');
