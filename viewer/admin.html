@@ -150,17 +150,26 @@
   .card .actions.last .btn.red { padding:7px 12px; }
   .empty { color:var(--muted); text-align:center; padding:50px; grid-column:1/-1; }
 
-  /* Vista ELENCO (righe orizzontali): thumb a sinistra, info al centro, azioni a destra */
+  /* Vista ELENCO (righe orizzontali): pallino stato, thumb, info, azioni in fila */
   .grid.list { display:flex; flex-direction:column; }
-  .grid.list .card { flex-direction:row; align-items:center; gap:18px; padding:14px 16px; flex-wrap:wrap; }
+  .grid.list .card { flex-direction:row; align-items:center; gap:16px; padding:14px 16px; flex-wrap:wrap; }
   .grid.list .card:hover { transform:none; }
   .grid.list .card .thumb { width:200px; min-width:200px; height:104px; margin:0; border-radius:10px; }
-  .grid.list .card .acts { margin-top:0; min-width:300px; }
+  .grid.list .card .acts { margin-top:0; flex-direction:row; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  .grid.list .card .actions { display:flex; }
   .grid.list .card .actions.first { border-top:none; padding-top:0; }
+  /* Stato come pallino a inizio riga (il badge testuale resta solo in griglia) */
+  .card .stdot { display:none; }
+  .grid.list .card .stdot { display:block; width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .grid.list .card .stdot.published { background:var(--green); box-shadow:0 0 0 4px var(--green-soft); }
+  .grid.list .card .stdot.draft { background:var(--amber); box-shadow:0 0 0 4px var(--amber-soft); }
+  .grid.list .card .status { display:none; }
   @media (max-width: 760px) {
     .grid.list .card { flex-direction:column; align-items:stretch; }
     .grid.list .card .thumb { width:100%; min-width:0; }
-    .grid.list .card .acts { min-width:0; }
+    .grid.list .card .stdot { display:none; }
+    .grid.list .card .status { display:inline-flex; }
+    .grid.list .card .acts { justify-content:flex-start; }
   }
   .cover-edit { display:flex; gap:10px; align-items:flex-start; }
   .cover-prev { width:96px; height:54px; border-radius:7px; background:var(--thumb-bg) center/cover no-repeat;
@@ -393,7 +402,8 @@ function render() {
       ? `<div class="thumb" style="background-image:url('${p.cover.replace(/'/g, '%27')}')"></div>`
       : `<div class="thumb ph">${I.box}</div>`;
     const ev = '/?project=';   // Fase D: TUTTI i progetti (anche i custom) si aprono nell'editor standard (index.html)
-    card.innerHTML = coverHtml
+    card.innerHTML = `<span class="stdot ${p.status}" title="${p.status === 'published' ? 'Pubblicato' : 'Bozza'}"></span>`
+      + coverHtml
       + `<div class="info">`
       +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}</div></div>`
       +     `<span class="status ${p.status}">${p.status === 'published' ? 'Pubblicato' : 'Bozza'}</span></div>`
@@ -402,7 +412,7 @@ function render() {
       + `<div class="acts">`
       +   `<div class="actions first">`
       +     `<a class="btn sm accent" href="${ev}${encodeURIComponent(p.slug)}&edit">${I.pencil} Editor</a>`
-      +     `<a class="btn sm" href="${ev}${encodeURIComponent(p.slug)}" target="_blank">${I.play} Play</a>`
+      +     `<a class="btn sm green" href="${ev}${encodeURIComponent(p.slug)}" target="_blank">${I.play} Play</a>`
       +   `</div>`
       +   `<div class="actions mid">`
       +     `<button class="btn sm" data-a="dup">${I.copy} Duplica</button>`
