@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MetaReality — Redazione</title>
 <script>
-  // Tema prima del paint (niente flash): salvato, altrimenti preferenza di sistema
+  // Tema prima del paint (niente flash): salvato, altrimenti SCURO di default
   document.documentElement.dataset.theme =
-    localStorage.getItem('sc-admin-theme') ||
-    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    localStorage.getItem('sc-admin-theme') || 'dark';
 </script>
 <style>
   :root {
@@ -344,7 +343,7 @@ $('#viewGridBtn').innerHTML = I.grid;
 $('#viewListBtn').innerHTML = I.list;
 $('#viewGridBtn').onclick = () => applyView('grid');
 $('#viewListBtn').onclick = () => applyView('list');
-applyView(localStorage.getItem('sc-admin-view') || 'grid');
+applyView(localStorage.getItem('sc-admin-view') || 'list');
 
 /* Caricamento progetti custom (.zip dell'SDK): spostato NELL'EDITOR (Impostazioni → "Carica progetto custom").
    La dashboard non crea più progetti custom: si crea un progetto con "Nuovo progetto" e poi si carica lo .zip
