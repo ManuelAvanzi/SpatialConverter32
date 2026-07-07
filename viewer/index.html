@@ -2472,6 +2472,8 @@ function addEntrance(posArr, yaw, radius, id, save) {
   group.rotation.y = yaw;
   group.userData.gizmoName = `Entrance ${id}`;
   scene.add(group);
+  if (save) settleEntranceOnGround(group);             // creato dall'utente → appoggialo subito al suolo
+  group.userData.lastGoodPos = group.position.clone();
 
   const ep = { id, group, yaw, radius, row: null };
   entrances.push(ep);
@@ -2480,7 +2482,31 @@ function addEntrance(posArr, yaw, radius, id, save) {
   return ep;
 }
 
+// L'entrance point sta SOLO su una superficie solida (pavimento/oggetto con collider):
+// si appoggia al suolo che ha sotto; se sotto non c'è nulla torna all'ultima posizione valida.
+function settleEntranceOnGround(group) {
+  const targets = collidableMeshes.filter(m => m.visible !== false);
+  if (targets.length) {
+    colRaycaster.near = 0; colRaycaster.far = 1e4;
+    colRaycaster.set(new THREE.Vector3(group.position.x, group.position.y + 2, group.position.z), _downVec);
+    const hits = colRaycaster.intersectObjects(targets, true);
+    if (hits.length) {
+      group.position.y = hits[0].point.y;
+      group.userData.lastGoodPos = group.position.clone();
+      return true;
+    }
+  }
+  if (group.userData.lastGoodPos) {
+    group.position.copy(group.userData.lastGoodPos);
+    if (gizmoTarget === group) try { updateCoordEditorFields(group); } catch {}
+    showNotification("L'entrance point va appoggiato su un pavimento o un oggetto solido");
+    return false;
+  }
+  return true;   // nessun collider in scena e nessuna posizione precedente: lascialo dov'è
+}
 function removeEntrance(ep) {
+  // Ogni progetto ha SEMPRE un entrance point: l'ultimo rimasto non si elimina, si sposta soltanto
+  if (entrances.length <= 1) { showNotification("L'entrance point non si può eliminare: si può solo spostare"); return; }
   if (gizmoTarget === ep.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
   const idx = entrances.indexOf(ep);
   scene.remove(ep.group);                  // NON dispose: serve per l'undo
@@ -2528,8 +2554,7 @@ function addEntranceRow(ep) {
     + `<button class="gizmo-btn"   title="Sposta la posizione">✥</button>`
     + `<button class="face-btn"    title="Direzione = dove sto guardando ora">⟳</button>`
     + `<input  class="ep-radius" type="number" min="0.3" step="0.5" value="${ep.radius}" title="Raggio area">`
-    + `<button class="confirm-btn" title="Salva">✓</button>`
-    + `<button class="delete-btn"  title="Rimuovi">🗑</button>`;
+    + `<button class="confirm-btn" title="Salva">✓</button>`;
 
   item.querySelector('.goto-btn').addEventListener('click', e => {
     e.stopPropagation();
@@ -2570,7 +2595,7 @@ function addEntranceRow(ep) {
     showNotification(`💾 Entrance ${ep.id} salvato`);
   });
 
-  item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); removeEntrance(ep); });
+  // Niente cestino: l'entrance point è fisso (ogni progetto ne ha sempre uno), si sposta soltanto.
 
   list.appendChild(item);
   ep.row = item;
@@ -3766,7 +3791,7 @@ function persistGizmoTarget(obj) {
   if (obj.userData.isSea) { _seaParams.level = +obj.position.y.toFixed(2); _seaParams.posX = +obj.position.x.toFixed(2); _seaParams.posZ = +obj.position.z.toFixed(2); if (typeof syncSeaUI === 'function') syncSeaUI(); return; }   // il Mare salva livello+posizione in environmentParams
   if (obj.userData.isUserObject)       { saveUserObjects();    return; }
   if (obj.userData.isTeleportPart)     { saveTeleports();      return; }
-  if (obj.userData.isEntrancePart)     { saveEntrances();      return; }
+  if (obj.userData.isEntrancePart)     { settleEntranceOnGround(obj); saveEntrances(); return; }   // solo su superfici solide
   if (obj.userData.isInteractablePart) { saveInteractables();  return; }
   if (obj.userData.isQuestTriggerPart) { saveQuestTriggers();  return; }
   if (obj.userData.gizmoName) saveObjectPosition(obj.userData.gizmoName, obj);
@@ -6897,6 +6922,13 @@ async function loadScene() {
 
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
+  // Entrance point di DEFAULT: ogni progetto ne ha sempre uno visibile in editor.
+  // Se il progetto non lo ha, nasce nel punto esatto in cui il play farebbe già comparire il visitatore.
+  if (EDIT_MODE && !entrances.length) {
+    const c = defaultSceneSpawn();
+    addEntrance([c.x, c.y, c.z], 0, 1.5, null, false);
+    saveEntrances();
+  }
 
   // Ricrea gli interactable salvati (dopo i personaggi → animazioni disponibili nel select)
   for (const sd of loadSavedInteractables()) {
@@ -9509,6 +9541,20 @@ function deleteFloor() {
   renderFundamentals();   // ricostruisce l'outliner: la riga sparisce dalla lista OGGETTI
   showNotification('Pavimento eliminato — ora si può cadere nel vuoto.');
 }
+// Riga dell'entrance point nella lista OGGETTI: FISSO (niente cestino né occhio), solo selezione/spostamento.
+function buildEntranceObjRow(ep) {
+  const item = document.createElement('div');
+  item.className = 'model-item char-panel-row outliner-row';
+  item._obj = ep.group;
+  item.dataset.guide = 'entrance';
+  item.title = 'Punto in cui compare chi entra — si può spostare, non eliminare';
+  item.innerHTML =
+    `<span class="out-ico" style="color:#4aff8a">${SVG_ENTRANCE}</span>`
+    + `<span class="model-name">Entrance point</span>`
+    + `<span style="font-size:.62rem;color:#6b7c94;padding-right:6px" title="Sempre presente nel progetto">fisso</span>`;
+  item.addEventListener('click', e => { if (e.target.closest('button')) return; selectGeneric(ep.group, 'Entrance point'); });
+  return item;
+}
 // Riga del pavimento nella lista OGGETTI: occhio (mostra/nascondi) + cestino (elimina), come ogni oggetto.
 function buildFloorRow() {
   const item = document.createElement('div');
@@ -9724,10 +9770,8 @@ function rebuildModelsList() {
   let ref = document.getElementById('models-legend');
   const after = el => { if (ref) ref.after(el); else list.appendChild(el); ref = el; };
 
-  // 1) Fondamentali (sempre in cima, fuori dalle tendine)
-  const ep = entrances[0];
-  if (ep) after(makeBaseRow({ name: ep.group.userData.gizmoName || "Punto d'ingresso", icon: SVG_ENTRANCE, color: '#4aff8a', obj: ep.group, guide: 'entrance', onClick: () => selectGeneric(ep.group) }));
-  // (La griglia non è più in lista: si gestisce dalle Impostazioni. Il pavimento è in OGGETTI.)
+  // 1) (L'entrance point ora vive nella sezione OGGETTI, sopra il Pavimento.
+  //     La griglia non è più in lista: si gestisce dalle Impostazioni.)
 
   // 2) Ambiente — categoria SEMPRE presente con "+" (per ora aggiunge il Mare); riga Mare se l'acqua c'è.
   after(makeCatHead({ label: 'Ambiente', key: 'ambiente', onPlus: openAmbienteMenu }));
@@ -9754,12 +9798,13 @@ function rebuildModelsList() {
     for (const hud of _huds) after(buildHudRow(hud));
   }
 
-  // 3) OGGETTI = pavimento + mesh GLB + forme + editabili del bundle custom; header con ＋ (primitive)
+  // 3) OGGETTI = entrance point (fisso) + pavimento + mesh GLB + forme + editabili del bundle custom; header con ＋ (primitive)
   const shapes = userObjects.filter(o => o.type === 'shape' && o.group);
-  const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0) + _customEditables.length;
+  const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0) + (entrances[0] ? 1 : 0) + _customEditables.length;
   const headObjs = makeCatHead({ label: `Oggetti (${nObjs})`, key: 'objects', onPlus: openPrimitiveMenu });
   _modelsHeaderEl = headObjs;
   after(headObjs);
+  if (entrances[0]) after(buildEntranceObjRow(entrances[0]));
   if (_sceneFloor) after(buildFloorRow());
   for (const ch of gltfCharacters) after(buildObjectRow(ch));
   for (const o of shapes) after(buildShapeRow(o));
