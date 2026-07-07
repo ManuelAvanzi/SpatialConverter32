@@ -1818,6 +1818,9 @@ async function loadSceneConfig() {
         SCENE_CONFIG = CURRENT_PROJECT.sceneConfig || { version: 1 };
         document.title = `${CURRENT_PROJECT.name} — MetaReality`;
         { const pt = document.getElementById('proj-title'); if (pt) pt.textContent = CURRENT_PROJECT.name || ''; }   // titolo in alto a sinistra
+      } else if (!EDIT_MODE && (r.status === 403 || r.status === 404)) {
+        // Visitatore su progetto privato (bozza) o link morto: schermata cortese al posto della scena vuota
+        showProjectUnavailable(r.status);
       }
     } catch {}
     return SCENE_CONFIG;   // se non accessibile (bozza/404) → scena vuota, NON i contenuti del 32
@@ -1828,6 +1831,25 @@ async function loadSceneConfig() {
     if (r.ok) SCENE_CONFIG = await r.json();
   } catch {}
   return SCENE_CONFIG;
+}
+
+// Schermata "progetto non disponibile" (bozza riservata o link inesistente):
+// copre tutto, il visitatore non vede né scena né strumenti.
+function showProjectUnavailable(status) {
+  const d = document.createElement('div');
+  d.id = 'proj-unavailable';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b0e16;color:#e7eaf2;' +
+    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
+    'font-family:Inter,\'Segoe UI\',system-ui,sans-serif;text-align:center;padding:24px';
+  const msg = status === 403
+    ? 'Questo progetto è privato: chi lo ha creato non lo ha ancora pubblicato.'
+    : 'Questo link non corrisponde a nessun progetto: potrebbe essere stato eliminato.';
+  d.innerHTML =
+    '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#8e96ab" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
+    '<div style="font-size:1.25rem;font-weight:700">Progetto non disponibile</div>' +
+    '<div style="font-size:.92rem;color:#8e96ab;max-width:420px">' + msg + '</div>' +
+    '<div style="margin-top:18px;font-size:1rem;font-weight:800">Meta<span style="color:#f97316">Reality</span></div>';
+  document.body.appendChild(d);
 }
 
 // Base degli asset 3D pesanti: cartella locale viewer/models in dev,
