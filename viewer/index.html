@@ -10765,7 +10765,7 @@ function ensureIaSprite() {
   return _iaSprite;
 }
 function setIaSpriteText(text, desc) {
-  const key = text + ' ' + (desc || '');
+  const key = text + '|' + (desc || '');
   if (key === _iaSpriteText) return;
   _iaSpriteText = key;
   const sp = ensureIaSprite();
