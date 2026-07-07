@@ -1560,18 +1560,24 @@
     <textarea id="iac-desc" rows="3" placeholder="Spiega perché interagire: compare insieme al pulsante quando il visitatore si avvicina" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
     <div class="lp-row"><label>Raggio (m)</label><input type="number" id="iac-radius" min="0.5" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="lp-row"><label>Animazione</label><select id="iac-anim" class="ia-anim" style="flex:1;min-width:0"></select></div>
+    <div class="lp-row"><label>Quest</label><select id="iac-quest" style="flex:1;min-width:0" title="Opzionale: interagendo si completa una task della quest"></select></div>
+    <div class="lp-row"><label>Task</label><select id="iac-task" style="flex:1;min-width:0" title="La task che viene spuntata all'interazione"></select></div>
     <button class="ce-prop" id="iac-state" style="margin-top:6px" title="Stato all'avvio: se SPENTO, lo accende un'azione">Acceso all'avvio</button>
     <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Azioni all'interazione</span></div>
     <div id="iac-act-list"></div>
     <button class="ce-prop" id="iac-act-add" style="margin-top:4px" title="Aggiungi un'azione: mostra/nascondi un oggetto, avvia un audio…">＋ Aggiungi azione</button>
   </div>
-  <!-- Componente Trigger quest — visibile quando è selezionato un trigger -->
+  <!-- Componente Trigger — zona: quando l'avatar ci entra, fa accadere qualcosa -->
   <div id="trigger-comp" style="display:none">
-    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Trigger quest</div>
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Trigger</div>
+    <div class="lp-row"><label>Raggio (m)</label><input type="number" id="trc-radius" min="0.5" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
+    <div class="set-row" style="cursor:default;margin-top:8px;padding-bottom:2px"><span style="flex:1">Azioni all'ingresso</span></div>
+    <div id="trc-act-list"></div>
+    <button class="ce-prop" id="trc-act-add" style="margin-top:4px" title="Aggiungi un'azione: mostra/nascondi un oggetto, avvia un audio…">＋ Aggiungi azione</button>
+    <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Quest (opzionale)</span></div>
     <div class="lp-row"><label>Quest</label><select id="trc-quest" style="flex:1;min-width:0"></select></div>
     <div class="lp-row"><label>Task</label><select id="trc-task" style="flex:1;min-width:0"></select></div>
-    <div class="lp-row"><label>Raggio</label><input type="number" id="trc-radius" min="0.5" step="0.5" style="flex:0 0 70px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"><span class="lp-val" style="opacity:.5">m</span></div>
-    <div class="sf-hint" style="margin-top:6px">Quando il visitatore entra nel raggio, completa la task scelta della quest.</div>
+    <div class="sf-hint" style="margin-top:6px">Quando l'avatar entra nella zona, partono le azioni (a ogni ingresso) e si completa l'eventuale task della quest.</div>
   </div>
   <!-- Componente Quest — visibile quando è selezionata una quest (no Transform: la quest non ha posizione 3D) -->
   <div id="quest-comp" style="display:none">
@@ -2162,7 +2168,7 @@ function buildSpatialPalette() {
       featureCardHTML('teleport',     '🌀', 'Teleport', 'Sali sul cilindro → ti sposti')
     // (Entrance Point rimosso dalla palette: è un oggetto fisso in OGGETTI, sempre presente)
     + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
-    + featureCardHTML('trigger',      '⚡', 'Trigger Quest', 'Entra nella zona → spunta una task')
+    + featureCardHTML('trigger',      '⚡', 'Trigger', 'Entra nella zona → fa accadere qualcosa')
     + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare');
 
   pal.querySelectorAll('.spatial-feature').forEach(feat => {
@@ -3070,7 +3076,8 @@ function saveQuestProgress() {
 }
 function questTriggerDefArray() {
   return questTriggers.map(t => ({ questId: t.questId, taskId: t.taskId, name: t.name,
-    pos: t.group.position.toArray().map(v => +v.toFixed(3)), radius: +(t.radius || QUEST_TRIGGER_R).toFixed(2) }));
+    pos: t.group.position.toArray().map(v => +v.toFixed(3)), radius: +(t.radius || QUEST_TRIGGER_R).toFixed(2),
+    ...(Array.isArray(t.actions) && t.actions.length ? { actions: t.actions } : {}) }));
 }
 function saveQuestTriggers() { scheduleExtras(); localStorage.setItem(QUEST_TRIG_KEY, JSON.stringify(questTriggerDefArray())); }
 function loadQuestTriggerDefs() {
@@ -3088,8 +3095,10 @@ function loadQuests() {
   }
   // zone-trigger delle task (oggetti gizmo-movable)
   clearQuestTriggers();
-  for (const t of loadQuestTriggerDefs())
-    addQuestTrigger([t.pos[0], t.pos[1] || 0, t.pos[2]], t.questId, t.taskId, t.radius || QUEST_TRIGGER_R, null, false, t.name);
+  for (const t of loadQuestTriggerDefs()) {
+    const tr = addQuestTrigger([t.pos[0], t.pos[1] || 0, t.pos[2]], t.questId, t.taskId, t.radius || QUEST_TRIGGER_R, null, false, t.name);
+    if (Array.isArray(t.actions)) tr.actions = t.actions;   // azioni all'ingresso (editor)
+  }
   renderQuestPanel();
   renderQuestVrPanel();
   renderQuestEditorList();
@@ -3118,7 +3127,7 @@ function addQuestTrigger(posArr, questId, taskId, radius, id, save, name) {
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
   group.userData.gizmoName = `Trigger ${id}`;
   scene.add(group);
-  const tr = { id, questId: questId || 0, taskId: taskId || 0, name: name || '', radius, group, entered: false, row: null };
+  const tr = { id, questId: questId || 0, taskId: taskId || 0, name: name || '', radius, group, entered: false, actions: [], row: null };
   group.userData.qtr = tr; group.userData.hit.userData.qtr = tr;
   questTriggers.push(tr);
   addQuestTriggerRow(tr);
@@ -3302,13 +3311,21 @@ function checkQuestTriggers() {
       if (u.bolt) u.bolt.visible = near;
       if (u.hit) u.hit.visible = near;
     }
-    if (!tr.taskId) continue;                                          // trigger non ancora assegnato
-    const q = questById(tr.questId);
-    if (q && q.done.has(tr.taskId)) { tr.entered = true; continue; }   // già fatta
+    // Trigger generico: task quest OPZIONALE + azioni a ogni ingresso (riarmo all'uscita)
+    const hasTask = !!tr.taskId;
+    const hasActs = Array.isArray(tr.actions) && tr.actions.length > 0;
+    if (!hasTask && !hasActs) continue;                                // trigger non ancora configurato
+    const q = hasTask ? questById(tr.questId) : null;
+    const taskDone = hasTask && !!(q && q.done.has(tr.taskId));
+    if (taskDone && !hasActs) { tr.entered = true; continue; }         // solo-task già fatta: nulla da fare
     const p = tr.group.position;
     const dx = pw.x - p.x, dz = pw.z - p.z, dy = pw.y - p.y;
     const inside = (dx * dx + dz * dz + dy * dy) < tr.radius * tr.radius;
-    if (inside && !tr.entered) { tr.entered = true; completeTask(tr.questId, tr.taskId); }
+    if (inside && !tr.entered) {
+      tr.entered = true;
+      if (hasTask && !taskDone) completeTask(tr.questId, tr.taskId);
+      if (hasActs && inPlay()) execActions(tr.actions);                // le azioni valgono in play/anteprima
+    }
     else if (!inside) tr.entered = false;
   }
 }
@@ -5775,10 +5792,14 @@ async function init() {
       isDragging = false;
       return;
     }
-    // PLAY/ANTEPRIMA: clic sull'icona ⚡ di una zona-trigger → completa la task
+    // PLAY/ANTEPRIMA: clic sull'icona ⚡ di una zona-trigger → come entrarci (task + azioni)
     if (inPlay() && !dragMoved && e.target === renderer.domElement) {
       const qtr = pickQuestTrigger(e.clientX, e.clientY);
-      if (qtr && qtr.taskId) { completeTask(qtr.questId, qtr.taskId); isDragging = false; return; }
+      if (qtr && (qtr.taskId || (Array.isArray(qtr.actions) && qtr.actions.length))) {
+        if (qtr.taskId) completeTask(qtr.questId, qtr.taskId);
+        if (Array.isArray(qtr.actions) && qtr.actions.length) execActions(qtr.actions);
+        isDragging = false; return;
+      }
       const ia = pickInteractableSprite(e.clientX, e.clientY);   // clic sull'icona ⊙ → interagisci
       if (ia) { triggerSpatialIA(ia); isDragging = false; return; }
       // Oggetti utente: PDF/video/bolla/pill
@@ -7906,6 +7927,10 @@ function syncIaUI(ia) {
   const r = document.getElementById('iac-radius'); if (r) r.value = ia.radius;
   const a = document.getElementById('iac-anim'); if (a) a.innerHTML = animOptions(ia.anim);
   const s = document.getElementById('iac-state'); if (s) { const on = ia.enabled !== false; s.textContent = on ? 'Acceso all\'avvio' : 'Spento all\'avvio'; s.classList.toggle('active', on); }
+  // Quest collegata (opzionale): interagendo si completa la task scelta
+  const ql = ia.taskLink || null;
+  const qs = document.getElementById('iac-quest'); if (qs) qs.innerHTML = questOptions(ql ? ql.questId : 0);
+  const ts = document.getElementById('iac-task'); if (ts) ts.innerHTML = taskOptions(ql ? ql.questId : 0, ql ? ql.taskId : 0);
   renderIaActions(ia);
 }
 // ── Editor delle AZIONI dell'Interactable: cosa succede quando il visitatore interagisce ──
@@ -7926,10 +7951,13 @@ function _iaActTargets(op) {
   for (const o of userObjects) if (o.group && ['shape', 'empty', 'audio', 'light'].includes(o.type)) t.push(['u:' + o.id, o.name || UO_TYPE_LABEL[o.type] || o.type]);
   return t;
 }
-function renderIaActions(ia) {
-  const list = document.getElementById('iac-act-list'); if (!list) return;
+// Editor generico della lista azioni: usato dall'Interactable e dal Trigger.
+// holder = oggetto con .actions[]; onSave = persistenza specifica del tipo.
+function renderActionList(listId, holder, onSave) {
+  const list = document.getElementById(listId); if (!list) return;
   list.innerHTML = '';
-  const acts = Array.isArray(ia.actions) ? ia.actions : (ia.actions = []);
+  const acts = Array.isArray(holder.actions) ? holder.actions : (holder.actions = []);
+  const rerender = () => renderActionList(listId, holder, onSave);
   acts.forEach((a, i) => {
     const row = document.createElement('div'); row.className = 'iac-act-row';
     const opSel = document.createElement('select'); opSel.className = 'anim-select iac-op';
@@ -7945,9 +7973,9 @@ function renderIaActions(ia) {
     };
     fill();
     const del = document.createElement('button'); del.className = 'ce-prop iac-act-del'; del.innerHTML = SVG_TRASH; del.title = 'Rimuovi azione';
-    opSel.addEventListener('change', () => { a.op = opSel.value; fill(); a.target = tgSel.value; saveInteractables(); markDirty(); });
-    tgSel.addEventListener('change', () => { a.target = tgSel.value; saveInteractables(); markDirty(); });
-    del.addEventListener('click', () => { acts.splice(i, 1); renderIaActions(ia); saveInteractables(); markDirty(); });
+    opSel.addEventListener('change', () => { a.op = opSel.value; fill(); a.target = tgSel.value; onSave(); });
+    tgSel.addEventListener('change', () => { a.target = tgSel.value; onSave(); });
+    del.addEventListener('click', () => { acts.splice(i, 1); rerender(); onSave(); });
     row.append(opSel, del, tgSel);   // riga 1: cosa fa + cestino · riga 2: su quale oggetto
     list.appendChild(row);
   });
@@ -7957,12 +7985,14 @@ function renderIaActions(ia) {
     list.appendChild(e);
   }
 }
-// (Il testo descrittivo dell'Interactable compare nella PILL insieme al pulsante,
+function renderIaActions(ia) { renderActionList('iac-act-list', ia, () => { saveInteractables(); markDirty(); }); }
+function renderTrActions(tr) { renderActionList('trc-act-list', tr, () => { saveQuestTriggers(); markDirty(); }); }// (Il testo descrittivo dell'Interactable compare nella PILL insieme al pulsante,
 //  prima dell'interazione: vedi showInteractPanel/setIaSpriteText.)// Riallinea i campi del pannello "Trigger quest" all'oggetto selezionato.
 function syncTriggerUI(tr) {
   const q = document.getElementById('trc-quest'); if (q) q.innerHTML = questOptions(tr.questId);
   const t = document.getElementById('trc-task'); if (t) t.innerHTML = taskOptions(tr.questId, tr.taskId);
   const r = document.getElementById('trc-radius'); if (r) r.value = tr.radius;
+  renderTrActions(tr);
 }
 // Riallinea il pulsante play/pausa e l'etichetta di stato del pannello "Animazione".
 function syncAnimToggle(ch) {
@@ -8454,6 +8484,21 @@ function setupCoordEditor() {
   if (iacAnim) iacAnim.addEventListener('change', () => { if (_selIA) { _selIA.anim = iacAnim.value; saveInteractables(); } });
   const iacState = document.getElementById('iac-state');
   if (iacState) iacState.addEventListener('click', () => { if (!_selIA) return; _selIA.enabled = _selIA.enabled === false ? true : false; _selIA.on = _selIA.enabled; applyIaRuntimeVisibility(_selIA); syncIaUI(_selIA); saveInteractables(); });
+  // Quest collegata all'Interactable: interagendo completa la task (come il Trigger)
+  const iacQuest = document.getElementById('iac-quest');
+  if (iacQuest) iacQuest.addEventListener('change', () => {
+    if (!_selIA) return;
+    const qid = +iacQuest.value || 0;
+    _selIA.taskLink = qid ? { questId: qid, taskId: 0 } : null;
+    const ts = document.getElementById('iac-task'); if (ts) ts.innerHTML = taskOptions(qid, 0);
+    saveInteractables(); markDirty();
+  });
+  const iacTask = document.getElementById('iac-task');
+  if (iacTask) iacTask.addEventListener('change', () => {
+    if (!_selIA || !_selIA.taskLink) return;
+    _selIA.taskLink.taskId = +iacTask.value || 0;
+    saveInteractables(); markDirty();
+  });
   // Pannello "Trigger quest" (nell'Inspector): quest / task / raggio
   const trcQuest = document.getElementById('trc-quest');
   if (trcQuest) trcQuest.addEventListener('change', () => { if (!_selTrigger) return; _selTrigger.questId = +trcQuest.value || 0; _selTrigger.taskId = 0; const t = document.getElementById('trc-task'); if (t) t.innerHTML = taskOptions(_selTrigger.questId, 0); saveQuestTriggers(); updateTriggerVisibility(_selTrigger); });
@@ -8461,6 +8506,15 @@ function setupCoordEditor() {
   if (trcTask) trcTask.addEventListener('change', () => { if (!_selTrigger) return; _selTrigger.taskId = +trcTask.value || 0; const q = questById(_selTrigger.questId); const t = q && q.tasks.find(x => x.id === _selTrigger.taskId); _selTrigger.name = t ? t.name : ''; saveQuestTriggers(); updateTriggerVisibility(_selTrigger); });
   const trcRadius = document.getElementById('trc-radius');
   if (trcRadius) trcRadius.addEventListener('input', () => { if (!_selTrigger) return; const r = Math.max(0.5, parseFloat(trcRadius.value) || QUEST_TRIGGER_R); _selTrigger.radius = r; if (_selTrigger.group.userData.ring) _selTrigger.group.userData.ring.scale.setScalar(r); saveQuestTriggers(); });
+  // Azioni del Trigger: partono quando l'avatar entra nella zona
+  const trcActAdd = document.getElementById('trc-act-add');
+  if (trcActAdd) trcActAdd.addEventListener('click', () => {
+    if (!_selTrigger) return;
+    const acts = Array.isArray(_selTrigger.actions) ? _selTrigger.actions : (_selTrigger.actions = []);
+    const opts = _iaActTargets('toggle');
+    acts.push({ op: 'toggle', target: opts[0] ? opts[0][0] : '' });
+    renderTrActions(_selTrigger); saveQuestTriggers(); markDirty();
+  });
 }
 
 // ─── Pannello Illuminazione ───────────────────────────────────────────────────
@@ -10173,7 +10227,7 @@ function rebuildSceneExtras() {
     if (interactables.length) { head('Interagibili', 'interagibili');
       for (const ia of interactables) appendExtraRow(list, { name: ia.group.userData.gizmoName || `Interactable ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) });
     }
-    if (questTriggers.length) { head('Trigger quest', 'trigger');
+    if (questTriggers.length) { head('Trigger', 'trigger');
       for (const tr of questTriggers) appendExtraRow(list, { name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) });
     }
   }
@@ -10695,9 +10749,13 @@ function onVRInteract(e) {
     // Oggetti utente: frecce PDF, controlli video MP4, bolle — puntabili col raggio
     const up = pickUserObjectFromController(ctrl);
     if (up && interactUserObject(up.o, up.hit, true)) return;
-    // Poi: il raggio colpisce una ⚡ zona-trigger? → completa la task
+    // Poi: il raggio colpisce una ⚡ zona-trigger? → come entrarci (task + azioni)
     const qtr = pickQuestTriggerFromController(ctrl);
-    if (qtr) { completeTask(qtr.questId, qtr.taskId); return; }
+    if (qtr) {
+      if (qtr.taskId) completeTask(qtr.questId, qtr.taskId);
+      if (Array.isArray(qtr.actions) && qtr.actions.length) execActions(qtr.actions);
+      return;
+    }
   }
   if (currentSpatialIA) { triggerSpatialIA(currentSpatialIA); return; }
   if (currentInteractable) triggerInteractable(currentInteractable);
