@@ -79,10 +79,15 @@
       background: rgba(0,0,0,.72); backdrop-filter: blur(10px);
       border: 1px solid rgba(255,255,255,.15);
       border-radius: 999px; padding: 10px 14px 10px 20px;
-      color: #fff; display: flex; align-items: center; gap: 12px;
+      color: #fff; display: flex; flex-direction: column; gap: 7px;
       opacity: 0; transition: opacity .2s ease, transform .2s ease;
       pointer-events: auto; cursor: pointer; z-index: 20; max-width: 70vw;
     }
+    #interact-panel .ia-prompt-main { display: flex; align-items: center; gap: 12px; }
+    /* Col testo descrittivo la pill diventa una scheda: titolo+[F] sopra, spiegazione sotto */
+    #interact-panel.with-desc { border-radius: 16px; max-width: min(440px, 82vw); padding: 12px 16px; }
+    .ia-prompt-desc { font-size: .82rem; font-weight: 400; color: rgba(255,255,255,.85);
+      line-height: 1.45; white-space: pre-wrap; max-height: 30vh; overflow: auto; text-align: left; }
     #interact-panel.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
     #interact-panel:hover { background: rgba(25,25,25,.85); }
     .ia-prompt-text { font-size: 1rem; font-weight: 600; white-space: nowrap;
@@ -722,24 +727,15 @@
     .anim-select { flex: 1; min-width: 0; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
       color: #cdd6e2; border-radius: 6px; padding: 4px 6px; font-size: .72rem; font-family: inherit; }
     .anim-select option { background: #121624; color: #e7eaf2; }
-    /* Editor azioni dell'Interactable (righe: cosa fa + su cosa + cestino) */
-    .iac-act-row { display: flex; gap: 5px; margin-bottom: 5px; align-items: center; }
-    .iac-act-row select { flex: 1; min-width: 0; }
+    /* Editor azioni dell'Interactable: schedina a due righe (cosa fa + cestino / su quale oggetto) */
+    .iac-act-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; align-items: center;
+      background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 8px; padding: 6px; }
+    .iac-act-row .iac-op { flex: 1 1 auto; min-width: 0; }
+    .iac-act-row .iac-tg { flex: 1 1 100%; min-width: 0; }
     .iac-act-row .iac-act-del { flex: 0 0 auto; padding: 4px 6px; }
     .iac-act-row .iac-act-del svg { width: 12px; height: 12px; display: block; }
-    /* Pannello informativo dell'Interactable (titolo + testo) mostrato all'interazione in play */
-    #ia-info-card { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(12px);
-      width: min(480px, 92vw); background: rgba(10,14,24,.94); border: 1px solid rgba(255,255,255,.14);
-      border-radius: 14px; padding: 16px 18px 14px; color: #e8edf5; z-index: 60; opacity: 0;
-      pointer-events: none; transition: opacity .22s, transform .22s; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
-    #ia-info-card.open { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
-    #ia-info-card .iai-title { font-weight: 700; font-size: 1rem; margin-bottom: 6px; padding-right: 28px; }
-    #ia-info-card .iai-body { font-size: .85rem; line-height: 1.5; color: #c6d0de; white-space: pre-wrap;
-      max-height: 38vh; overflow: auto; }
-    #ia-info-card .iai-x { position: absolute; top: 8px; right: 8px; background: none; border: none;
-      color: #8ea0b8; cursor: pointer; padding: 4px; }
-    #ia-info-card .iai-x:hover { color: #fff; }
-    #ia-info-card .iai-x svg { width: 15px; height: 15px; display: block; }
+    /* L'Inspector non deve MAI scorrere in orizzontale */
+    #coord-editor { overflow-x: hidden; }
     /* Componente Animazione (modelli con clip) */
     #coord-editor #anim-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
     #coord-editor .anim-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
@@ -1079,8 +1075,11 @@
 <!-- UI -->
 <div id="crosshair"></div>
 <div id="interact-panel" title="Interagisci">
-  <span class="ia-prompt-text" id="interact-label"></span>
-  <span class="ia-prompt-key">F</span>
+  <div class="ia-prompt-main">
+    <span class="ia-prompt-text" id="interact-label"></span>
+    <span class="ia-prompt-key">F</span>
+  </div>
+  <div class="ia-prompt-desc" id="interact-desc" style="display:none"></div>
 </div>
 <div id="notification"></div>
 <div id="place-banner"></div>
@@ -1557,9 +1556,9 @@
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interactable</div>
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo (pill di interazione)</span></div>
     <input type="text" id="iac-text" placeholder="Es. Applica le misure preventive" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
-    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo (pannello all'interazione, opzionale)</span></div>
-    <textarea id="iac-desc" rows="3" placeholder="Se lo scrivi, interagendo si apre un pannello con titolo e questo testo" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
-    <div class="lp-row"><label>Raggio</label><input type="number" id="iac-radius" min="0.5" step="0.5" style="flex:0 0 70px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"><span class="lp-val" style="opacity:.5">m</span></div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo (sotto il titolo, opzionale)</span></div>
+    <textarea id="iac-desc" rows="3" placeholder="Spiega perché interagire: compare insieme al pulsante quando il visitatore si avvicina" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
+    <div class="lp-row"><label>Raggio (m)</label><input type="number" id="iac-radius" min="0.5" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="lp-row"><label>Animazione</label><select id="iac-anim" class="ia-anim" style="flex:1;min-width:0"></select></div>
     <button class="ce-prop" id="iac-state" style="margin-top:6px" title="Stato all'avvio: se SPENTO, lo accende un'azione">Acceso all'avvio</button>
     <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Azioni all'interazione</span></div>
@@ -2701,7 +2700,6 @@ function togglePreview() {
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
   for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); if (!inPlay()) o._triggered = false; }   // icone Empty/Audio: solo in editor; reset audio triggerati
-  { const ic = document.getElementById('ia-info-card'); if (ic) ic.classList.remove('open'); }   // chiudi il pannello info Interactable
   // Animazioni con "Parte da sola in play" spenta: ferme al primo frame in anteprima/play, libere in editor
   for (const c of gltfCharacters) if (c.action && c._auto === false) {
     if (inPlay()) { c.action.reset(); c.action.paused = true; }
@@ -3836,11 +3834,9 @@ function triggerSpatialIA(ia) {
   if (ia.anim) playInteractableAnim(ia.anim);
   pulseInteractableSprite(ia.group.userData.sprite);   // l'anello lampeggia azzurro (niente popup)
   if (ia.taskLink) completeTask(ia.taskLink.questId, ia.taskLink.taskId);  // spunta la task collegata
-  // Macchina a stati: in play esegue le azioni (accende/spegne oggetti, audio, animazioni)
-  if (inPlay()) {
-    execInteractableActions(ia);
-    if (ia.desc) showIaInfoCard(ia);   // titolo + testo in un pannello
-  }
+  // Macchina a stati: in play esegue le azioni (accende/spegne oggetti, audio, animazioni).
+  // (Il testo descrittivo NON compare qui: sta già nella pill, insieme al pulsante.)
+  if (inPlay()) execInteractableActions(ia);
   else if (Array.isArray(ia.actions) && ia.actions.length) showNotification('⚙ ' + ia.actions.length + ' azioni (attive in play)');
 }
 
@@ -7936,11 +7932,11 @@ function renderIaActions(ia) {
   const acts = Array.isArray(ia.actions) ? ia.actions : (ia.actions = []);
   acts.forEach((a, i) => {
     const row = document.createElement('div'); row.className = 'iac-act-row';
-    const opSel = document.createElement('select'); opSel.className = 'anim-select';
+    const opSel = document.createElement('select'); opSel.className = 'anim-select iac-op';
     opSel.innerHTML = IA_ACT_OPS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     if (!IA_ACT_OPS.some(([v]) => v === a.op)) { const o = document.createElement('option'); o.value = a.op; o.textContent = '(Unity) ' + a.op; opSel.appendChild(o); }
     opSel.value = a.op;
-    const tgSel = document.createElement('select'); tgSel.className = 'anim-select';
+    const tgSel = document.createElement('select'); tgSel.className = 'anim-select iac-tg';
     const fill = () => {
       const opts = _iaActTargets(opSel.value);
       tgSel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${_escOutliner(l)}</option>`).join('');
@@ -7952,7 +7948,7 @@ function renderIaActions(ia) {
     opSel.addEventListener('change', () => { a.op = opSel.value; fill(); a.target = tgSel.value; saveInteractables(); markDirty(); });
     tgSel.addEventListener('change', () => { a.target = tgSel.value; saveInteractables(); markDirty(); });
     del.addEventListener('click', () => { acts.splice(i, 1); renderIaActions(ia); saveInteractables(); markDirty(); });
-    row.append(opSel, tgSel, del);
+    row.append(opSel, del, tgSel);   // riga 1: cosa fa + cestino · riga 2: su quale oggetto
     list.appendChild(row);
   });
   if (!acts.length) {
@@ -7961,20 +7957,8 @@ function renderIaActions(ia) {
     list.appendChild(e);
   }
 }
-// Pannello informativo (titolo + testo) mostrato in play quando l'Interactable ha una descrizione.
-function showIaInfoCard(ia) {
-  let card = document.getElementById('ia-info-card');
-  if (!card) {
-    card = document.createElement('div'); card.id = 'ia-info-card';
-    card.innerHTML = '<button class="iai-x" title="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>'
-      + '<div class="iai-title"></div><div class="iai-body"></div>';
-    document.body.appendChild(card);
-    card.querySelector('.iai-x').addEventListener('click', () => card.classList.remove('open'));
-  }
-  card.querySelector('.iai-title').textContent = ia.text || 'Informazioni';
-  card.querySelector('.iai-body').textContent = ia.desc || '';
-  card.classList.add('open');
-}// Riallinea i campi del pannello "Trigger quest" all'oggetto selezionato.
+// (Il testo descrittivo dell'Interactable compare nella PILL insieme al pulsante,
+//  prima dell'interazione: vedi showInteractPanel/setIaSpriteText.)// Riallinea i campi del pannello "Trigger quest" all'oggetto selezionato.
 function syncTriggerUI(tr) {
   const q = document.getElementById('trc-quest'); if (q) q.innerHTML = questOptions(tr.questId);
   const t = document.getElementById('trc-task'); if (t) t.innerHTML = taskOptions(tr.questId, tr.taskId);
@@ -8447,12 +8431,12 @@ function setupCoordEditor() {
   // Pannello "Interagibile" (nell'Inspector): testo / raggio / animazione / stato
   const iacText = document.getElementById('iac-text');
   if (iacText) {
-    iacText.addEventListener('input', () => { if (!_selIA) return; _selIA.text = iacText.value; if (currentSpatialIA === _selIA) showInteractPanel(_selIA.text || 'Interagisci'); });
+    iacText.addEventListener('input', () => { if (!_selIA) return; _selIA.text = iacText.value; if (currentSpatialIA === _selIA) showInteractPanel(_selIA.text || 'Interagisci', _selIA.desc || ''); });
     iacText.addEventListener('change', () => saveInteractables());
   }
   const iacDesc = document.getElementById('iac-desc');
   if (iacDesc) {
-    iacDesc.addEventListener('input', () => { if (_selIA) _selIA.desc = iacDesc.value; });
+    iacDesc.addEventListener('input', () => { if (!_selIA) return; _selIA.desc = iacDesc.value; if (currentSpatialIA === _selIA) showInteractPanel(_selIA.text || 'Interagisci', _selIA.desc || ''); });
     iacDesc.addEventListener('change', () => { saveInteractables(); markDirty(); });
     iacDesc.addEventListener('keydown', e => e.stopPropagation());   // mentre scrivi, WASD non muove la scena
   }
@@ -10751,9 +10735,13 @@ function playAnimation(clipName) {
 }
 
 // ─── UI helpers ───────────────────────────────────────────────────────────
-function showInteractPanel(text) {
+function showInteractPanel(text, desc) {
   const panel = document.getElementById('interact-panel');
   document.getElementById('interact-label').textContent = text;
+  // il testo descrittivo compare INSIEME al pulsante: è il "perché dovresti interagire"
+  const d = document.getElementById('interact-desc');
+  if (d) { d.textContent = desc || ''; d.style.display = desc ? '' : 'none'; }
+  panel.classList.toggle('with-desc', !!desc);
   panel.classList.add('visible');
 }
 function hideInteractPanel() {
@@ -10776,37 +10764,60 @@ function ensureIaSprite() {
   scene.add(_iaSprite);
   return _iaSprite;
 }
-function setIaSpriteText(text) {
-  if (text === _iaSpriteText) return;
-  _iaSpriteText = text;
+function setIaSpriteText(text, desc) {
+  const key = text + ' ' + (desc || '');
+  if (key === _iaSpriteText) return;
+  _iaSpriteText = key;
   const sp = ensureIaSprite();
   const hint = '▶ premi il grilletto';
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const FS = 46;
+  const FS = 46, DS = FS * 0.58;
+  // il testo descrittivo va a capo: max ~4 righe nel cartello 3D
+  const wrap = (s, font, maxW, maxLines) => {
+    ctx.font = font;
+    const words = String(s).replace(/\s+/g, ' ').trim().split(' ');
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; if (lines.length === maxLines) break; }
+      else cur = t;
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    else if (lines.length === maxLines) lines[maxLines - 1] += '…';
+    return lines;
+  };
   ctx.font = `bold ${FS}px 'Segoe UI', sans-serif`;
   const tw = ctx.measureText(text).width;
   ctx.font = `${FS * 0.6}px 'Segoe UI', sans-serif`;
   const hw = ctx.measureText(hint).width;
-  const w = Math.ceil(Math.max(tw, hw) + 64), h = 168;
+  const maxW = Math.min(920, Math.max(tw, hw, desc ? 620 : 0));
+  const descLines = desc ? wrap(desc, `${DS}px 'Segoe UI', sans-serif`, maxW, 4) : [];
+  const w = Math.ceil(maxW + 72);
+  const h = 168 + descLines.length * (DS + 10);
   c.width = w; c.height = h;
   ctx.fillStyle = 'rgba(0,0,0,0.8)'; _roundRect(ctx, 0, 0, w, h, 44); ctx.fill();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let y = 60;
   ctx.fillStyle = '#fff'; ctx.font = `bold ${FS}px 'Segoe UI', sans-serif`;
-  ctx.fillText(text, w / 2, h * 0.38);
+  ctx.fillText(text, w / 2, y);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = `${DS}px 'Segoe UI', sans-serif`;
+  for (const ln of descLines) { y += DS + 10; ctx.fillText(ln, w / 2, y); }
   ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.font = `${FS * 0.6}px 'Segoe UI', sans-serif`;
-  ctx.fillText(hint, w / 2, h * 0.72);
+  ctx.fillText(hint, w / 2, h - 46);
   sp.material.map.image = c; sp.material.map.needsUpdate = true;
-  sp.scale.set((w / h) * 0.6, 0.6, 1);
+  const scaleH = 0.6 * (h / 168);
+  sp.scale.set((w / h) * scaleH, scaleH, 1);
 }
 function showIaPrompt(ia) {
   if (renderer.xr.isPresenting) {
-    setIaSpriteText(ia.text || 'Interagisci');
+    setIaSpriteText(ia.text || 'Interagisci', ia.desc || '');
     _iaSprite.position.copy(ia.group.position); _iaSprite.position.y += 2.2;
     _iaSprite.visible = true;
     hideInteractPanel();
   } else {
-    showInteractPanel(ia.text || 'Interagisci');
+    showInteractPanel(ia.text || 'Interagisci', ia.desc || '');
     if (_iaSprite) _iaSprite.visible = false;
   }
 }
