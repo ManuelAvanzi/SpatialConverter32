@@ -589,14 +589,26 @@
     /* Asterisco "modifiche non salvate" sul pulsante Salva */
     #save-star { display: none; color: #ffd400; font-weight: 800; font-size: .95rem; line-height: 1; margin-left: 1px; }
     .tool-btn.save.has-changes #save-star { display: inline; }
-    /* ── Modalità Anteprima: la UI di editing si oscura ma resta visibile ── */
+    /* ── Modalità Anteprima: la UI di editing si oscura ma resta visibile ──
+       (Salva e il ＋ restano ATTIVI: il flusso è costruire in editor → ▶ →
+        aggiungere i dettagli col ＋ → Salva, senza uscire dall'anteprima.) */
     body.preview-mode #btn-levels,
     body.preview-mode #btn-models, body.preview-mode #btn-entrance, body.preview-mode #btn-audio,
-    body.preview-mode #btn-save-top, body.preview-mode #btn-exit-editor,
-    body.preview-mode #models-panel, body.preview-mode #add-fab, body.preview-mode #add-menu,
+    body.preview-mode #btn-exit-editor,
+    body.preview-mode #models-panel,
     body.preview-mode #coord-editor, body.preview-mode #scene-vitals {
       opacity: .35; pointer-events: none; transition: opacity .2s;
     }
+    /* Il ＋ (contenuti) NON esiste nell'editor puro: è roba da play/anteprima.
+       Prima si costruisce il mondo, poi col ▶ ci si entra e si aggiungono i dettagli. */
+    body:not(.play-mode):not(.preview-mode) #add-fab,
+    body:not(.play-mode):not(.preview-mode) #add-menu,
+    body:not(.play-mode):not(.preview-mode) #uo-list-btn,
+    body:not(.play-mode):not(.preview-mode) #uo-list { display: none !important; }
+    /* In anteprima il ＋ e la lista ≡ si posizionano come in play (bordo destro) */
+    body.preview-mode #add-fab, body.preview-mode #add-menu { right: 12px; }
+    body.preview-mode #uo-list-btn { top: 56px; right: 64px; }
+    body.preview-mode #uo-list { top: 106px; right: 64px; }
     /* (lo stato acceso/spento di Play e Stop è gestito inline da updatePreviewButtons) */
     /* Anteprima è un concetto da editor: in play vero non esiste */
     body.play-mode #btn-preview { display: none; }
@@ -4903,7 +4915,7 @@ async function addUserObject(data, opts = {}) {
   if (opts.fresh) saveUserObjects();
   if (EDIT_MODE) renderUserObjectList();
   // appena aggiunto → gizmo subito pronto (editor: selezione piena; play: pill)
-  if (opts.fresh) { if (EDIT_MODE) selectUserObject(o); else showUoPill(o); }
+  if (opts.fresh) { if (EDIT_MODE && !_previewMode) selectUserObject(o); else showUoPill(o); }   // in anteprima/play: pill col gizmo
   return o;
 }
 async function buildUoImage(o) {
@@ -5286,8 +5298,9 @@ function interactUserObject(o, hit, fromVR) {
     if (!inPlay()) return false;
     openUoGoModal(o); return true;
   }
-  // immagini/modelli: in play, se è un oggetto MIO (e non bloccato) → pill di gestione
-  if (!EDIT_MODE && o.own) {
+  // immagini/modelli: pill di gestione per i MIEI oggetti in play, e per gli oggetti
+  // del progetto in ANTEPRIMA (lì la redazione aggiunge/riposiziona i dettagli col ＋)
+  if ((!EDIT_MODE && o.own) || (EDIT_MODE && _previewMode)) {
     if (o.locked) { showNotification('Oggetto bloccato — sbloccalo dalla lista'); return true; }
     showUoPill(o); return true;
   }
