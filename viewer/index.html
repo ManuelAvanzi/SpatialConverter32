@@ -4949,7 +4949,9 @@ async function buildUoModel(o, fresh) {
 }
 function buildUoPortal(o) {
   const color = new THREE.Color(o.extra.color || '#4fc3f7');
-  // Bolla "viva": shader fresnel (bordo luminoso + cuore che pulsa)
+  // Sfera "BUCO NERO": nucleo nero (orizzonte degli eventi) + anello fotonico che
+  // pulsa appena fuori + disco di plasma a spirale che vortica verso il centro +
+  // bordo fresnel incandescente. Il colore del portal tinge plasma e bagliori.
   const mat = new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, depthWrite: false,
     uniforms: { uColor: { value: color }, uTime: { value: 0 } },
@@ -4963,16 +4965,29 @@ function buildUoPortal(o) {
     fragmentShader: `uniform vec3 uColor; uniform float uTime;
       varying vec3 vN; varying vec3 vV; varying vec3 vP;
       void main() {
-        float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
-        // "fluido" dentro la bolla: due onde che scorrono in direzioni diverse
-        float f1 = sin(vP.x * 6.0 + uTime * 1.4) * sin(vP.y * 7.0 - uTime * 0.9) * sin(vP.z * 5.0 + uTime * 1.1);
-        float f2 = sin((vP.x + vP.y) * 9.0 - uTime * 1.8) * 0.5;
-        float fluid = smoothstep(-0.25, 0.55, f1 + f2 * 0.4);
-        float pulse = 0.85 + 0.15 * sin(uTime * 2.2);
-        vec3 deep = uColor * 0.25;                    // "blob" scuro che nuota
-        vec3 body = mix(deep, uColor * 1.25, fluid);  // corpo fluido
-        vec3 col = body + (uColor * 0.7 + vec3(0.55)) * fres * pulse;
-        float a = clamp(0.55 + fluid * 0.2 + fres * 0.4, 0.0, 0.97);
+        vec3 n = normalize(vN), v = normalize(vV);
+        float facing = abs(dot(n, v));                       // 1 = centro visivo, 0 = bordo
+        float fres = pow(1.0 - facing, 2.0);
+        vec3 p = normalize(vP);
+        // coordinate polari sulla sfera: il plasma spiraleggia verso il "buco"
+        float lat = asin(clamp(p.y, -1.0, 1.0));
+        float lon = atan(p.z, p.x);
+        float twist = 5.0 * (1.0 - abs(p.y));                // torsione massima all'equatore
+        float spiral = sin(lon * 3.0 + lat * 7.0 + twist - uTime * 2.6);
+        float turb   = sin(lon * 9.0 - uTime * 4.2 + sin(lat * 8.0 + uTime * 1.7) * 1.6);
+        float plasma = smoothstep(0.05, 0.95, spiral * 0.55 + turb * 0.3 + 0.5);
+        float pulse  = 0.85 + 0.15 * sin(uTime * 2.4);
+        // disco di accrescimento: dal colore del portal al bianco-caldo nelle creste
+        vec3 accr = mix(uColor * 0.45, mix(uColor * 1.7, vec3(1.05), 0.35), plasma);
+        // orizzonte degli eventi: il centro visivo INGOIA la luce
+        float hole = smoothstep(0.42, 0.9, facing);
+        vec3 col = mix(accr, vec3(0.0), hole * 0.96);
+        // anello fotonico: cerchio brillante sospeso appena fuori dall'orizzonte
+        float photon = smoothstep(0.34, 0.46, facing) * (1.0 - smoothstep(0.46, 0.62, facing));
+        col += (uColor * 1.2 + vec3(0.75)) * photon * pulse;
+        // bordo esterno incandescente
+        col += (uColor * 0.9 + vec3(0.5)) * fres * pulse;
+        float a = clamp(0.7 + hole * 0.28 + fres * 0.25, 0.0, 0.98);
         gl_FragColor = vec4(col, a);
       }`,
   });
@@ -4980,13 +4995,19 @@ function buildUoPortal(o) {
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.45, 48, 32), mat);
   sphere.position.y = 1.2;
   o._portalSphere = sphere;
-  // anello in orbita inclinata: un pivot ruota su Y, l'anello è inclinato dentro
-  const ringPivot = new THREE.Group(); ringPivot.position.y = 1.2;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.018, 10, 64),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }));
-  ring.rotation.x = Math.PI / 2 + 0.45;
-  ringPivot.add(ring);
+  // doppio anello di accrescimento in orbita inclinata, in controfase (luce additiva)
+  const mkRing = (radius, tube, tilt, opacity) => {
+    const pivot = new THREE.Group(); pivot.position.y = 1.2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 10, 72),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2 + tilt;
+    pivot.add(ring);
+    return pivot;
+  };
+  const ringPivot = mkRing(0.55, 0.02, 0.45, 0.95);
+  const ringPivot2 = mkRing(0.63, 0.012, -0.32, 0.55);
   o._portalRing = ringPivot;
+  o._portalRing2 = ringPivot2;
   // etichetta col nome sopra la bolla
   const c = document.createElement('canvas'); const ctx = c.getContext('2d');
   ctx.font = 'bold 42px Segoe UI, sans-serif';
@@ -4999,9 +5020,8 @@ function buildUoPortal(o) {
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
   label.scale.set((c.width / c.height) * 0.28, 0.28, 1);
   label.position.y = 1.95;
-  o.group.add(sphere, ringPivot, label);
-}
-function buildUoYoutube(o) {
+  o.group.add(sphere, ringPivot, ringPivot2, label);
+}function buildUoYoutube(o) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
   const ctx = c.getContext('2d');
   const grad = ctx.createLinearGradient(0, 0, 0, 576);
@@ -5393,7 +5413,8 @@ function animateUserObjects(t) {
     }
     if (o._portalMat) {
       o._portalMat.uniforms.uTime.value = t;
-      if (o._portalRing) o._portalRing.rotation.y = t * 1.1;
+      if (o._portalRing) o._portalRing.rotation.y = t * 1.15;
+      if (o._portalRing2) o._portalRing2.rotation.y = -t * 0.7;   // controfase: effetto accrescimento
       if (o._portalSphere) { o._portalSphere.rotation.y = t * 0.55; o._portalSphere.rotation.x = Math.sin(t * 0.5) * 0.18; }
     }
     if (o._yt) {
