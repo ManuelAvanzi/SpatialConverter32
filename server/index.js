@@ -148,6 +148,26 @@ function README(slug, name) {
   ].join('\n');
 }
 
+// ─── Sketchfab: ponte per API e archivi (il browser non può per CORS) ─────────
+// Il menu ＋ cerca/scarica modelli Creative Commons passando da qui. Host
+// consentiti: solo sketchfab.com e i loro CDN. Il token API personale
+// dell'utente viaggia nell'header x-skf-token (usato solo verso l'API).
+app.get('/api/sketchfab/proxy', requireAuth, async (req, res) => {
+  try {
+    let u; try { u = new URL(String(req.query.url || '')); } catch { return res.status(400).json({ error: 'URL non valida' }); }
+    const okHost = /(^|\.)sketchfab\.com$/i.test(u.hostname) || /\.amazonaws\.com$/i.test(u.hostname) || /(^|\.)cloudfront\.net$/i.test(u.hostname);
+    if (u.protocol !== 'https:' || !okHost) return res.status(400).json({ error: 'host non consentito' });
+    const headers = {};
+    if (req.headers['x-skf-token'] && u.hostname === 'api.sketchfab.com') headers.Authorization = 'Token ' + req.headers['x-skf-token'];
+    const r = await fetch(u, { headers });
+    const len = +(r.headers.get('content-length') || 0);
+    if (len > 150 * 1024 * 1024) return res.status(413).json({ error: 'file troppo grande (' + Math.round(len / 1048576) + ' MB)' });
+    res.status(r.status);
+    res.setHeader('Content-Type', r.headers.get('content-type') || 'application/octet-stream');
+    res.send(Buffer.from(await r.arrayBuffer()));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ─── Upload contenuti (modelli .glb) e copertina ─────────────────────────────
 app.post('/api/projects/:slug/upload', requireAuth, upload.single('model'), async (req, res) => {
   try {
