@@ -245,6 +245,9 @@
     #add-menu.open { display: block; }
     /* In play (visitatore) non c'è la sidebar: il "+" e il suo menu si allineano al bordo destro (simmetrici ai nav a sinistra) */
     body.play-mode #add-fab, body.play-mode #add-menu { right: 12px; }
+    /* Il bottone ≡ (I miei oggetti) sta sulla STESSA riga del "+", subito alla sua sinistra */
+    body.play-mode #uo-list-btn { top: 56px; right: 64px; }
+    body.play-mode #uo-list { top: 106px; right: 64px; }
     /* Impostazioni + Schermo intero: pulsanti nell'header in alto a destra, solo in play (visitatore) */
     #btn-settings, #btn-fs { display: none; }
     body.play-mode #btn-settings, body.play-mode #btn-fs { display: flex; }
@@ -11215,6 +11218,16 @@ function animate(timestamp, frame) {
     }
   } else {
     renderer.render(scene, _cam);
+    // Il GIZMO vive in _gizmoScene: va disegnato sopra ANCHE in play/anteprima,
+    // altrimenti il visitatore che seleziona un suo oggetto non lo vede
+    // (i pulsanti Sposta/Ruota/Scala cambierebbero modalità a un gizmo invisibile).
+    // In VR niente gizmo (i controller hanno le loro interazioni).
+    if (_gizmoScene && gizmoTarget && !renderer.xr.isPresenting) {
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(_gizmoScene, _cam);
+      renderer.autoClear = true;
+    }
   }
   _vitFrames++;   // contatore per il pannello Scene Vitals
 }
