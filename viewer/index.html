@@ -2031,7 +2031,7 @@ function wireGizmoControls(item, name, root) {
 }
 
 // Abilita / disabilita il mesh collider su un root Object3D
-function toggleCollider(root, btn) {
+function toggleCollider(root, btn, silent) {   // silent = ripristini automatici al load: niente notifica
   if (colliderRoots.has(root)) {
     // RIMUOVI collider
     colliderRoots.delete(root);
@@ -2047,7 +2047,7 @@ function toggleCollider(root, btn) {
     isOnGround    = false;
     velocityY     = 0;
     if (btn) { btn.classList.remove('active'); btn.title = 'Attiva mesh collider'; }
-    showNotification(`⬡ Collider disattivato: ${root.userData.gizmoName || root.name}`);
+    if (!silent) showNotification(`⬡ Collider disattivato: ${root.userData.gizmoName || root.name}`);
   } else {
     // AGGIUNGI collider
     colliderRoots.add(root);
@@ -2059,7 +2059,7 @@ function toggleCollider(root, btn) {
       }
     });
     if (btn) { btn.classList.add('active'); btn.title = 'Disattiva mesh collider'; }
-    showNotification(`⬡ Collider attivo: ${root.userData.gizmoName || root.name} (${added} mesh)`);
+    if (!silent) showNotification(`⬡ Collider attivo: ${root.userData.gizmoName || root.name} (${added} mesh)`);
   }
 }
 
@@ -6918,7 +6918,7 @@ async function applyCustomEdits() {
   // 4) collider salvati (editabili resi "Solido" dall'Inspector → lista di editId)
   const solid = Array.isArray(ce.solid) ? ce.solid : [];
   if (solid.length) for (const ed of _customEditables) {
-    if (solid.includes(ed.id) && ed.object && !colliderRoots.has(ed.object)) toggleCollider(ed.object, null);
+    if (solid.includes(ed.id) && ed.object && !colliderRoots.has(ed.object)) toggleCollider(ed.object, null, true);
   }
   // 5) materiali salvati (colore/roughness/metalness per editId)
   const mats = ce.materials || {};
@@ -6995,7 +6995,7 @@ function removeCustomEditable(obj) {
   const wasColliderOn = (typeof colliderRoots !== 'undefined') && colliderRoots.has(obj);
 
   if (gizmoTarget === obj) deselectAll();
-  if (wasColliderOn && typeof toggleCollider === 'function') toggleCollider(obj, null);   // togli il collider prima di rimuovere
+  if (wasColliderOn && typeof toggleCollider === 'function') toggleCollider(obj, null, true);   // togli il collider prima di rimuovere
   obj.removeFromParent();
   _customEditables.splice(i, 1);
   if (ce.transforms) delete ce.transforms[id];
@@ -7014,7 +7014,7 @@ function removeCustomEditable(obj) {
     if (prevTransform) { ce2.transforms = ce2.transforms || {}; ce2.transforms[id] = prevTransform; }
     if (prevAdded) { ce2.added = ce2.added || []; if (!ce2.added.some(a => a.id === id)) ce2.added.push(prevAdded); }
     else if (ce2.removed) { const ri = ce2.removed.indexOf(id); if (ri >= 0) ce2.removed.splice(ri, 1); }
-    if (wasColliderOn && typeof toggleCollider === 'function' && !colliderRoots.has(obj)) { toggleCollider(obj, null); if (typeof persistColliderState === 'function') persistColliderState(obj); }
+    if (wasColliderOn && typeof toggleCollider === 'function' && !colliderRoots.has(obj)) { toggleCollider(obj, null, true); if (typeof persistColliderState === 'function') persistColliderState(obj); }
     if (typeof markDirty === 'function') markDirty();
     if (typeof scheduleExtras === 'function') scheduleExtras();
     showNotification('↩️ Ripristinato: ' + (entry.label || 'oggetto'));
@@ -7618,13 +7618,13 @@ async function loadManifestAndUpdatePanel(preloadedManifest) {
           // Pulsante collider (+ ripristino da scene-config)
           const _cob = item.querySelector('.collider-btn');
           _cob?.addEventListener('click', e => { e.stopPropagation(); toggleCollider(root, _cob); });
-          if (_cob && (SCENE_CONFIG.colliders || []).includes(piece.name)) toggleCollider(root, _cob);
+          if (_cob && (SCENE_CONFIG.colliders || []).includes(piece.name)) toggleCollider(root, _cob, true);
           // Pulsante nascondi/mostra
           item.querySelector('.delete-btn')?.addEventListener('click', e => {
             e.stopPropagation();
             if (gizmoTarget === root) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
             // Se il collider è attivo, rimuovilo prima di nascondere
-            if (colliderRoots.has(root)) toggleCollider(root, item.querySelector('.collider-btn'));
+            if (colliderRoots.has(root)) toggleCollider(root, item.querySelector('.collider-btn'), true);
             root.visible = !root.visible;
             const db = e.currentTarget;
             db.innerHTML = root.visible ? SVG_EYE : SVG_EYE_OFF;
@@ -8256,8 +8256,8 @@ function syncAnimToggle(ch) {
 function setCharacterActive(ch, active) {
   ch.root.visible = active;
   if (ch.action) ch.action.paused = !active;
-  if (!active) { ch._colliderWasOn = colliderRoots.has(ch.root); if (ch._colliderWasOn) toggleCollider(ch.root, null); }
-  else if (ch._colliderWasOn && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null);
+  if (!active) { ch._colliderWasOn = colliderRoots.has(ch.root); if (ch._colliderWasOn) toggleCollider(ch.root, null, true); }
+  else if (ch._colliderWasOn && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null, true);
   if (ch._row) { const vb = ch._row.querySelector('.vis-btn'); if (vb) { vb.classList.toggle('off', !active); vb.innerHTML = active ? SVG_EYE : SVG_EYE_OFF; } }
 }
 function setActiveSelected(active) {
@@ -9481,7 +9481,7 @@ function applySceneConfig(cfg) {
   for (const n of (cfg.removed || [])) removeModelByName(n);
   for (const n of (cfg.hidden || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch) setCharacterActive(ch, false); }
   // 5) collider (toggle → guardia per non spegnerlo)
-  for (const n of (cfg.colliders || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !colliderRoots.has(ch.root)) { toggleCollider(ch.root, null); nCol++; } }
+  for (const n of (cfg.colliders || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !colliderRoots.has(ch.root)) { toggleCollider(ch.root, null, true); nCol++; } }
   for (const n of (cfg.wireframes || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !ch._wireframe) { ch._wireframe = true; applyModelWireframe(ch.root, true); } }
   // 6) luce
   if (cfg.lighting) applyLighting(cfg.lighting);
@@ -9748,7 +9748,7 @@ function appendCharacterRow(ch, list, restoreCollider) {
   item.addEventListener('click', () => { selectProjectModel(ch); });
 
   // Il collider si attiva dall'Inspector (a destra). Qui ripristino solo lo stato salvato.
-  if (restoreCollider && (SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null);
+  if (restoreCollider && (SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null, true);
   if (restoreCollider && (SCENE_CONFIG.hidden || []).includes(ch.name)) setCharacterActive(ch, false);   // ripristina lo stato "spento"
   if (restoreCollider && !ch._wireframe && (SCENE_CONFIG.wireframes || []).includes(ch.name)) { ch._wireframe = true; applyModelWireframe(ch.root, true); }
 
@@ -10703,7 +10703,7 @@ function buildObjectRow(ch) {
   if (!ch._restored) {
     ch._restored = true;
     if (!ch._primitive && !ch._cloneOf) {
-      if ((SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null);
+      if ((SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null, true);
       if ((SCENE_CONFIG.hidden || []).includes(ch.name)) setCharacterActive(ch, false);
     }
     // wireframe salvato: per nome, vale per qualsiasi voce (anche cloni) — così in play si vede come pubblicato
