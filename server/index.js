@@ -149,17 +149,52 @@ function README(slug, name) {
 }
 
 // ─── Sketchfab: ponte per API e archivi (il browser non può per CORS) ─────────
-// Il menu ＋ cerca/scarica modelli Creative Commons passando da qui. Host
-// consentiti: solo sketchfab.com e i loro CDN. Il token API personale
-// dell'utente viaggia nell'header x-skf-token (usato solo verso l'API).
-app.get('/api/sketchfab/proxy', requireAuth, async (req, res) => {
+// Il menu ＋ cerca/scarica modelli Creative Commons passando da qui. Il token è
+// UNICO per la piattaforma: lo imposta la redazione una volta (endpoint sotto),
+// viene salvato nello store e usato lato server — gli utenti finali non devono
+// registrarsi su Sketchfab. Host consentiti: solo sketchfab.com e i loro CDN.
+let _skfToken;   // undefined = non ancora caricato; null = non configurato
+async function skfToken() {
+  if (_skfToken !== undefined) return _skfToken;
+  if (process.env.SKETCHFAB_TOKEN) { _skfToken = process.env.SKETCHFAB_TOKEN; return _skfToken; }
+  try {
+    const buf = await store.getAssetBuffer('_platform/sketchfab.json');
+    _skfToken = buf ? (JSON.parse(buf.toString('utf8')).token || null) : null;
+  } catch { _skfToken = null; }
+  return _skfToken;
+}
+// La redazione imposta (una volta) il token della piattaforma
+app.post('/api/platform/sketchfab-token', requireAuth, async (req, res) => {
+  try {
+    const token = String((req.body && req.body.token) || '').trim();
+    if (!token) return res.status(400).json({ error: 'Token mancante' });
+    await store.putAsset('_platform/sketchfab.json', Buffer.from(JSON.stringify({ token })), 'application/json');
+    _skfToken = token;
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Stato pubblico: l'import è configurato? (non rivela mai il token)
+app.get('/api/sketchfab/status', async (req, res) => {
+  res.json({ configured: !!(await skfToken()) });
+});
+app.get('/api/sketchfab/proxy', async (req, res) => {
   try {
     let u; try { u = new URL(String(req.query.url || '')); } catch { return res.status(400).json({ error: 'URL non valida' }); }
     const okHost = /(^|\.)sketchfab\.com$/i.test(u.hostname) || /\.amazonaws\.com$/i.test(u.hostname) || /(^|\.)cloudfront\.net$/i.test(u.hostname);
     if (u.protocol !== 'https:' || !okHost) return res.status(400).json({ error: 'host non consentito' });
     const headers = {};
-    if (req.headers['x-skf-token'] && u.hostname === 'api.sketchfab.com') headers.Authorization = 'Token ' + req.headers['x-skf-token'];
+    if (u.hostname === 'api.sketchfab.com') {
+      const tok = await skfToken();
+      if (tok) headers.Authorization = 'Token ' + tok;
+    }
     const r = await fetch(u, { headers });
+    // 401/403 da Sketchfab = token piattaforma mancante o rifiutato: messaggio chiaro
+    if ((r.status === 401 || r.status === 403) && u.hostname === 'api.sketchfab.com') {
+      const tok = await skfToken();
+      return res.status(502).json({ error: tok
+        ? 'Sketchfab ha rifiutato il token della piattaforma: la redazione deve reimpostarlo'
+        : 'Import non ancora attivo: la redazione deve impostare il token Sketchfab (menu Modello 3D in editor)' });
+    }
     const len = +(r.headers.get('content-length') || 0);
     if (len > 150 * 1024 * 1024) return res.status(413).json({ error: 'file troppo grande (' + Math.round(len / 1048576) + ' MB)' });
     res.status(r.status);

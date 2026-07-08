@@ -747,6 +747,9 @@
     #skf-modal .uo-box { width: min(620px, 94vw); max-height: 86vh; overflow-y: auto; }
     #skf-modal .skf-row { display: flex; gap: 7px; margin-bottom: 8px; }
     #skf-modal .skf-row input { flex: 1; min-width: 0; }
+    #skf-modal .skf-row button { background: #2f7fe0; border: none; color: #fff; border-radius: 9px;
+      padding: 0 16px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+    #skf-modal .skf-row button:hover { filter: brightness(1.12); }
     #skf-results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     @media (max-width: 620px) { #skf-results { grid-template-columns: repeat(2, 1fr); } }
     .skf-card { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
@@ -1096,10 +1099,17 @@
   <h3>Modello 3D da Sketchfab</h3>
   <div class="skf-row">
     <input type="text" id="skf-q" placeholder="Cerca un modello… (es. tree, robot, chair)">
-    <button class="pri" id="skf-search">Cerca</button>
+    <button id="skf-search">Cerca</button>
   </div>
-  <input type="password" id="skf-token" placeholder="Token API Sketchfab (serve solo per importare)" autocomplete="off">
-  <div class="sf-hint" style="margin-top:4px">Gratis: su sketchfab.com vai in Settings → Password &amp; API e copia l'API Token. Si importano i modelli con licenza Creative Commons; l'attribuzione all'autore viene salvata col progetto.</div>
+  <div class="sf-hint" style="margin-top:2px">Modelli gratuiti con licenza Creative Commons: l'attribuzione all'autore si salva da sola col progetto.</div>
+  <!-- Solo redazione, solo la prima volta: token unico della piattaforma (salvato sul server) -->
+  <div id="skf-admin" style="display:none">
+    <div class="skf-row" style="margin-top:8px">
+      <input type="password" id="skf-token" placeholder="Token API Sketchfab della piattaforma" autocomplete="off">
+      <button id="skf-token-save">Imposta</button>
+    </div>
+    <div class="sf-hint">Solo redazione, una volta per tutti: su sketchfab.com → Settings → Password &amp; API copia l'API Token e impostalo qui. Da quel momento chiunque cerca e importa senza configurare nulla.</div>
+  </div>
   <div id="skf-results"></div>
   <div id="skf-status" class="sf-hint" style="margin-top:8px"></div>
   <div class="uo-actions">
@@ -4864,9 +4874,16 @@ function renderUoPlayList() {
   for (const o of mine) {
     const row = document.createElement('div'); row.className = 'uol-row';
     row.innerHTML = `<span class="uol-name"></span><span class="uol-type">${UO_TYPE_LABEL[o.type] || o.type}</span>`
+      + `<button class="uol-edit" title="Sposta / ruota / scala (gizmo)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg></button>`
       + `<button class="uol-lock${o.locked ? ' locked' : ''}" title="${o.locked ? 'Sblocca' : 'Blocca (non si potrà più muovere)'}">${UO_LOCK_SVG(o.locked)}</button>`
       + `<button class="uol-del" title="Elimina">${UO_TRASH_SVG}</button>`;
     row.querySelector('.uol-name').textContent = o.name;
+    // gizmo dalla lista: riaggancia l'oggetto per spostarlo/ruotarlo/scalarlo di nuovo
+    row.querySelector('.uol-edit').onclick = () => {
+      if (o.locked) { showNotification('Oggetto bloccato — sbloccalo col lucchetto'); return; }
+      document.getElementById('uo-list').classList.remove('open');
+      if (EDIT_MODE && !_previewMode) selectUserObject(o); else showUoPill(o);
+    };
     row.querySelector('.uol-lock').onclick = () => { toggleUoLock(o); renderUoPlayList(); };
     row.querySelector('.uol-del').onclick = () => { removeUserObject(o); renderUoPlayList(); };
     body.appendChild(row);
@@ -5240,27 +5257,35 @@ function confirmHeavyFile(type, file) {
     `Meglio comprimerlo prima (texture/geometria).\n\nCaricarlo comunque?`);
 }
 // ═══ Sketchfab: ricerca e import dal menu ＋ (stile Spatial) ═══
-// La ricerca è libera; per IMPORTARE serve il token API personale (gratuito).
-// Tutte le chiamate passano dal proxy del nostro server (/api/sketchfab/proxy).
-const SKF_TOKEN_KEY = 'mr-sketchfab-token';
-function openSkfModal() {
-  const ti = document.getElementById('skf-token');
-  if (ti && !ti.value) ti.value = localStorage.getItem(SKF_TOKEN_KEY) || '';
+// SEMPLICE per l'utente finale: nessuna registrazione, nessun token. Il token
+// della piattaforma lo imposta la REDAZIONE una volta (salvato sul server);
+// tutte le chiamate passano dal proxy /api/sketchfab/proxy.
+async function openSkfModal() {
   document.getElementById('skf-modal').classList.add('open');
   setTimeout(() => document.getElementById('skf-q').focus(), 60);
+  try {
+    const st = await (await fetch('/api/sketchfab/status')).json();
+    const admin = document.getElementById('skf-admin');
+    if (admin) admin.style.display = (EDIT_MODE && !st.configured) ? '' : 'none';
+    if (!st.configured) {
+      document.getElementById('skf-status').textContent = EDIT_MODE
+        ? 'Prima attivazione: imposta qui sopra il token API della piattaforma (una volta sola).'
+        : 'L\'import da Sketchfab non è ancora attivo: verrà abilitato dalla redazione.';
+      // se in passato era stato salvato un token nel browser, proponilo
+      const ti = document.getElementById('skf-token');
+      if (EDIT_MODE && ti && !ti.value) ti.value = localStorage.getItem('mr-sketchfab-token') || '';
+    }
+  } catch {}
 }
-async function skfFetch(apiPath, withToken) {
-  const headers = {};
-  if (withToken) {
-    const tok = (document.getElementById('skf-token').value || '').trim();
-    if (!tok) throw new Error('inserisci il token API Sketchfab (campo sopra)');
-    localStorage.setItem(SKF_TOKEN_KEY, tok);
-    headers['x-skf-token'] = tok;
-  }
-  const r = await fetch('/api/sketchfab/proxy?url=' + encodeURIComponent('https://api.sketchfab.com/v3' + apiPath), { headers });
-  if (r.status === 401) throw new Error('serve l\'accesso redazione (entra dalla dashboard)');
+async function skfFetch(apiPath) {
+  const r = await fetch('/api/sketchfab/proxy?url=' + encodeURIComponent('https://api.sketchfab.com/v3' + apiPath));
   let data = null; try { data = await r.json(); } catch {}
-  if (!r.ok) throw new Error((data && (data.error || data.detail)) || ('errore ' + r.status));
+  if (!r.ok) {
+    const msg = (data && (data.error || data.detail)) || ('errore ' + r.status);
+    // se il problema è il token della piattaforma, la redazione può reimpostarlo da qui
+    if (EDIT_MODE && /token/i.test(msg)) { const a = document.getElementById('skf-admin'); if (a) a.style.display = ''; }
+    throw new Error(msg);
+  }
   return data || {};
 }
 async function skfSearch() {
@@ -5269,7 +5294,7 @@ async function skfSearch() {
   const st = document.getElementById('skf-status'), res = document.getElementById('skf-results');
   st.textContent = 'Cerco "' + q + '"…'; res.innerHTML = '';
   try {
-    const data = await skfFetch('/search?type=models&downloadable=true&count=12&sort_by=-likeCount&q=' + encodeURIComponent(q), false);
+    const data = await skfFetch('/search?type=models&downloadable=true&count=12&sort_by=-likeCount&q=' + encodeURIComponent(q));
     const items = data.results || [];
     st.textContent = items.length ? 'Clicca un modello per importarlo nella scena.' : 'Nessun risultato: prova in inglese (es. "car", "plant").';
     for (const it of items) {
@@ -5290,7 +5315,7 @@ async function skfImport(it) {
   const st = document.getElementById('skf-status');
   try {
     st.textContent = '⏳ Richiedo "' + (it.name || 'modello') + '" a Sketchfab…';
-    const dl = await skfFetch('/models/' + it.uid + '/download', true);
+    const dl = await skfFetch('/models/' + it.uid + '/download');
     if (!dl.glb || !dl.glb.url) throw new Error('questo modello non offre il GLB unico: scegline un altro');
     const mb = (dl.glb.size || 0) / 1048576;
     if (mb > 100) throw new Error('troppo pesante (' + mb.toFixed(0) + ' MB): rallenterebbe la scena per tutti');
@@ -5753,6 +5778,20 @@ function selectionTargets() {
       $id(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && id === 'skf-q') skfSearch(); });
       $id(id).addEventListener('keyup', e => e.stopPropagation());
     }
+    // Redazione: imposta il token UNICO della piattaforma (salvato sul server, mai mostrato)
+    $id('skf-token-save').addEventListener('click', async () => {
+      const tok = $id('skf-token').value.trim();
+      const st = $id('skf-status');
+      if (!tok) { st.textContent = 'Incolla prima il token API di Sketchfab.'; return; }
+      try {
+        const r = await fetch('/api/platform/sketchfab-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || ('errore ' + r.status));
+        $id('skf-admin').style.display = 'none';
+        $id('skf-token').value = '';
+        st.textContent = '✅ Import attivato per tutta la piattaforma: cerca e importa!';
+      } catch (e) { st.textContent = '❌ ' + e.message; }
+    });
   }
   for (const t of ['model', 'image', 'bg360', 'pdf', 'mp4']) {
     document.getElementById('uo-in-' + t).addEventListener('change', e => {
