@@ -1071,7 +1071,7 @@
 <button id="jump-btn" title="Salta">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v6"/><path d="M12 7.6 8.4 5M12 7.6 15.6 5"/><path d="M12 12 9 16M12 12 15 16"/><path d="M6 19.6h12"/></svg>
 </button>
-<input type="file" id="uo-in-model" accept=".glb" style="display:none">
+<input type="file" id="uo-in-model" accept=".glb,.fbx" style="display:none">
 <input type="file" id="uo-in-image" accept="image/jpeg,image/png,image/webp" style="display:none">
 <input type="file" id="uo-in-bg360" accept="image/jpeg,image/png" style="display:none">
 <input type="file" id="uo-in-pdf" accept="application/pdf,.pdf" style="display:none">
@@ -1113,7 +1113,7 @@
   <div id="skf-results"></div>
   <div id="skf-status" class="sf-hint" style="margin-top:8px"></div>
   <div class="uo-actions">
-    <button id="skf-local">Carica un .glb dal PC</button>
+    <button id="skf-local">Carica un file dal PC (.glb / .fbx)</button>
     <button id="skf-close">Chiudi</button>
   </div>
 </div></div>
@@ -1253,8 +1253,8 @@
     </div>
   </div>
   <div id="tab-models" class="menu-tab-content active">
-    <button id="btn-upload-model" class="export-cfg-btn" data-guide="upload" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica contenuti (.glb)</button>
-    <input type="file" id="upload-input" accept=".glb" style="display:none" />
+    <button id="btn-upload-model" class="export-cfg-btn" data-guide="upload" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica contenuti (.glb / .fbx)</button>
+    <input type="file" id="upload-input" accept=".glb,.fbx" style="display:none" />
     <div id="models-list"></div>
     <div id="scene-extras"></div>
   </div>
@@ -5334,11 +5334,74 @@ async function skfImport(it) {
     showNotification('Modello di ' + ((it.user && it.user.displayName) || 'autore Sketchfab') + ' — attribuzione salvata col progetto');
   } catch (e) { st.textContent = '❌ ' + e.message; }
 }
+// ═══ FBX → GLB nel browser: si carica un .fbx, in piattaforma entra SEMPRE un GLB ═══
+// La conversione avviene una volta sola, sul PC di chi carica: server, storage e
+// visitatori continuano a lavorare solo con GLB (compatti e affidabili).
+async function convertFbxToGlb(file) {
+  const buf = await file.arrayBuffer();
+  // manager dedicato: aspetta le texture INCORPORATE (async anche da data-URI),
+  // ignora in silenzio quelle esterne mancanti (le puliamo dopo)
+  const manager = new THREE.LoadingManager();
+  const texturesReady = new Promise(res => {
+    manager.onLoad = () => res();
+    manager.onError = () => {};
+    setTimeout(res, 5000);   // se non c'è nulla da caricare (o qualcosa pende), si prosegue
+  });
+  let obj;
+  try {
+    obj = new FBXLoader(manager).parse(buf, '');
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (/6100|version|unsupported/i.test(msg)) throw new Error('FBX troppo vecchio o non supportato: riesportalo da un tool recente, o esporta direttamente GLB');
+    throw new Error('FBX non leggibile: ' + msg.slice(0, 120));
+  }
+  await Promise.race([texturesReady, new Promise(res => setTimeout(res, 5000))]);
+  // Scala: gli FBX arrivano quasi sempre in CENTIMETRI (Blender/Max/Maya) → 100× troppo grandi.
+  // Sopra i 120 "metri" apparenti assumiamo cm e dividiamo per 100 (un oggetto singolo
+  // più largo di 120 m veri è rarissimo; l'avviso spiega comunque cosa è successo).
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z) || 0;
+  let rescaled = false;
+  if (maxDim > 120) { obj.scale.multiplyScalar(0.01); rescaled = true; }
+  else if (maxDim > 0 && maxDim < 0.02) { obj.scale.multiplyScalar(100); rescaled = true; }
+  // Texture rotte (riferimenti a file ESTERNI non caricati): via, o l'export si pianta
+  let texOk = 0;
+  const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'specularMap', 'bumpMap', 'alphaMap'];
+  obj.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      for (const k of MAPS) {
+        const t = m[k];
+        if (!t) continue;
+        const img = t.image;
+        const ok = img && ((img.width > 0 && img.height > 0) || img.data);
+        if (ok) { if (k === 'map') texOk++; } else { m[k] = null; m.needsUpdate = true; }
+      }
+    }
+  });
+  // Esporta in GLB binario, animazioni comprese
+  const glbBuf = await new Promise((res, rej) =>
+    new GLTFExporter().parse(obj, res, err => rej(new Error('conversione fallita: ' + String((err && err.message) || err).slice(0, 100))),
+      { binary: true, animations: obj.animations || [] }));
+  const glbFile = new File([glbBuf], file.name.replace(/\.fbx$/i, '') + '.glb', { type: 'model/gltf-binary' });
+  return { file: glbFile, rescaled, texOk, anims: (obj.animations || []).length };
+}
 async function handleUserFile(type, file) {
   if (!file) return;
+  // FBX → conversione al volo in GLB (poi il flusso prosegue identico)
+  if (type === 'model' && /\.fbx$/i.test(file.name)) {
+    showNotification('⏳ Converto ' + file.name + ' in GLB…');
+    try {
+      const r = await convertFbxToGlb(file);
+      file = r.file;
+      if (!r.texOk) showNotification('FBX convertito ma senza texture incorporate: se lo vedi grigio, riesporta con Embed media');
+      else if (r.rescaled) showNotification('FBX convertito (scala corretta automaticamente: era in centimetri)');
+    } catch (e) { showNotification('❌ ' + e.message); return; }
+  }
   // Solo GLB: il .gltf multi-file da solo arriva senza texture/geometrie
   if (type === 'model' && !/\.glb$/i.test(file.name)) {
-    showNotification('⚠️ Usa un file .GLB unico — il .gltf multi-file non funziona caricato da solo');
+    showNotification('⚠️ Usa un file .GLB unico (o un .FBX) — il .gltf multi-file non funziona caricato da solo');
     return;
   }
   if (!confirmHeavyFile(type, file)) return;
@@ -6411,7 +6474,7 @@ async function init() {
       heap:   { t: 'Memoria JS', d: 'RAM usata dalla pagina. Se cresce di continuo senza scendere c\'è una perdita (memory leak): ricarica o togli oggetti che non usi.' },
       // Voci della gerarchia (data-guide)
       entrance: { t: 'Punto di partenza (Entrance)', d: 'Da qui parte il visitatore quando entra. Va messo SOPRA una superficie solida (pavimento o modello con collider): sul mare o nel vuoto non è valido e l\'editor lo riporta indietro.' },
-      upload:   { t: 'Carica contenuti (.glb)', d: 'Aggiungi modelli 3D in un unico file .GLB (texture incluse). Tieni il file sotto i 40 MB: oltre, chi visita la scena aspetta tempi di caricamento lunghi e l\'editor diventa pesante. Comprimi geometria e texture (≤ 2K) prima di caricare. Il .gltf multi-file da solo, senza i suoi file, non funziona.' },
+      upload:   { t: 'Carica contenuti (.glb / .fbx)', d: 'Aggiungi modelli 3D in .GLB (texture incluse) o .FBX: l\'FBX viene convertito in GLB al volo — funziona bene se ha le texture INCORPORATE (Embed media all\'export). Tieni il file sotto i 40 MB: oltre, chi visita aspetta tempi lunghi. Per i personaggi animati con rig complessi meglio esportare GLB direttamente.' },
       sky:      { t: 'Cielo realistico', d: 'Attiva un cielo atmosferico (stile Twinmotion): il sole illumina e colora il cielo, l\'orizzonte si scalda al tramonto e i materiali riflettono l\'atmosfera. Costa poco (un cielo + i riflessi si aggiornano solo quando fermi il sole). Se usi uno sfondo 360° o un colore piatto, lascialo spento.' },
       sunpad:   { t: 'Sole nel cielo', d: 'Trascina il pallino per spostare il sole: centro = mezzogiorno (sole alto), bordo = orizzonte; l\'angolo è la direzione (N/E/S/O). Luce e ombre si muovono dal vivo. Un sole molto basso allunga le ombre e scalda i colori.' },
       setday:   { t: 'Imposta come Giorno', d: 'Salva l\'illuminazione che hai ora (sole, colori, cielo, esposizione, nebbia) come nuovo preset "Giorno". Diventa anche il default con cui si aprono le scene nuove. Premilo quando hai trovato la resa che ti piace.' },
@@ -9544,12 +9607,22 @@ function setUploadProgress(frac) {
 function setUploadLabel(t) { document.getElementById('uo-label').textContent = t; }
 function hideUploadOverlay() { document.getElementById('upload-overlay').classList.remove('show'); }
 
-// Carica un modello (.glb) dal PC nel progetto → R2 → ricarica per vederlo
-function uploadModelFile(e) {
-  const file = e.target.files && e.target.files[0];
+// Carica un modello (.glb / .fbx) dal PC nel progetto → R2 → ricarica per vederlo
+async function uploadModelFile(e) {
+  let file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file || !PROJECT_SLUG) return;
-  if (!/\.(glb|gltf)$/i.test(file.name)) { showNotification('Usa un file .glb'); return; }
+  // FBX → conversione al volo in GLB (sul cloud arriva sempre e solo GLB)
+  if (/\.fbx$/i.test(file.name)) {
+    showUploadOverlay('Converto ' + file.name + ' in GLB…');
+    try {
+      const r = await convertFbxToGlb(file);
+      file = r.file;
+      if (!r.texOk) showNotification('FBX senza texture incorporate: se lo vedi grigio, riesporta con Embed media');
+      else if (r.rescaled) showNotification('Scala corretta automaticamente (FBX in centimetri)');
+    } catch (err) { hideUploadOverlay(); showNotification('❌ ' + err.message); return; }
+  }
+  if (!/\.(glb|gltf)$/i.test(file.name)) { showNotification('Usa un file .glb o .fbx'); return; }
   if (!confirmHeavyFile('glb', file)) return;
   showUploadOverlay(`Caricamento ${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB`);
   const fd = new FormData(); fd.append('model', file);
