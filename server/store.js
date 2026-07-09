@@ -56,7 +56,7 @@ function summary(p) {
   return {
     slug: p.slug, name: p.name, status: p.status,
     assetPrefix: p.assetPrefix || '', tags: Array.isArray(p.tags) ? p.tags : [],
-    cover: p.cover || '', updatedAt: p.updatedAt,
+    cover: p.cover || '', updatedAt: p.updatedAt, createdAt: p.createdAt,
     custom: !!(p.sceneConfig && p.sceneConfig.custom),   // progetto custom (SDK): badge "custom" + "Aggiorna bundle"; si apre nell'editor standard (index.html)
   };
 }
@@ -117,7 +117,13 @@ async function listProjects() {
     const p = await getProject(slug);
     if (p) projects.push(summary(p));
   }
-  return projects.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  // Ordine STABILE: per data di CREAZIONE (i nuovi in cima). Aprire o salvare un
+  // progetto non lo sposta più in cima alla dashboard: la lista non si rimescola.
+  return projects.sort((a, b) => {
+    const ka = String(a.createdAt || a.updatedAt || '');
+    const kb = String(b.createdAt || b.updatedAt || '');
+    return kb.localeCompare(ka) || String(a.slug).localeCompare(String(b.slug));
+  });
 }
 
 async function createProject(name, opts = {}) {
