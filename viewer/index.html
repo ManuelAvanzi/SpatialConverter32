@@ -4970,8 +4970,11 @@ async function buildUoImage(o) {
   const tex = await new Promise((res, rej) => new THREE.TextureLoader().load(url, res, undefined, rej));
   tex.colorSpace = THREE.SRGBColorSpace;
   const aspect = tex.image.width / tex.image.height, H = 1.3;
+  // PNG/WebP con canale ALPHA: la trasparenza va rispettata (loghi ritagliati che
+  // fluttuano, come in Spatial). alphaTest scarta i pixel del tutto trasparenti
+  // (niente sfondo bianco né aloni di profondità); per le foto opache non cambia nulla.
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(H * aspect, H),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.01 }));
   mesh.position.y = H / 2 + 0.1;
   o.group.add(mesh);
 }
