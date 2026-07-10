@@ -2583,10 +2583,11 @@ function createEntranceVisual(radius) {
     new THREE.MeshBasicMaterial({ color: col }));
   head.position.y = 0.8; group.add(head);
 
-  // Freccia di direzione (verso +Z locale → ruota con lo yaw del gruppo)
+  // Freccia di direzione: punta verso −Z locale, cioè DOVE GUARDA il visitatore
+  // allo spawn (la camera a rotazione.y uguale guarda verso −Z: convenzione three).
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 16),
     new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
-  arrow.rotation.x = Math.PI / 2; arrow.position.set(0, 0.06, 0.75);
+  arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.06, -0.75);
   group.add(arrow);
 
   group.userData.isEntrancePart = true;
