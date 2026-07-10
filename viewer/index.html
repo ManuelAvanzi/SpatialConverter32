@@ -1617,6 +1617,22 @@
     <button class="preset-btn" id="tp-goto" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>Vai al pad</button>
     <div class="sf-hint" style="margin-top:8px">Il <b>pad</b> è dove sali, la <b>destinazione</b> dove arrivi. Premi "Imposta destinazione" e clicca una superficie solida (verde = ok), come per il punto di partenza.</div>
   </div>
+  <!-- Componente Infopoint — marker che mostra una scheda (titolo/testo/foto) avvicinandosi -->
+  <div id="infopoint-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Infopoint</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo</span></div>
+    <input type="text" id="ipc-title" placeholder="Es. Area Intermodale" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo</span></div>
+    <textarea id="ipc-text" rows="5" placeholder="Il contenuto della scheda: descrizione, regole, curiosità…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Immagine (opzionale, in cima alla scheda)</span></div>
+    <div style="display:flex;gap:6px;margin-bottom:6px">
+      <button class="ce-prop" id="ipc-img-btn">Carica immagine</button>
+      <button class="ce-prop" id="ipc-img-clear" style="display:none">Rimuovi</button>
+    </div>
+    <input type="file" id="ipc-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
+    <div class="lp-row"><label>Raggio (m)</label><input type="number" id="ipc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
+    <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio e sparisce quando esce. In editor è sempre visibile, per comporla.</div>
+  </div>
   <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
   <div id="ia-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interactable</div>
@@ -2265,6 +2281,7 @@ function buildSpatialPalette() {
     // (Entrance Point rimosso dalla palette: è un oggetto fisso in OGGETTI, sempre presente)
     + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
     + featureCardHTML('trigger',      '⚡', 'Trigger', 'Entra nella zona → fa accadere qualcosa')
+    + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
     + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare');
 
   pal.querySelectorAll('.spatial-feature').forEach(feat => {
@@ -2282,6 +2299,7 @@ function buildSpatialPalette() {
       if (kind === 'teleport') addTeleportInFront();
       else if (kind === 'entrance') addEntranceAtMe();
       else if (kind === 'trigger') addTriggerInFront();
+      else if (kind === 'infopoint') addInfopointInFront();
       else if (kind === 'quest') addQuestFromEditor();
       else addInteractableInFront();
     });
@@ -2315,11 +2333,18 @@ function screenToScenePoint(clientX, clientY) {
 
 function onCanvasDrop(e) {
   const kind = _draggingFeature;
-  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger') return;
+  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint') return;
   e.preventDefault();
   const pt = screenToScenePoint(e.clientX, e.clientY);
   _draggingFeature = null;
   if (!pt) return;
+  if (kind === 'infopoint') {
+    const ip = addInfopoint([pt.x, pt.y, pt.z], '', '', null, 8, null, true);
+    switchMenuTab('spatial');
+    selectGeneric(ip.group, 'Infopoint ' + ip.id);
+    showNotification('Infopoint creato: scrivi titolo e testo nell\'Inspector');
+    return;
+  }
   if (kind === 'trigger') {
     const q0 = quests[0];
     const tr = addQuestTrigger([pt.x, pt.y, pt.z], q0 ? q0.id : 0, 0, QUEST_TRIGGER_R, null, true);
@@ -2872,6 +2897,167 @@ function defaultSceneSpawn() {
     if (hits.length) gy = hits[0].point.y;
   }
   return { x: cx, y: gy, z: cz };
+}
+
+// ═══ INFOPOINT (il "Point of Interest" di Spatial): marker nel mondo che, quando
+// ti avvicini entro il raggio, mostra una scheda 3D con titolo, testo e immagine. ═══
+const IP_STORE_KEY = 'sc32-infopoints' + _KP;
+const infopoints = [];   // {id, group, title, text, img, radius}
+let _ipSeq = 0;
+function nextInfopointId() { return Math.max(_ipSeq, infopoints.reduce((a, i) => Math.max(a, i.id || 0), 0)) + 1; }
+function createInfopointVisual(radius) {
+  const group = new THREE.Group();
+  // marker: dischetto con la "i", sempre visibile (indica che lì c'è qualcosa da leggere)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fillStyle = 'rgba(10,14,24,.85)'; g.fill();
+  g.lineWidth = 6; g.strokeStyle = '#8ab8ff'; g.stroke();
+  g.fillStyle = '#eaf2ff'; g.font = 'bold 76px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('i', 64, 70);
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+  marker.renderOrder = 940; marker.scale.setScalar(0.5); marker.position.y = 1.5;
+  group.add(marker); group.userData.marker = marker;
+  // anello del raggio di attivazione (solo in editor)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0x8ab8ff, transparent: true, opacity: 0.3, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(radius);
+  group.add(ring); group.userData.ring = ring;
+  group.userData.isInfopointPart = true;
+  return group;
+}
+// (Ri)costruisce la scheda 3D: immagine sopra (se c'è), titolo, testo con a-capo.
+async function buildInfopointCard(ip) {
+  const old = ip.group.userData.card;
+  if (old) { ip.group.remove(old); if (old.material.map) old.material.map.dispose(); old.material.dispose(); }
+  ip.group.userData.card = null;
+  const title = (ip.title || '').trim(), text = (ip.text || '').trim();
+  if (!title && !text && !ip.img) return;
+  const W = 660, PAD = 34, FT = 42, FS = 29, LH = Math.round(FS * 1.42);
+  const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+  const wrap = (s, font, maxW) => {
+    ctx.font = font; const out = [];
+    for (const para of String(s).split('\n')) {
+      let cur = '';
+      for (const w of para.split(/\s+/).filter(Boolean)) {
+        const t = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t;
+      }
+      out.push(cur);
+    }
+    return out;
+  };
+  const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  const textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2).slice(0, 20) : [];
+  let img = null, imgH = 0;
+  if (ip.img) {
+    try {
+      const url = await resolveUoSrc(ip.img);
+      img = new Image(); img.crossOrigin = 'anonymous'; img.src = url;
+      await img.decode();
+      imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
+    } catch { img = null; imgH = 0; }
+  }
+  const H = Math.max(120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
+  c.width = W; c.height = H;
+  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
+  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
+  let y = PAD;
+  if (img && imgH) {
+    ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
+    ctx.drawImage(img, PAD, y, W - PAD * 2, imgH); ctx.restore();
+    y += imgH + 18;
+  }
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#f2f7ff'; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
+  for (const ln of titleLines) { ctx.fillText(ln, PAD, y); y += Math.round(FT * 1.2); }
+  if (titleLines.length) y += 10;
+  ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
+  for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.renderOrder = 945;
+  const HU = Math.min(2.8, Math.max(1.1, H / 300));
+  sp.scale.set((W / H) * HU, HU, 1);
+  sp.position.y = 1.85 + HU / 2;
+  sp.visible = !inPlay();   // in play la accende la distanza (checkInfopoints)
+  ip.group.add(sp); ip.group.userData.card = sp;
+}
+function addInfopoint(posArr, title, text, img, radius, id, save) {
+  if (id == null) id = nextInfopointId();
+  _ipSeq = Math.max(_ipSeq, id);
+  radius = radius || 8;
+  const group = createInfopointVisual(radius);
+  group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
+  group.userData.gizmoName = `Infopoint ${id}`;
+  scene.add(group);
+  const ip = { id, group, title: title || '', text: text || '', img: img || null, radius };
+  infopoints.push(ip);
+  buildInfopointCard(ip);
+  if (save) saveInfopoints();
+  return ip;
+}
+function removeInfopoint(ip) {
+  if (gizmoTarget === ip.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  const idx = infopoints.indexOf(ip);
+  scene.remove(ip.group);                  // NON dispose: serve per l'undo
+  if (idx !== -1) infopoints.splice(idx, 1);
+  saveInfopoints();
+  showNotification(`🗑 Infopoint ${ip.id} rimosso — Ctrl+Z per annullare`);
+  undoStack.push(() => {
+    scene.add(ip.group);
+    if (infopoints.indexOf(ip) === -1) infopoints.splice(Math.min(idx < 0 ? infopoints.length : idx, infopoints.length), 0, ip);
+    saveInfopoints();
+    showNotification('↩️ Infopoint ' + ip.id + ' ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
+function saveInfopoints() {
+  scheduleExtras();
+  const data = infopoints.map(ip => ({
+    id: ip.id,
+    pos: ip.group.position.toArray().map(v => +v.toFixed(3)),
+    title: ip.title || '', text: ip.text || '',
+    ...(ip.img ? { img: ip.img } : {}),
+    radius: +(+ip.radius || 8).toFixed(2),
+  }));
+  localStorage.setItem(IP_STORE_KEY, JSON.stringify(data));
+}
+function loadSavedInfopoints() {
+  if (EDIT_MODE) {
+    const ls = localStorage.getItem(IP_STORE_KEY);
+    if (ls) { try { return JSON.parse(ls); } catch {} }
+  }
+  return SCENE_CONFIG.infopoints || [];
+}
+let _selInfopoint = null;
+function syncInfopointUI(ip) {
+  const t = document.getElementById('ipc-title'); if (t) t.value = ip.title || '';
+  const x = document.getElementById('ipc-text'); if (x) x.value = ip.text || '';
+  const r = document.getElementById('ipc-radius'); if (r) r.value = ip.radius;
+  const cl = document.getElementById('ipc-img-clear'); if (cl) cl.style.display = ip.img ? '' : 'none';
+}
+let _ipRebuildT = null;
+function scheduleInfopointCard(ip) { clearTimeout(_ipRebuildT); _ipRebuildT = setTimeout(() => buildInfopointCard(ip), 250); }
+function addInfopointInFront() {
+  const p = _spawnPoint();
+  const ip = addInfopoint([p[0], 0, p[2]], '', '', null, 8, null, true);
+  switchMenuTab('spatial');
+  selectGeneric(ip.group, 'Infopoint ' + ip.id);   // pannello subito aperto per scrivere titolo/testo
+  showNotification('Infopoint creato: scrivi titolo e testo nell\'Inspector');
+}
+// In play la scheda si accende entro il raggio; in editor è sempre visibile (per comporla).
+function checkInfopoints() {
+  if (!infopoints.length) return;
+  const play = inPlay();
+  const pw = play ? playerWorld() : null;
+  for (const ip of infopoints) {
+    const u = ip.group.userData;
+    if (u.ring) u.ring.visible = !play;
+    if (!u.card) continue;
+    if (!play) { u.card.visible = true; continue; }
+    const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
+    u.card.visible = (dx * dx + dz * dz) <= ip.radius * ip.radius;
+  }
 }
 
 // ─── Interactable: visual + prossimità + trigger animazione ──────────────────
@@ -3997,6 +4183,7 @@ function persistGizmoTarget(obj) {
   }
   if (obj.userData.isInteractablePart) { saveInteractables();  return; }
   if (obj.userData.isQuestTriggerPart) { saveQuestTriggers();  return; }
+  if (obj.userData.isInfopointPart)    { saveInfopoints();     return; }
   if (obj.userData.gizmoName) saveObjectPosition(obj.userData.gizmoName, obj);
 }
 
@@ -7401,6 +7588,9 @@ async function loadScene() {
     updateTeleportLabel(tp);   // insegna sopra il pad (se c'è un testo)
   }
 
+  // Ricrea gli infopoint salvati (marker + scheda con titolo/testo/foto)
+  for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false);
+
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
   // Entrance point di DEFAULT: ogni progetto ne ha sempre uno visibile in editor.
@@ -8208,6 +8398,13 @@ function refreshInspectorProps() {
     trComp.style.display = _selTrigger ? 'block' : 'none';
     if (_selTrigger) syncTriggerUI(_selTrigger);
   }
+  // Pannello "Infopoint": visibile quando è selezionato un infopoint
+  const ipComp = document.getElementById('infopoint-comp');
+  if (ipComp) {
+    _selInfopoint = gizmoTarget ? (infopoints.find(i => i.group === gizmoTarget) || null) : null;
+    ipComp.style.display = _selInfopoint ? 'block' : 'none';
+    if (_selInfopoint) syncInfopointUI(_selInfopoint);
+  }
   // Pannello "Materiale": colore/roughness/metalness degli editabili custom con materiale standard
   const matComp = document.getElementById('mat-comp');
   if (matComp) {
@@ -8511,6 +8708,7 @@ function deleteSelected() {
   const ep = entrances.find(e => e.group === g);                             if (ep) { removeEntrance(ep); return true; }
   const ia = interactables.find(i => i.group === g);                         if (ia) { removeInteractable(ia); return true; }
   const tr = questTriggers.find(t => t.group === g);                         if (tr) { removeQuestTrigger(tr); return true; }
+  const ipf = infopoints.find(i => i.group === g);                           if (ipf) { removeInfopoint(ipf); return true; }
   return false;
 }
 
@@ -8884,6 +9082,50 @@ function setupCoordEditor() {
   if (trcTask) trcTask.addEventListener('change', () => { if (!_selTrigger) return; _selTrigger.taskId = +trcTask.value || 0; const q = questById(_selTrigger.questId); const t = q && q.tasks.find(x => x.id === _selTrigger.taskId); _selTrigger.name = t ? t.name : ''; saveQuestTriggers(); updateTriggerVisibility(_selTrigger); });
   const trcRadius = document.getElementById('trc-radius');
   if (trcRadius) trcRadius.addEventListener('input', () => { if (!_selTrigger) return; const r = Math.max(0.5, parseFloat(trcRadius.value) || QUEST_TRIGGER_R); _selTrigger.radius = r; if (_selTrigger.group.userData.ring) _selTrigger.group.userData.ring.scale.setScalar(r); saveQuestTriggers(); });
+  // Pannello "Infopoint": titolo / testo / immagine / raggio (scheda ricostruita live)
+  const ipcTitle = document.getElementById('ipc-title');
+  if (ipcTitle) {
+    ipcTitle.addEventListener('input', () => { if (!_selInfopoint) return; _selInfopoint.title = ipcTitle.value; scheduleInfopointCard(_selInfopoint); });
+    ipcTitle.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
+    ipcTitle.addEventListener('keydown', e => e.stopPropagation());
+    ipcTitle.addEventListener('keyup', e => e.stopPropagation());
+  }
+  const ipcText = document.getElementById('ipc-text');
+  if (ipcText) {
+    ipcText.addEventListener('input', () => { if (!_selInfopoint) return; _selInfopoint.text = ipcText.value; scheduleInfopointCard(_selInfopoint); });
+    ipcText.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
+    ipcText.addEventListener('keydown', e => e.stopPropagation());
+    ipcText.addEventListener('keyup', e => e.stopPropagation());
+  }
+  const ipcRadius = document.getElementById('ipc-radius');
+  if (ipcRadius) ipcRadius.addEventListener('change', () => {
+    if (!_selInfopoint) return;
+    const r = Math.max(1, parseFloat(ipcRadius.value) || 8);
+    _selInfopoint.radius = r;
+    if (_selInfopoint.group.userData.ring) _selInfopoint.group.userData.ring.scale.setScalar(r);
+    saveInfopoints(); markDirty();
+  });
+  const ipcImgBtn = document.getElementById('ipc-img-btn'), ipcImgIn = document.getElementById('ipc-img-in'), ipcImgClear = document.getElementById('ipc-img-clear');
+  if (ipcImgBtn && ipcImgIn) {
+    ipcImgBtn.addEventListener('click', () => { if (_selInfopoint) ipcImgIn.click(); });
+    ipcImgIn.addEventListener('change', async () => {
+      const f = ipcImgIn.files && ipcImgIn.files[0]; ipcImgIn.value = '';
+      if (!f || !_selInfopoint) return;
+      if (!confirmHeavyFile('image', f)) return;
+      showNotification('⏳ Carico l\'immagine…');
+      const ip = _selInfopoint;
+      ip.img = await storeUserFile(f);
+      await buildInfopointCard(ip);
+      saveInfopoints(); markDirty(); syncInfopointUI(ip);
+      showNotification('Immagine aggiunta alla scheda');
+    });
+  }
+  if (ipcImgClear) ipcImgClear.addEventListener('click', () => {
+    if (!_selInfopoint) return;
+    _selInfopoint.img = null;
+    buildInfopointCard(_selInfopoint);
+    saveInfopoints(); markDirty(); syncInfopointUI(_selInfopoint);
+  });
   // Azioni del Trigger: partono quando l'avatar entra nella zona
   const trcActAdd = document.getElementById('trc-act-add');
   if (trcActAdd) trcActAdd.addEventListener('click', () => {
@@ -9547,6 +9789,7 @@ function buildSceneConfigObject() {
     actionZones:   actionZoneDefArray(),
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
+    infopoints:    loadSavedInfopoints(),   // schede informative (marker + titolo/testo/foto)
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
     wireframes:    gltfCharacters.filter(c => c._wireframe && c.name).map(c => c.name),   // modelli pubblicati in fil di ferro
     parenting:     SCENE_CONFIG.parenting || {},   // gerarchia figlio→genitore (drag&drop stile Unity)
@@ -10255,9 +10498,10 @@ function addSea() {
   setTimeout(() => { if (typeof selectSea === 'function') selectSea(); }, 90);   // dopo il rebuild dell'outliner
 }
 
-// Menu "+" della categoria SPATIAL FEATURES: aggiunge teleport/interagibile/trigger/quest.
+// Menu "+" della categoria SPATIAL FEATURES: aggiunge teleport/interactable/trigger/infopoint/quest.
 // Riusa le funzioni di creazione esistenti, poi resta nell'outliner principale (tab "models").
 const SVG_FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+const SVG_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
 function openSpatialMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
@@ -10265,6 +10509,7 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_TELEPORT, label: 'Teleport',     fn: addTeleportInFront },
     { ico: SVG_HAND,     label: 'Interactable', fn: addInteractableInFront },
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
+    { ico: SVG_INFO,     label: 'Infopoint',    fn: addInfopointInFront },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
   ];
   for (const it of items) {
@@ -10766,12 +11011,13 @@ function rebuildModelsList() {
   after(buildLightingRow());
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
-  // 3b) SPATIAL FEATURES — teleport/interagibile/trigger/quest, con "+"; prima di Oggetti.
-  const nFeat = teleports.length + interactables.length + questTriggers.length + quests.length;
+  // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
+  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + quests.length;
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
   for (const tp of teleports) after(buildExtraRow({ name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) }));
   for (const ia of interactables) after(buildExtraRow({ name: ia.group.userData.gizmoName || `Interactable ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) }));
   for (const tr of questTriggers) after(buildExtraRow({ name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) }));
+  for (const ip of infopoints) after(buildExtraRow({ name: ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, `Infopoint ${ip.id}`), onDelete: () => removeInfopoint(ip) }));
   for (const q of quests) after(buildQuestRow(q));
 
   // 3c) HUD — overlay creati dai bundle: clicca un HUD per spostarlo/scalarlo nella scena (riduci-a-icona col pulsantino)
@@ -11510,6 +11756,7 @@ function animate(timestamp, frame) {
   else if (currentSpatialIA) { currentSpatialIA = null; hideInteractPanel(); }
   checkQuestTriggers();   // zone-trigger delle quest (camminandoci dentro spunta la task)
   checkActionZones();     // zone-azione (es. siediti alla poltrona → compare il menù)
+  checkInfopoints();      // schede informative: si accendono avvicinandosi al marker
   if (!inPlay()) refreshSelectionRings();   // anelli raggio solo sull'oggetto selezionato (non in anteprima)
   if (_questVrPanel) _questVrPanel.visible = renderer.xr.isPresenting && quests.some(q => q.tasks.length);
 
