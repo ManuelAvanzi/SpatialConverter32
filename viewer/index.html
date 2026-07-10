@@ -1608,6 +1608,10 @@
   <!-- Componente Teleport — visibile solo quando è selezionato un teleport (pad o destinazione) -->
   <div id="teleport-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/></svg>Teleport</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo sopra il pad (opzionale)</span></div>
+    <input type="text" id="tp-label-in" placeholder="Es. Vai al piano espositivo" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Nome della destinazione (all'arrivo)</span></div>
+    <input type="text" id="tp-destlabel-in" placeholder="Es. Piano espositivo" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
     <button class="preset-btn" id="tp-move-pad" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:4px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>Sposta il pad (dove sali)</button>
     <button class="preset-btn" id="tp-set-dest" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>Imposta destinazione (dove arrivi)</button>
     <button class="preset-btn" id="tp-goto" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>Vai al pad</button>
@@ -2144,13 +2148,38 @@ function addTeleport(padArr, targetArr, id, save) {
     color: 0x66ccff, transparent: true, opacity: 0.5, depthWrite: false }));
   scene.add(link);
 
-  const tp = { id, padGroup, targetGroup, link, row: null };
+  const tp = { id, padGroup, targetGroup, link, label: '', destLabel: '', row: null };
   teleports.push(tp);
   addTeleportRow(tp);
   if (save) saveTeleports();
   return tp;
 }
 
+// Insegna 3D sopra il pad: il testo del teleport ("Vai a …"), visibile in editor e in play.
+function updateTeleportLabel(tp) {
+  const old = tp.padGroup.userData.labelSprite;
+  if (old) { tp.padGroup.remove(old); if (old.material.map) old.material.map.dispose(); old.material.dispose(); }
+  tp.padGroup.userData.labelSprite = null;
+  const text = (tp.label || '').trim();
+  if (!text) return;
+  const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+  const FS = 44;
+  ctx.font = `bold ${FS}px 'Segoe UI', sans-serif`;
+  const tw = Math.ceil(ctx.measureText(text).width);
+  c.width = tw + 60; c.height = 84;
+  ctx.fillStyle = 'rgba(8,12,20,0.82)'; _roundRect(ctx, 0, 0, c.width, c.height, 32); ctx.fill();
+  ctx.strokeStyle = 'rgba(102,204,255,0.55)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, c.width - 3, c.height - 3, 30); ctx.stroke();
+  ctx.fillStyle = '#eaf4ff'; ctx.font = `bold ${FS}px 'Segoe UI', sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.renderOrder = 950;
+  const H = 0.34;
+  sp.scale.set((c.width / c.height) * H, H, 1);
+  sp.position.y = 2.35;
+  tp.padGroup.add(sp);
+  tp.padGroup.userData.labelSprite = sp;
+}
 function removeTeleport(tp) {
   if (gizmoTarget === tp.padGroup || gizmoTarget === tp.targetGroup) {
     transformControls.detach(); gizmoTarget = null; hideCoordEditor();
@@ -2180,6 +2209,8 @@ function saveTeleports() {
     id: tp.id,
     pad:    tp.padGroup.position.toArray().map(v => +v.toFixed(3)),
     target: tp.targetGroup.position.toArray().map(v => +v.toFixed(3)),
+    ...(tp.label ? { label: tp.label } : {}),
+    ...(tp.destLabel ? { destLabel: tp.destLabel } : {}),
   }));
   localStorage.setItem(TP_STORE_KEY, JSON.stringify(data));
 }
@@ -2496,7 +2527,8 @@ function checkTeleports() {
     }
     teleportPlayerTo(t.x, gy, t.z);
     teleportCooldownUntil = performance.now() + 1200;
-    showNotification(`🌀 Teleport ${tp.id}`);
+    // All'arrivo: il nome della destinazione (se impostato) conferma dove sei atterrato
+    showNotification(tp.destLabel ? '🌀 ' + tp.destLabel : `🌀 Teleport ${tp.id}`);
     break;
   }
 }
@@ -7362,7 +7394,11 @@ async function loadScene() {
   await loadGltfCharacters();
 
   // Ricrea i teleport salvati (Spatial features)
-  for (const t of loadSavedTeleports()) addTeleport(t.pad, t.target, t.id, false);
+  for (const t of loadSavedTeleports()) {
+    const tp = addTeleport(t.pad, t.target, t.id, false);
+    tp.label = t.label || ''; tp.destLabel = t.destLabel || '';
+    updateTeleportLabel(tp);   // insegna sopra il pad (se c'è un testo)
+  }
 
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
@@ -8152,6 +8188,10 @@ function refreshInspectorProps() {
     _selTeleport = (gizmoTarget && gizmoTarget.userData && gizmoTarget.userData.isTeleportPart)
       ? teleports.find(t => t.padGroup === gizmoTarget || t.targetGroup === gizmoTarget) || null : null;
     tpComp.style.display = _selTeleport ? 'block' : 'none';
+    if (_selTeleport) {
+      const li = document.getElementById('tp-label-in'); if (li) li.value = _selTeleport.label || '';
+      const di = document.getElementById('tp-destlabel-in'); if (di) di.value = _selTeleport.destLabel || '';
+    }
   }
   // Pannello "Interagibile": visibile quando è selezionato un interagibile
   const iaComp = document.getElementById('ia-comp');
@@ -8780,6 +8820,21 @@ function setupCoordEditor() {
   if (tpSetDest) tpSetDest.addEventListener('click', () => { if (_selTeleport) enterPlaceTargetMode(_selTeleport); });
   const tpGoto = document.getElementById('tp-goto');
   if (tpGoto) tpGoto.addEventListener('click', () => { if (_selTeleport) gotoTeleportPad(_selTeleport); });
+  // Testi del teleport: insegna sopra il pad (live) + nome destinazione all'arrivo
+  const tpLabelIn = document.getElementById('tp-label-in');
+  if (tpLabelIn) {
+    tpLabelIn.addEventListener('input', () => { if (!_selTeleport) return; _selTeleport.label = tpLabelIn.value; updateTeleportLabel(_selTeleport); });
+    tpLabelIn.addEventListener('change', () => { saveTeleports(); markDirty(); });
+    tpLabelIn.addEventListener('keydown', e => e.stopPropagation());
+    tpLabelIn.addEventListener('keyup', e => e.stopPropagation());
+  }
+  const tpDestIn = document.getElementById('tp-destlabel-in');
+  if (tpDestIn) {
+    tpDestIn.addEventListener('input', () => { if (_selTeleport) _selTeleport.destLabel = tpDestIn.value; });
+    tpDestIn.addEventListener('change', () => { saveTeleports(); markDirty(); });
+    tpDestIn.addEventListener('keydown', e => e.stopPropagation());
+    tpDestIn.addEventListener('keyup', e => e.stopPropagation());
+  }
   // Pannello "Interagibile" (nell'Inspector): testo / raggio / animazione / stato
   const iacText = document.getElementById('iac-text');
   if (iacText) {
