@@ -2621,8 +2621,7 @@ function settleEntranceOnGround(group) {
     return false;
   }
   return true;   // nessun collider in scena e nessuna posizione precedente: lascialo dov'è
-}
-function removeEntrance(ep) {
+}function removeEntrance(ep) {
   // Ogni progetto ha SEMPRE un entrance point: l'ultimo rimasto non si elimina, si sposta soltanto
   if (entrances.length <= 1) { showNotification("L'entrance point non si può eliminare: si può solo spostare"); return; }
   if (gizmoTarget === ep.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
@@ -2644,12 +2643,15 @@ function removeEntrance(ep) {
 
 function saveEntrances() {
   scheduleExtras();
-  const data = entrances.map(e => ({
-    id: e.id,
-    pos: e.group.position.toArray().map(v => +v.toFixed(3)),
-    yaw: +e.yaw.toFixed(4),
-    radius: +e.radius.toFixed(3),
-  }));
+  const data = entrances.map(e => {
+    e.yaw = e.group.rotation.y;   // la rotazione Y del gizmo È la direzione di spawn
+    return {
+      id: e.id,
+      pos: e.group.position.toArray().map(v => +v.toFixed(3)),
+      yaw: +e.yaw.toFixed(4),
+      radius: +e.radius.toFixed(3),
+    };
+  });
   localStorage.setItem(EP_STORE_KEY, JSON.stringify(data));
 }
 function loadSavedEntrances() {
@@ -3952,7 +3954,14 @@ function persistGizmoTarget(obj) {
   if (obj.userData.isSea) { _seaParams.level = +obj.position.y.toFixed(2); _seaParams.posX = +obj.position.x.toFixed(2); _seaParams.posZ = +obj.position.z.toFixed(2); if (typeof syncSeaUI === 'function') syncSeaUI(); return; }   // il Mare salva livello+posizione in environmentParams
   if (obj.userData.isUserObject)       { saveUserObjects();    return; }
   if (obj.userData.isTeleportPart)     { saveTeleports();      return; }
-  if (obj.userData.isEntrancePart)     { settleEntranceOnGround(obj); saveEntrances(); return; }   // solo su superfici solide
+  if (obj.userData.isEntrancePart) {
+    // L'entrance sta dritto (niente inclinazioni): conta solo la rotazione Y,
+    // che È la direzione in cui il visitatore guarderà allo spawn (prima o terza persona).
+    obj.rotation.x = 0; obj.rotation.z = 0;
+    settleEntranceOnGround(obj);   // solo su superfici solide
+    saveEntrances();
+    return;
+  }
   if (obj.userData.isInteractablePart) { saveInteractables();  return; }
   if (obj.userData.isQuestTriggerPart) { saveQuestTriggers();  return; }
   if (obj.userData.gizmoName) saveObjectPosition(obj.userData.gizmoName, obj);
