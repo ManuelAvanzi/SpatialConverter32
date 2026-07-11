@@ -29,13 +29,29 @@ public static class SpatialQuestExporter
     [MenuItem("Tools/Esporta Quest per il Web")]
     public static void Export()
     {
-        var quests = Object.FindObjectsOfType<SpatialQuest>(true);
-        if (quests == null || quests.Length == 0)
+        string path = EditorUtility.SaveFilePanel(
+            "Esporta Quest per il Web", GuessDefaultDir(), "unity-quests.json", "json");
+        if (string.IsNullOrEmpty(path)) return;
+
+        int n = ExportToPath(path);
+        if (n < 0)
         {
             EditorUtility.DisplayDialog("Esporta Quest",
                 "Nessun componente Spatial Quest trovato nella scena aperta.", "OK");
             return;
         }
+        EditorUtility.DisplayDialog("Esporta Quest",
+            $"Esportate {n} quest in:\n{path}\n\n" +
+            "Nel viewer web (?edit): colonna Tools ▸ Importa interactable + quest… e scegli questo file.",
+            "OK");
+    }
+
+    // Scrive il JSON senza dialoghi (riusato da "Esporta TUTTO per MetaReality").
+    // Ritorna quante quest ha esportato, -1 se nella scena non ce ne sono.
+    public static int ExportToPath(string path)
+    {
+        var quests = Object.FindObjectsOfType<SpatialQuest>(true);
+        if (quests == null || quests.Length == 0) return -1;
 
         var ci = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
@@ -105,16 +121,9 @@ public static class SpatialQuestExporter
         sb.Append("  ]\n");
         sb.Append("}\n");
 
-        string path = EditorUtility.SaveFilePanel(
-            "Esporta Quest per il Web", GuessDefaultDir(), "unity-quests.json", "json");
-        if (string.IsNullOrEmpty(path)) return;
-
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
         Debug.Log($"[SpatialQuestExporter] {quests.Length} quest, {links.Count} link → {path}");
-        EditorUtility.DisplayDialog("Esporta Quest",
-            $"Esportate {quests.Length} quest e {links.Count} link interactable→task in:\n{path}\n\n" +
-            "Nel viewer web (?edit): tab Spatial ▸ 🎮 Importa da Unity… e scegli questo file.",
-            "OK");
+        return quests.Length;
     }
 
     private static void CollectLinks(SpatialEvent ev, string uid, List<string> outList)

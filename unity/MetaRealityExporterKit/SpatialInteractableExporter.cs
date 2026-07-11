@@ -1,8 +1,9 @@
 // SpatialInteractableExporter.cs
 // Esporta tutti gli Spatial Interactable della scena aperta in un JSON
-// importabile dal viewer web (claudeSpatConverter) tramite "🎮 Importa da Unity…".
+// importabile dal viewer web (colonna Tools ▸ Importa interactable + quest…).
 //
 // Uso: Tools ▸ Esporta Interactable per il Web
+//      (o in un colpo solo: Tools ▸ Esporta TUTTO per MetaReality)
 //
 // Mappa: posizione world (conversione assi Unity→Three: X=-X, Y=Y, Z=+Z),
 // interactText → text, interactiveRadius → radius, visibilityRadius, iconType.
@@ -26,14 +27,30 @@ public static class SpatialInteractableExporter
     [MenuItem(MenuPath)]
     public static void Export()
     {
-        // include anche i GameObject disattivati
-        var items = Object.FindObjectsOfType<SpatialInteractable>(true);
-        if (items == null || items.Length == 0)
+        string path = EditorUtility.SaveFilePanel(
+            "Esporta Interactable per il Web", GuessDefaultDir(), "unity-interactables.json", "json");
+        if (string.IsNullOrEmpty(path)) return;
+
+        int n = ExportToPath(path);
+        if (n < 0)
         {
             EditorUtility.DisplayDialog("Esporta Interactable",
                 "Nessun componente Spatial Interactable trovato nella scena aperta.", "OK");
             return;
         }
+        EditorUtility.DisplayDialog("Esporta Interactable",
+            $"Esportati {n} interactable in:\n{path}\n\n" +
+            "Nel viewer web (?edit): colonna Tools ▸ Importa interactable + quest… e scegli questo file.",
+            "OK");
+    }
+
+    // Scrive il JSON senza dialoghi (riusato da "Esporta TUTTO per MetaReality").
+    // Ritorna quanti interactable ha esportato, -1 se nella scena non ce ne sono.
+    public static int ExportToPath(string path)
+    {
+        // include anche i GameObject disattivati
+        var items = Object.FindObjectsOfType<SpatialInteractable>(true);
+        if (items == null || items.Length == 0) return -1;
 
         var ci = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
@@ -75,17 +92,9 @@ public static class SpatialInteractableExporter
         sb.Append("  ]\n");
         sb.Append("}\n");
 
-        string defaultName = "unity-interactables.json";
-        string path = EditorUtility.SaveFilePanel(
-            "Esporta Interactable per il Web", GuessDefaultDir(), defaultName, "json");
-        if (string.IsNullOrEmpty(path)) return;
-
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
         Debug.Log($"[SpatialInteractableExporter] Esportati {items.Length} interactable → {path}");
-        EditorUtility.DisplayDialog("Esporta Interactable",
-            $"Esportati {items.Length} interactable in:\n{path}\n\n" +
-            "Nel viewer web (in ?edit): tab Spatial ▸ 🎮 Importa da Unity… e scegli questo file.",
-            "OK");
+        return items.Length;
     }
 
     // Path gerarchico tipo "Environment/Interactable-scivolamento"
