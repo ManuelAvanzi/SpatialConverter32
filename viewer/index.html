@@ -213,6 +213,30 @@
     .uq-btn:hover { background: rgba(74,158,255,.45); color: #fff; }
     #uq-feed { min-height: 26px; text-align: center; margin-top: 12px; font-weight: 700; }
     #uq-feed.ko { color: #ff8a8a; } #uq-feed.okk { color: #8effb4; }
+    /* Overlay Infopoint: la lente porta la scheda a schermo intero */
+    #ip-overlay { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+      background: rgba(14,18,26,.97); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.14);
+      border-radius: 18px; padding: 18px 22px; z-index: 57; display: none; color: #eef2f8;
+      width: min(560px, 92vw); max-height: 88vh; overflow-y: auto; box-shadow: 0 16px 60px rgba(0,0,0,.6); }
+    #ip-overlay.open { display: block; }
+    .ipo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 1.05rem; margin-bottom: 10px; }
+    .ipo-btns { display: flex; gap: 8px; }
+    .ipo-btns button { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); color: inherit;
+      width: 30px; height: 30px; border-radius: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .ipo-btns button svg { width: 15px; height: 15px; }
+    #ipo-close:hover { background: rgba(255,90,90,.4); }
+    #ipo-edit:hover { background: rgba(74,158,255,.4); }
+    #ipo-img { display: none; width: 100%; border-radius: 12px; margin-bottom: 12px; max-height: 42vh; object-fit: cover; }
+    #ipo-text { white-space: pre-line; font-size: .92rem; line-height: 1.5; }
+    #ipo-editbox { display: none; }
+    #ipo-editbox input[type=text], #ipo-editbox textarea { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.16); border-radius: 8px; color: inherit; padding: 7px 9px; font-size: .85rem; margin-bottom: 8px; font-family: inherit; resize: vertical; }
+    .ipo-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .ipo-act { padding: 7px 12px; border-radius: 9px; cursor: pointer; font-size: .78rem; font-weight: 700;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); color: inherit; }
+    .ipo-act:hover { background: rgba(255,255,255,.16); }
+    .ipo-act.primary { background: rgba(74,158,255,.25); border-color: rgba(74,158,255,.5); }
+    .ipo-act.primary:hover { background: rgba(74,158,255,.5); }
     /* tile dei livelli: viaggio + quiz */
     .lv-tile.go { cursor: pointer; }
     .lv-tile.go:hover { border-color: rgba(74,158,255,.6); background: rgba(52,68,86,.95); }
@@ -1160,6 +1184,31 @@
   <div id="uq-feed"></div>
 </div>
 
+<!-- Infopoint a schermo intero (si apre con la lente accanto al marker) -->
+<div id="ip-overlay">
+  <div class="ipo-head"><span id="ipo-title"></span><div class="ipo-btns">
+    <button id="ipo-edit" title="Modifica testo e immagine" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>
+    <button id="ipo-close" title="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div></div>
+  <img id="ipo-img" alt="">
+  <div id="ipo-text"></div>
+  <div id="ipo-editbox">
+    <input type="text" id="ipo-e-title" placeholder="Titolo">
+    <textarea id="ipo-e-text" rows="6" placeholder="Testo"></textarea>
+    <div class="ipo-row">
+      <button class="ipo-act" id="ipo-e-img">Cambia immagine</button>
+      <button class="ipo-act" id="ipo-e-noimg">Rimuovi immagine</button>
+      <span style="flex:1"></span>
+      <button class="ipo-act" id="ipo-e-reset" title="Torna al contenuto originale della redazione">Ripristina originale</button>
+    </div>
+    <div class="ipo-row" style="margin-top:10px;justify-content:flex-end">
+      <button class="ipo-act" id="ipo-e-cancel">Annulla</button>
+      <button class="ipo-act primary" id="ipo-e-save">Salva</button>
+    </div>
+    <input type="file" id="ipo-e-imgin" accept="image/jpeg,image/png,image/webp" style="display:none">
+  </div>
+</div>
+
 <!-- Scene Vitals (solo editor) -->
 <div id="scene-vitals"></div>
 <div id="vit-tip"></div>   <!-- tooltip "Guida ai parametri" sui valori di Scene Vitals -->
@@ -1631,7 +1680,10 @@
     </div>
     <input type="file" id="ipc-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
     <div class="lp-row"><label>Raggio (m)</label><input type="number" id="ipc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
-    <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio e sparisce quando esce. In editor è sempre visibile, per comporla.</div>
+    <div class="lp-row"><label>Colore testo</label><input type="color" id="ipc-fg" value="#f2f7ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <div class="lp-row"><label>Colore sfondo</label><input type="color" id="ipc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Modificabile dai visitatori</span><input type="checkbox" id="ipc-editable"></label>
+    <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio; la <b>lente</b> la apre a schermo intero. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
   </div>
   <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
   <div id="ia-comp" style="display:none">
@@ -2913,9 +2965,21 @@ function createInfopointVisual(radius) {
   g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fillStyle = 'rgba(10,14,24,.85)'; g.fill();
   g.lineWidth = 6; g.strokeStyle = '#8ab8ff'; g.stroke();
   g.fillStyle = '#eaf2ff'; g.font = 'bold 76px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('i', 64, 70);
-  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+  // depthTest attivo: il marker è occluso da avatar e pareti (niente effetto raggi-X)
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: true }));
   marker.renderOrder = 940; marker.scale.setScalar(0.5); marker.position.y = 1.5;
   group.add(marker); group.userData.marker = marker;
+  // lente d'ingrandimento: compare in play entro il raggio e apre la scheda a schermo intero
+  const lc = document.createElement('canvas'); lc.width = lc.height = 128;
+  const lg = lc.getContext('2d');
+  lg.beginPath(); lg.arc(64, 64, 54, 0, Math.PI * 2); lg.fillStyle = 'rgba(10,14,24,.85)'; lg.fill();
+  lg.lineWidth = 6; lg.strokeStyle = '#8ab8ff'; lg.stroke();
+  lg.strokeStyle = '#eaf2ff'; lg.lineWidth = 9; lg.lineCap = 'round';
+  lg.beginPath(); lg.arc(57, 57, 21, 0, Math.PI * 2); lg.stroke();
+  lg.beginPath(); lg.moveTo(74, 74); lg.lineTo(93, 93); lg.stroke();
+  const lens = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: true }));
+  lens.renderOrder = 941; lens.scale.setScalar(0.34); lens.position.set(0.45, 1.5, 0); lens.visible = false;
+  group.add(lens); group.userData.lens = lens;
   // anello del raggio di attivazione (solo in editor)
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40),
     new THREE.MeshBasicMaterial({ color: 0x8ab8ff, transparent: true, opacity: 0.3, depthWrite: false }));
@@ -2923,6 +2987,12 @@ function createInfopointVisual(radius) {
   group.add(ring); group.userData.ring = ring;
   group.userData.isInfopointPart = true;
   return group;
+}
+// hex "#rrggbb" → "rgba(r,g,b,a)" — per sfondo/testo personalizzati della scheda
+function _ipRgba(hex, a) {
+  const h = String(hex || '').replace('#', '');
+  if (h.length !== 6) return `rgba(12,16,26,${a})`;
+  return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
 }
 // (Ri)costruisce la scheda 3D: immagine sopra (se c'è), titolo, testo con a-capo.
 async function buildInfopointCard(ip) {
@@ -2958,8 +3028,9 @@ async function buildInfopointCard(ip) {
   }
   const H = Math.max(120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
   c.width = W; c.height = H;
-  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
-  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
+  const fg = ip.fg || '#f2f7ff';
+  ctx.fillStyle = _ipRgba(ip.bg || '#0c101a', 0.9); _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
+  ctx.strokeStyle = ip.fg ? _ipRgba(fg, 0.4) : 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
   let y = PAD;
   if (img && imgH) {
     ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
@@ -2967,13 +3038,14 @@ async function buildInfopointCard(ip) {
     y += imgH + 18;
   }
   ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-  ctx.fillStyle = '#f2f7ff'; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
+  ctx.fillStyle = fg; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
   for (const ln of titleLines) { ctx.fillText(ln, PAD, y); y += Math.round(FT * 1.2); }
   if (titleLines.length) y += 10;
-  ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
+  ctx.fillStyle = ip.fg ? _ipRgba(fg, 0.82) : '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  // depthTest attivo: la scheda non si disegna più sopra l'avatar/le pareti
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
   sp.renderOrder = 945;
   const HU = Math.min(2.8, Math.max(1.1, H / 300));
   sp.scale.set((W / H) * HU, HU, 1);
@@ -2981,7 +3053,7 @@ async function buildInfopointCard(ip) {
   sp.visible = !inPlay();   // in play la accende la distanza (checkInfopoints)
   ip.group.add(sp); ip.group.userData.card = sp;
 }
-function addInfopoint(posArr, title, text, img, radius, id, save) {
+function addInfopoint(posArr, title, text, img, radius, id, save, extra) {
   if (id == null) id = nextInfopointId();
   _ipSeq = Math.max(_ipSeq, id);
   radius = radius || 8;
@@ -2989,7 +3061,9 @@ function addInfopoint(posArr, title, text, img, radius, id, save) {
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
   group.userData.gizmoName = `Infopoint ${id}`;
   scene.add(group);
-  const ip = { id, group, title: title || '', text: text || '', img: img || null, radius };
+  const ip = { id, group, title: title || '', text: text || '', img: img || null, radius,
+    fg: (extra && extra.fg) || null, bg: (extra && extra.bg) || null,
+    editable: !!(extra && extra.editable), orig: (extra && extra.orig) || null };
   infopoints.push(ip);
   buildInfopointCard(ip);
   if (save) saveInfopoints();
@@ -3018,6 +3092,9 @@ function saveInfopoints() {
     pos: ip.group.position.toArray().map(v => +v.toFixed(3)),
     title: ip.title || '', text: ip.text || '',
     ...(ip.img ? { img: ip.img } : {}),
+    ...(ip.fg ? { fg: ip.fg } : {}),
+    ...(ip.bg ? { bg: ip.bg } : {}),
+    ...(ip.editable ? { editable: true } : {}),
     radius: +(+ip.radius || 8).toFixed(2),
   }));
   localStorage.setItem(IP_STORE_KEY, JSON.stringify(data));
@@ -3026,8 +3103,14 @@ function loadSavedInfopoints() {
   if (EDIT_MODE) {
     const ls = localStorage.getItem(IP_STORE_KEY);
     if (ls) { try { return JSON.parse(ls); } catch {} }
+    return SCENE_CONFIG.infopoints || [];
   }
-  return SCENE_CONFIG.infopoints || [];
+  // PLAY: sugli infopoint "editable" si applicano i ritocchi locali del visitatore
+  const base = SCENE_CONFIG.infopoints || [];
+  const ov = _ipReadEdits();
+  return base.map(d => (d.editable && ov[d.id])
+    ? { ...d, ...ov[d.id], orig: { title: d.title || '', text: d.text || '', img: d.img || null } }
+    : d);
 }
 let _selInfopoint = null;
 function syncInfopointUI(ip) {
@@ -3035,6 +3118,9 @@ function syncInfopointUI(ip) {
   const x = document.getElementById('ipc-text'); if (x) x.value = ip.text || '';
   const r = document.getElementById('ipc-radius'); if (r) r.value = ip.radius;
   const cl = document.getElementById('ipc-img-clear'); if (cl) cl.style.display = ip.img ? '' : 'none';
+  const fg = document.getElementById('ipc-fg'); if (fg) fg.value = ip.fg || '#f2f7ff';
+  const bg = document.getElementById('ipc-bg'); if (bg) bg.value = ip.bg || '#0c101a';
+  const ed = document.getElementById('ipc-editable'); if (ed) ed.checked = !!ip.editable;
 }
 let _ipRebuildT = null;
 function scheduleInfopointCard(ip) { clearTimeout(_ipRebuildT); _ipRebuildT = setTimeout(() => buildInfopointCard(ip), 250); }
@@ -3053,12 +3139,110 @@ function checkInfopoints() {
   for (const ip of infopoints) {
     const u = ip.group.userData;
     if (u.ring) u.ring.visible = !play;
-    if (!u.card) continue;
-    if (!play) { u.card.visible = true; continue; }
+    if (!u.card) { if (u.lens) u.lens.visible = false; continue; }
+    if (!play) { u.card.visible = true; if (u.lens) u.lens.visible = false; continue; }
     const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
-    u.card.visible = (dx * dx + dz * dz) <= ip.radius * ip.radius;
+    const near = (dx * dx + dz * dz) <= ip.radius * ip.radius;
+    u.card.visible = near;
+    if (u.lens) u.lens.visible = near;   // la lente si clicca solo entro il raggio
   }
 }
+
+// ── Lente Infopoint: scheda a schermo intero (#ip-overlay) + modifica del visitatore ──
+// I ritocchi del visitatore (solo infopoint "editable") vivono in localStorage: l'originale
+// della redazione resta intatto per tutti gli altri.
+const IP_EDIT_KEY = 'sc32-ip-edits' + _KP;
+let _ovInfopoint = null;
+function _ipReadEdits() { try { return JSON.parse(localStorage.getItem(IP_EDIT_KEY) || '{}'); } catch { return {}; } }
+function pickInfopointLens(clientX, clientY) {
+  const targets = [];
+  for (const ip of infopoints) {
+    const u = ip.group.userData;
+    if (u.lens && u.lens.visible) { targets.push(u.lens); if (u.marker) targets.push(u.marker); }
+  }
+  if (!targets.length) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  _qNdc.x = ((clientX - r.left) / r.width) * 2 - 1;
+  _qNdc.y = -((clientY - r.top) / r.height) * 2 + 1;
+  _qRay.setFromCamera(_qNdc, viewCam());
+  const hits = _qRay.intersectObjects(targets, false);
+  if (!hits.length) return null;
+  const obj = hits[0].object;
+  return infopoints.find(ip => ip.group.userData.lens === obj || ip.group.userData.marker === obj) || null;
+}
+function openInfopointOverlay(ip) {
+  _ovInfopoint = ip;
+  const ov = document.getElementById('ip-overlay');
+  ov.style.background = _ipRgba(ip.bg || '#0c101a', 0.97);
+  ov.style.color = ip.fg || '#f2f7ff';
+  document.getElementById('ipo-title').textContent = ip.title || 'Infopoint';
+  document.getElementById('ipo-text').textContent = ip.text || '';
+  const img = document.getElementById('ipo-img');
+  img.removeAttribute('src'); img.style.display = 'none';
+  if (ip.img) resolveUoSrc(ip.img).then(u => { if (u && _ovInfopoint === ip) { img.src = u; img.style.display = 'block'; } });
+  document.getElementById('ipo-edit').style.display = (ip.editable && inPlay()) ? 'flex' : 'none';
+  _ipoEditMode(false);
+  ov.classList.add('open');
+}
+function closeInfopointOverlay() { document.getElementById('ip-overlay').classList.remove('open'); _ovInfopoint = null; }
+function _ipoEditMode(on) {
+  document.getElementById('ipo-editbox').style.display = on ? 'block' : 'none';
+  document.getElementById('ipo-text').style.display = on ? 'none' : 'block';
+  if (on && _ovInfopoint) {
+    document.getElementById('ipo-e-title').value = _ovInfopoint.title || '';
+    document.getElementById('ipo-e-text').value = _ovInfopoint.text || '';
+  }
+}
+async function _ipoApplyEdit(patch) {
+  const ip = _ovInfopoint; if (!ip) return;
+  if (!ip.orig) ip.orig = { title: ip.title || '', text: ip.text || '', img: ip.img || null };
+  Object.assign(ip, patch);
+  const edits = _ipReadEdits();
+  edits[ip.id] = { title: ip.title || '', text: ip.text || '', img: ip.img || null };
+  try { localStorage.setItem(IP_EDIT_KEY, JSON.stringify(edits)); } catch {}
+  await buildInfopointCard(ip);
+  openInfopointOverlay(ip);   // ridisegna l'overlay coi nuovi contenuti
+  showNotification('Infopoint aggiornato (vale solo su questo dispositivo)');
+}
+function setupInfopointOverlay() {
+  const ov = document.getElementById('ip-overlay'); if (!ov) return;
+  document.getElementById('ipo-close').addEventListener('click', closeInfopointOverlay);
+  document.getElementById('ipo-edit').addEventListener('click', () => _ipoEditMode(true));
+  document.getElementById('ipo-e-cancel').addEventListener('click', () => _ipoEditMode(false));
+  document.getElementById('ipo-e-save').addEventListener('click', () => {
+    _ipoApplyEdit({ title: document.getElementById('ipo-e-title').value, text: document.getElementById('ipo-e-text').value });
+  });
+  const fin = document.getElementById('ipo-e-imgin');
+  document.getElementById('ipo-e-img').addEventListener('click', () => fin.click());
+  fin.addEventListener('change', async () => {
+    const f = fin.files && fin.files[0]; fin.value = '';
+    if (!f || !_ovInfopoint) return;
+    if (!confirmHeavyFile('image', f)) return;
+    showNotification('⏳ Carico l\'immagine…');
+    const src = await storeUserFile(f);
+    _ipoApplyEdit({ img: src, title: document.getElementById('ipo-e-title').value, text: document.getElementById('ipo-e-text').value });
+  });
+  document.getElementById('ipo-e-noimg').addEventListener('click', () => {
+    _ipoApplyEdit({ img: null, title: document.getElementById('ipo-e-title').value, text: document.getElementById('ipo-e-text').value });
+  });
+  document.getElementById('ipo-e-reset').addEventListener('click', async () => {
+    const ip = _ovInfopoint; if (!ip) return;
+    const edits = _ipReadEdits(); delete edits[ip.id];
+    try { localStorage.setItem(IP_EDIT_KEY, JSON.stringify(edits)); } catch {}
+    if (ip.orig) { ip.title = ip.orig.title; ip.text = ip.orig.text; ip.img = ip.orig.img; }
+    await buildInfopointCard(ip);
+    openInfopointOverlay(ip);
+    showNotification('Contenuto originale ripristinato');
+  });
+  // scrivere nei campi non deve muovere il personaggio (WASD)
+  ['ipo-e-title', 'ipo-e-text'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('keydown', e => e.stopPropagation());
+    el.addEventListener('keyup', e => e.stopPropagation());
+  });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('open')) closeInfopointOverlay(); });
+}
+setupInfopointOverlay();
 
 // ─── Interactable: visual + prossimità + trigger animazione ──────────────────
 // Icona "touch" (mano che preme, stile Material touch_app) — path SVG 24×24
@@ -6321,6 +6505,9 @@ async function init() {
       }
       const ia = pickInteractableSprite(e.clientX, e.clientY);   // clic sull'icona ⊙ → interagisci
       if (ia) { triggerSpatialIA(ia); isDragging = false; return; }
+      // Infopoint: clic sulla lente (o sulla "i") entro il raggio → scheda a schermo intero
+      const ipl = pickInfopointLens(e.clientX, e.clientY);
+      if (ipl) { openInfopointOverlay(ipl); isDragging = false; return; }
       // Oggetti utente: PDF/video/bolla/pill
       const up = pickUserObject(e.clientX, e.clientY);
       if (up && interactUserObject(up.o, up.hit, false)) { isDragging = false; return; }
@@ -6386,10 +6573,12 @@ async function init() {
     for (const c of e.changedTouches) if (c.identifier === _lookTouchId) mine = true;
     if (!mine) return;                 // è finito un altro dito (es. joystick)
     if (!dragMoved) {
-      // tap pulito: prova prima gli oggetti utente (PDF/video/portal), poi interact
+      // tap pulito: lente infopoint, poi oggetti utente (PDF/video/portal), poi interact
       const t = e.changedTouches[0];
-      const up = pickUserObject(t.clientX, t.clientY);
-      if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
+      const ipl = inPlay() ? pickInfopointLens(t.clientX, t.clientY) : null;
+      const up = ipl ? null : pickUserObject(t.clientX, t.clientY);
+      if (ipl) { openInfopointOverlay(ipl); }
+      else if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
       else if (inPlay() && _clickTeleport && cameraMode === 'fps' && clickTeleportAt(t.clientX, t.clientY)) { /* teletrasportato */ }
       else onInteract();
     }
@@ -7589,7 +7778,7 @@ async function loadScene() {
   }
 
   // Ricrea gli infopoint salvati (marker + scheda con titolo/testo/foto)
-  for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false);
+  for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
 
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
@@ -9125,6 +9314,23 @@ function setupCoordEditor() {
     _selInfopoint.img = null;
     buildInfopointCard(_selInfopoint);
     saveInfopoints(); markDirty(); syncInfopointUI(_selInfopoint);
+  });
+  // Colori della scheda (testo / sfondo) + flag "modificabile dai visitatori"
+  const ipcFg = document.getElementById('ipc-fg');
+  if (ipcFg) {
+    ipcFg.addEventListener('input', () => { if (!_selInfopoint) return; _selInfopoint.fg = ipcFg.value; scheduleInfopointCard(_selInfopoint); });
+    ipcFg.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
+  }
+  const ipcBg = document.getElementById('ipc-bg');
+  if (ipcBg) {
+    ipcBg.addEventListener('input', () => { if (!_selInfopoint) return; _selInfopoint.bg = ipcBg.value; scheduleInfopointCard(_selInfopoint); });
+    ipcBg.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
+  }
+  const ipcEditable = document.getElementById('ipc-editable');
+  if (ipcEditable) ipcEditable.addEventListener('change', () => {
+    if (!_selInfopoint) return;
+    _selInfopoint.editable = ipcEditable.checked;
+    saveInfopoints(); markDirty();
   });
   // Azioni del Trigger: partono quando l'avatar entra nella zona
   const trcActAdd = document.getElementById('trc-act-add');
