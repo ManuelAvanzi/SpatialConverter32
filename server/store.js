@@ -150,6 +150,7 @@ async function saveProject(slug, patch) {
   if (patch.status != null) p.status = patch.status;
   if (patch.assetPrefix != null) p.assetPrefix = patch.assetPrefix;
   if (patch.tags != null) p.tags = Array.isArray(patch.tags) ? patch.tags : p.tags;
+  if (patch.description != null) p.description = patch.description;
   if (patch.cover != null) p.cover = patch.cover;
   if (patch.sceneConfig != null) p.sceneConfig = patch.sceneConfig;
   p.updatedAt = new Date().toISOString();
