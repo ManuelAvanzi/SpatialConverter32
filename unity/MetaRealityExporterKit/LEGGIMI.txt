@@ -1,0 +1,45 @@
+KIT EXPORTER METAREALITY — porta un progetto Spatial/Unity sulla piattaforma
+=============================================================================
+
+COS'È
+Un set di script editor per Unity che esporta un laboratorio Spatial
+(ambiente + interactable + quest) in una cartella pronta da importare
+nella piattaforma MetaReality con un solo zip.
+
+INSTALLAZIONE (una volta per progetto Unity)
+1. Copia QUESTA cartella dentro Assets/Editor del progetto Unity del lab.
+   (Se il progetto ha già copie vecchie di questi script — SpatialInteractableExporter,
+   SpatialQuestExporter, SkinnedMeshCombiner — eliminale prima: stessi nomi di classe.)
+2. Per l'export GLB serve il package UnityGLTF. Se manca, aggiungi al file
+   Packages/manifest.json la riga:
+     "org.khronos.unitygltf": "https://github.com/KhronosGroup/UnityGLTF.git",
+   (o installalo dal Package Manager). Senza UnityGLTF gli export JSON
+   funzionano comunque; solo il GLB automatico viene saltato.
+3. Il progetto deve avere l'SDK di Spatial (ce l'ha: è un progetto Spatial).
+
+USO (per ogni laboratorio)
+1. Apri la scena del lab.
+2. SOLO se ci sono personaggi animati: Tools ▸ Combina Skinned Mesh
+   (TUTTI i personaggi), poi esportali come GLB separati
+   (selezione ▸ click destro ▸ UnityGLTF ▸ Export selected as GLB).
+3. Tools ▸ "Esporta TUTTO per MetaReality" ▸ scegli una cartella.
+   Esporta ambiente GLB + interactable + quest e scrive LEGGIMI-IMPORT.txt
+   coi passi successivi. (Selezione attiva = esporta solo quella;
+   nessuna selezione = tutta la scena attiva.)
+4. Comprimi la cartella in .zip.
+5. Piattaforma MetaReality ▸ Nuovo progetto ▸ Editor ▸ colonna Tools ▸
+   "Importa progetto (.zip)". Modelli e funzioni entrano in un colpo.
+6. Rifinisci: entrance point, luci, verifica posizioni feature su 2-3
+   punti di riferimento. Salva e pubblica.
+
+SCENE PESANTI
+Se la scena supera ~1M di vertici o 100 MB di texture, esporta per parti
+(selezioni) e/o comprimi i GLB prima dell'upload — il web ringrazia.
+
+LOGICHE COMPLESSE (SetActive, quiz)
+Gli exporter coprono interactable e quest. Le catene di azioni e i quiz
+si estraggono dallo YAML della scena coi parser del repo piattaforma:
+  node tools/parse_actions.js <scena.unity> unity-actions.json
+  node tools/parse_quiz.js    <scena.unity> unity-quiz.json
+I JSON risultanti vanno nello stesso zip (o importati col pulsante
+"Importa interactable + quest…" della colonna Tools).
