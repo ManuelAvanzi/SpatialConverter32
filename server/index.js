@@ -65,7 +65,10 @@ app.get('/api/projects/:slug', async (req, res) => {
     if (!p) return res.status(404).json({ error: 'Progetto non trovato' });
     if (p.status !== 'published' && !isAuthed(req)) {
       // "In costruzione": al visitatore i soli dati per la pagina di cortesia (mai la scena)
-      if (p.status === 'construction') return res.status(403).json({ construction: true, name: p.name, cover: p.cover || '' });
+      if (p.status === 'construction') return res.status(403).json({
+        construction: true, name: p.name, cover: p.cover || '',
+        partnerLogo: (p.sceneConfig && p.sceneConfig.settings && p.sceneConfig.settings.partnerLogo) || '',
+      });
       return res.status(403).json({ error: 'Bozza riservata' });
     }
     res.json(p);

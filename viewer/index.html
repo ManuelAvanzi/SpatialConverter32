@@ -2008,6 +2008,15 @@ async function loadSceneConfig() {
         SCENE_CONFIG = CURRENT_PROJECT.sceneConfig || { version: 1 };
         document.title = `${CURRENT_PROJECT.name} — MetaReality`;
         { const pt = document.getElementById('proj-title'); if (pt) pt.textContent = CURRENT_PROJECT.name || ''; }   // titolo in alto a sinistra
+        // "In costruzione": in play la pagina di cortesia la vedono TUTTI, anche la
+        // redazione loggata (il Play mostra quello che vede il visitatore). L'editor
+        // (?edit) resta apribile, altrimenti non si potrebbe più lavorare al progetto.
+        if (!EDIT_MODE && CURRENT_PROJECT.status === 'construction') {
+          showProjectConstruction({ name: CURRENT_PROJECT.name, cover: CURRENT_PROJECT.cover || '',
+            partnerLogo: (SCENE_CONFIG.settings && SCENE_CONFIG.settings.partnerLogo) || '' });
+          CURRENT_PROJECT.assetPrefix = null;    // niente download della scena dietro la pagina
+          SCENE_CONFIG = { version: 1 };
+        }
       } else if (!EDIT_MODE && (r.status === 403 || r.status === 404)) {
         // Visitatore su progetto privato/in costruzione o link morto: schermata cortese
         let info = null; try { info = await r.json(); } catch {}
@@ -2044,58 +2053,67 @@ function showProjectUnavailable(status) {
   document.body.appendChild(d);
 }
 
-// Pagina "In costruzione": copertina sfocata a tutto schermo, card centrale con
-// ingranaggi animati, messaggio, logo CarraroLAB e link ai contatti.
+// Pagina "In costruzione": stesso linguaggio visivo del loader (pagina chiara, card,
+// copertina a sinistra, accento arancione, loghi in basso), messaggio e link contatti.
 function showProjectConstruction(info) {
   const cover = String(info.cover || '').replace(/'/g, '%27');
+  const partner = String(info.partnerLogo || '').replace(/'/g, '%27');
   const d = document.createElement('div');
   d.id = 'proj-construction';
-  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b0e16;color:#e7eaf2;overflow:hidden;' +
-    'display:flex;align-items:center;justify-content:center;font-family:Inter,\'Segoe UI\',system-ui,sans-serif;padding:24px';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#eef1f5;color:#173360;overflow:auto;' +
+    'display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;' +
+    'font-family:\'Segoe UI\',system-ui,-apple-system,sans-serif';
   d.innerHTML =
     '<style>' +
-    '@keyframes pcGear { from{transform:rotate(0)} to{transform:rotate(360deg)} }' +
-    '@keyframes pcGearR { from{transform:rotate(0)} to{transform:rotate(-360deg)} }' +
-    '@keyframes pcIn { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }' +
-    '@keyframes pcDots { 0%,20%{content:""} 40%{content:"."} 60%{content:".."} 80%,100%{content:"..."} }' +
-    '#pc-card{animation:pcIn .5s cubic-bezier(.2,.7,.3,1) both}' +
-    '#pc-dots::after{content:"...";animation:pcDots 1.6s steps(1) infinite}' +
-    '.pc-gear-a{animation:pcGear 9s linear infinite;transform-origin:center}' +
-    '.pc-gear-b{animation:pcGearR 6s linear infinite;transform-origin:center}' +
-    '#pc-card .ld-carraro-img{margin-left:0}' +
-    '#pc-cta{display:inline-flex;align-items:center;gap:8px;background:#f97316;color:#fff;font-weight:700;' +
-      'padding:10px 20px;border-radius:999px;text-decoration:none;font-size:.9rem;transition:filter .15s,transform .15s}' +
-    '#pc-cta:hover{filter:brightness(1.1);transform:translateY(-1px)}' +
+    '@keyframes pcsBgZoom{from{transform:scale(1.32)}to{transform:scale(1)}}' +
+    '@keyframes pcsZoom{from{transform:scale(1.045);opacity:0}to{transform:scale(1);opacity:1}}' +
+    '@keyframes pcsKb{from{transform:scale(1.12)}to{transform:scale(1)}}' +
+    '#pcs-bg{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none}' +
+    '#pcs-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;opacity:.18;animation:pcsBgZoom 32s ease-out both}' +
+    '#pcs-card{position:relative;z-index:1;width:min(980px,94vw);background:rgba(246,248,252,.92);border-radius:24px;' +
+      'box-shadow:0 26px 70px rgba(20,40,80,.16);padding:34px 38px;box-sizing:border-box;animation:pcsZoom 1.3s cubic-bezier(.2,.7,.2,1) both}' +
+    '#pcs-row{display:flex;gap:38px;align-items:center}' +
+    '#pcs-cover{flex:0 0 44%;border-radius:16px;overflow:hidden;box-shadow:0 14px 34px rgba(20,40,80,.18);aspect-ratio:4/3;background:#dde4ee}' +
+    '#pcs-cover img{width:100%;height:100%;object-fit:cover;display:block;animation:pcsKb 16s ease-out both}' +
+    '#pcs-content{flex:1;min-width:0}' +
+    '#pcs-mode{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#e8761a;margin-bottom:10px}' +
+    '#pcs-title{font-size:clamp(1.4rem,4.2vw,2.2rem);line-height:1.15;font-weight:700;color:#14171c;margin:0 0 clamp(12px,2.4vh,20px)}' +
+    '#pcs-desc{font-size:clamp(.86rem,2.3vw,1rem);line-height:1.6;color:#5a6b82;margin:0 0 clamp(16px,3vh,26px)}' +
+    '#pcs-cta{display:inline-flex;align-items:center;gap:9px;background:linear-gradient(90deg,#ef7d18,#f7a23e);color:#fff;' +
+      'font-weight:700;padding:11px 24px;border-radius:999px;text-decoration:none;font-size:.92rem;' +
+      'box-shadow:0 6px 18px rgba(232,118,26,.28);transition:filter .15s,transform .15s}' +
+    '#pcs-cta:hover{filter:brightness(1.06);transform:translateY(-1px)}' +
+    '#pcs-logos{display:flex;align-items:center;gap:20px;margin-top:30px;padding-top:24px;border-top:1px solid #e6ebf2;min-height:40px}' +
+    '#pcs-logos .pcs-partner{height:clamp(40px,7.5vw,50px);width:auto;object-fit:contain}' +
+    '@media (max-width:680px){' +
+      '#pcs-card{padding:20px;border-radius:18px}' +
+      '#pcs-row{flex-direction:column;gap:16px;align-items:stretch}' +
+      '#pcs-cover{flex:none;width:100%;max-height:34vh;aspect-ratio:16/10}' +
+      '#pcs-logos{margin-top:18px;padding-top:16px;gap:14px}' +
+    '}' +
     '</style>' +
-    (cover ? '<div style="position:absolute;inset:-40px;background:url(\'' + cover + '\') center/cover;' +
-      'filter:blur(26px) brightness(.35);pointer-events:none"></div>' : '') +
-    '<div id="pc-card" style="position:relative;background:rgba(13,17,27,.88);backdrop-filter:blur(10px);' +
-      'border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:30px 34px 26px;max-width:440px;width:100%;' +
-      'text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.55)">' +
-      (cover ? '<div style="height:170px;border-radius:14px;background:url(\'' + cover + '\') center/cover;margin-bottom:20px"></div>' : '') +
-      // ingranaggi al lavoro (grande + piccolo controrotante)
-      '<svg viewBox="0 0 64 40" width="86" height="54" fill="none" stroke="#f9a825" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px">' +
-        '<g class="pc-gear-a" style="transform-box:fill-box">' +
-          '<circle cx="24" cy="20" r="6.5"/>' +
-          '<path d="M24 6.5v4M24 29.5v4M10.5 20h4M33.5 20h4M14.5 10.5l2.8 2.8M30.7 26.7l2.8 2.8M33.5 10.5l-2.8 2.8M17.3 26.7l-2.8 2.8"/>' +
-        '</g>' +
-        '<g class="pc-gear-b" style="transform-box:fill-box">' +
-          '<circle cx="49" cy="27" r="4.2"/>' +
-          '<path d="M49 18.5v3M49 32.5v3M40.5 27h3M54.5 27h3M43 21l2.1 2.1M52.9 30.9l2.1 2.1M55 21l-2.1 2.1M45.1 30.9L43 33"/>' +
-        '</g>' +
-      '</svg>' +
-      '<div style="font-size:1.3rem;font-weight:800;letter-spacing:-.01em;margin-bottom:6px">Ci stiamo lavorando<span id="pc-dots"></span></div>' +
-      '<div id="pc-name" style="font-size:.95rem;color:#aab4c8;font-weight:600;margin-bottom:10px"></div>' +
-      '<div style="font-size:.9rem;color:#8e96ab;line-height:1.5;max-width:360px;margin:0 auto 22px">' +
-        'Stiamo aggiornando questo ambiente per renderlo ancora migliore: sarà presto di nuovo disponibile.</div>' +
-      '<a id="pc-cta" href="https://www.carraro-lab.com/contatti/" target="_blank" rel="noopener">' +
-        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
-        'Contattaci</a>' +
-      '<div style="margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,.09);display:flex;justify-content:center">' +
-        CARRARO_LOGO_HTML + '</div>' +
+    (cover ? '<div id="pcs-bg"><img src="' + cover + '" alt=""></div>' : '') +
+    '<div id="pcs-card">' +
+      '<div id="pcs-row">' +
+        (cover ? '<div id="pcs-cover"><img src="' + cover + '" alt=""></div>' : '') +
+        '<div id="pcs-content">' +
+          '<div id="pcs-mode">Ambiente in aggiornamento</div>' +
+          '<h1 id="pcs-title"></h1>' +
+          '<p id="pcs-desc">Stiamo aggiornando questo ambiente per renderlo ancora migliore: sarà presto di nuovo disponibile.</p>' +
+          '<a id="pcs-cta" href="https://www.carraro-lab.com/contatti/" target="_blank" rel="noopener">' +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
+            'Contattaci</a>' +
+        '</div>' +
+      '</div>' +
+      '<div id="pcs-logos">' +
+        (partner ? '<img class="pcs-partner" src="' + partner + '" alt="">' : '') +
+        CARRARO_LOGO_HTML +
+      '</div>' +
     '</div>';
-  d.querySelector('#pc-name').textContent = info.name || '';
+  d.querySelector('#pcs-title').textContent = info.name || 'Progetto';
   document.body.appendChild(d);
+  const ld = document.getElementById('loader');   // il loader sotto non serve più
+  if (ld) ld.style.display = 'none';
 }
 
 // Base degli asset 3D pesanti: cartella locale viewer/models in dev,
