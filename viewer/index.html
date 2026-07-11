@@ -2959,27 +2959,39 @@ let _ipSeq = 0;
 function nextInfopointId() { return Math.max(_ipSeq, infopoints.reduce((a, i) => Math.max(a, i.id || 0), 0)) + 1; }
 function createInfopointVisual(radius) {
   const group = new THREE.Group();
-  // marker: dischetto con la "i", sempre visibile (indica che lì c'è qualcosa da leggere)
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  // Marker UNICO: dischetto con la "i" (segnala il punto informativo); in play, entro il
+  // raggio, si TRASFORMA in lente d'ingrandimento cliccabile (apre la scheda a schermo).
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d');
-  g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fillStyle = 'rgba(10,14,24,.85)'; g.fill();
-  g.lineWidth = 6; g.strokeStyle = '#8ab8ff'; g.stroke();
-  g.fillStyle = '#eaf2ff'; g.font = 'bold 76px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('i', 64, 70);
+  const tex = new THREE.CanvasTexture(cv);
+  const drawMarker = lens => {
+    g.clearRect(0, 0, 256, 256);
+    g.beginPath(); g.arc(128, 128, 100, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(10,14,24,.85)'; g.fill();
+    if (lens) {   // anello più chiaro + alone: "sono un pulsante"
+      g.save(); g.shadowColor = '#8ab8ff'; g.shadowBlur = 26; g.strokeStyle = '#bdd7ff'; g.lineWidth = 12; g.stroke(); g.stroke(); g.restore();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 15; g.lineCap = 'round';
+      g.beginPath(); g.arc(114, 114, 40, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(146, 146); g.lineTo(184, 184); g.stroke();
+    } else {
+      g.strokeStyle = '#8ab8ff'; g.lineWidth = 12; g.stroke();
+      g.fillStyle = '#eaf2ff'; g.font = 'bold 150px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('i', 128, 140);
+    }
+    tex.needsUpdate = true;
+  };
+  drawMarker(false);
   // depthTest attivo: il marker è occluso da avatar e pareti (niente effetto raggi-X)
-  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: true }));
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
   marker.renderOrder = 940; marker.scale.setScalar(0.5); marker.position.y = 1.5;
   group.add(marker); group.userData.marker = marker;
-  // lente d'ingrandimento: compare in play entro il raggio e apre la scheda a schermo intero
-  const lc = document.createElement('canvas'); lc.width = lc.height = 128;
-  const lg = lc.getContext('2d');
-  lg.beginPath(); lg.arc(64, 64, 54, 0, Math.PI * 2); lg.fillStyle = 'rgba(10,14,24,.85)'; lg.fill();
-  lg.lineWidth = 6; lg.strokeStyle = '#8ab8ff'; lg.stroke();
-  lg.strokeStyle = '#eaf2ff'; lg.lineWidth = 9; lg.lineCap = 'round';
-  lg.beginPath(); lg.arc(57, 57, 21, 0, Math.PI * 2); lg.stroke();
-  lg.beginPath(); lg.moveTo(74, 74); lg.lineTo(93, 93); lg.stroke();
-  const lens = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: true }));
-  lens.renderOrder = 941; lens.scale.setScalar(0.34); lens.position.set(0.45, 1.5, 0); lens.visible = false;
-  group.add(lens); group.userData.lens = lens;
+  group.userData.lensOn = false;
+  group.userData.setLens = on => {   // i ⇄ lente (ridisegna solo al cambio, mai per frame)
+    if (group.userData.lensOn === on) return;
+    group.userData.lensOn = on;
+    group.userData.lensT = performance.now();
+    drawMarker(on);
+  };
   // anello del raggio di attivazione (solo in editor)
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40),
     new THREE.MeshBasicMaterial({ color: 0x8ab8ff, transparent: true, opacity: 0.3, depthWrite: false }));
@@ -3139,12 +3151,23 @@ function checkInfopoints() {
   for (const ip of infopoints) {
     const u = ip.group.userData;
     if (u.ring) u.ring.visible = !play;
-    if (!u.card) { if (u.lens) u.lens.visible = false; continue; }
-    if (!play) { u.card.visible = true; if (u.lens) u.lens.visible = false; continue; }
-    const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
-    const near = (dx * dx + dz * dz) <= ip.radius * ip.radius;
-    u.card.visible = near;
-    if (u.lens) u.lens.visible = near;   // la lente si clicca solo entro il raggio
+    let near = false;
+    if (play) {
+      const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
+      near = (dx * dx + dz * dz) <= ip.radius * ip.radius;
+    }
+    // Marker: "i" di base; entro il raggio (in play, se la scheda ha contenuto) diventa
+    // LENTE cliccabile, con un pop iniziale e un respiro continuo che invitano al click.
+    if (u.setLens) {
+      u.setLens(play && near && !!u.card);
+      const m = u.marker;
+      if (u.lensOn) {
+        const dt = (performance.now() - u.lensT) / 1000;
+        m.scale.setScalar(0.5 * (1 + 0.25 * Math.exp(-3.5 * dt) + 0.05 * Math.sin(dt * 5)));
+      } else if (m.scale.x !== 0.5) m.scale.setScalar(0.5);
+    }
+    if (!u.card) continue;
+    u.card.visible = play ? near : true;
   }
 }
 
@@ -3155,10 +3178,11 @@ const IP_EDIT_KEY = 'sc32-ip-edits' + _KP;
 let _ovInfopoint = null;
 function _ipReadEdits() { try { return JSON.parse(localStorage.getItem(IP_EDIT_KEY) || '{}'); } catch { return {}; } }
 function pickInfopointLens(clientX, clientY) {
+  // il marker si clicca solo quando è in stato "lente" (in play, entro il raggio)
   const targets = [];
   for (const ip of infopoints) {
     const u = ip.group.userData;
-    if (u.lens && u.lens.visible) { targets.push(u.lens); if (u.marker) targets.push(u.marker); }
+    if (u.lensOn && u.marker) targets.push(u.marker);
   }
   if (!targets.length) return null;
   const r = renderer.domElement.getBoundingClientRect();
@@ -3168,7 +3192,7 @@ function pickInfopointLens(clientX, clientY) {
   const hits = _qRay.intersectObjects(targets, false);
   if (!hits.length) return null;
   const obj = hits[0].object;
-  return infopoints.find(ip => ip.group.userData.lens === obj || ip.group.userData.marker === obj) || null;
+  return infopoints.find(ip => ip.group.userData.marker === obj) || null;
 }
 function openInfopointOverlay(ip) {
   _ovInfopoint = ip;
