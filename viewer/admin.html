@@ -135,6 +135,17 @@
   .status.published::before { background:var(--green); }
   .status.draft { background:var(--amber-soft); color:var(--amber); }
   .status.draft::before { background:var(--amber); }
+  .status.construction { background:rgba(74,158,255,.14); color:#4a9eff; }
+  .status.construction::before { background:#4a9eff; }
+  /* Tendina visibilità: Privato / Pubblico / In costruzione */
+  .stsel { appearance:none; -webkit-appearance:none; width:100%; background:var(--panel); border:1px solid var(--line);
+    color:var(--text); border-radius:9px; padding:7px 30px 7px 12px; font-size:.78rem; font-weight:700;
+    font-family:inherit; cursor:pointer; transition:border-color .15s;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat; background-position:right 10px center; }
+  .stsel:hover, .stsel:focus { outline:none; border-color:var(--accent); }
+  .stsel.st-published { color:var(--green); border-color:var(--green); background-color:var(--green-soft); }
+  .stsel.st-construction { color:#4a9eff; border-color:rgba(74,158,255,.55); background-color:rgba(74,158,255,.12); }
   .tags { display:flex; flex-wrap:wrap; gap:6px; min-height:4px; }
   .tag { font-size:.7rem; color:var(--muted); background:var(--bg); border:1px solid var(--line);
     border-radius:7px; padding:2px 9px; }
@@ -162,6 +173,7 @@
   .grid.list .card .stdot { display:block; width:10px; height:10px; border-radius:50%; flex-shrink:0; }
   .grid.list .card .stdot.published { background:var(--green); box-shadow:0 0 0 4px var(--green-soft); }
   .grid.list .card .stdot.draft { background:var(--amber); box-shadow:0 0 0 4px var(--amber-soft); }
+  .grid.list .card .stdot.construction { background:#4a9eff; box-shadow:0 0 0 4px rgba(74,158,255,.16); }
   .grid.list .card .status { display:none; }
   @media (max-width: 760px) {
     .grid.list .card { flex-direction:column; align-items:stretch; }
@@ -185,9 +197,10 @@
     padding:22px; width:420px; max-width:92vw; box-shadow:var(--shadow); }
   .modal-title { font-size:1.05rem; font-weight:700; margin-bottom:16px; }
   .modal-box label { display:block; font-size:.76rem; color:var(--muted); margin:12px 0 5px; }
-  .modal-box input { width:100%; background:var(--bg); border:1px solid var(--line);
-    color:var(--text); border-radius:9px; padding:9px 12px; font-size:.9rem; font-family:inherit; }
-  .modal-box input:focus { outline:none; border-color:var(--accent); }
+  .modal-box input, .modal-box textarea { width:100%; background:var(--bg); border:1px solid var(--line);
+    color:var(--text); border-radius:9px; padding:9px 12px; font-size:.9rem; font-family:inherit; box-sizing:border-box; }
+  .modal-box input:focus, .modal-box textarea:focus { outline:none; border-color:var(--accent); }
+  .modal-box textarea { resize:vertical; min-height:64px; }
   .modal-actions { display:flex; gap:9px; margin-top:20px; }
   .modal-actions .btn { flex:1; justify-content:center; }
 
@@ -256,6 +269,8 @@
     <input id="mName" type="text" placeholder="Nome del progetto">
     <label>Tag (separati da virgola)</label>
     <input id="mTags" type="text" placeholder="es. sicurezza, cantiere, VR">
+    <label>Descrizione (mostrata durante il caricamento in play)</label>
+    <textarea id="mDesc" rows="3" placeholder="Due righe che raccontano l'ambiente a chi lo apre"></textarea>
     <label>Copertina (mostrata durante il caricamento in play)</label>
     <div class="cover-edit">
       <div class="cover-prev" id="mCoverPrev"></div>
@@ -404,11 +419,14 @@ function render() {
       ? `<div class="thumb" style="background-image:url('${p.cover.replace(/'/g, '%27')}')"></div>`
       : `<div class="thumb ph">${I.box}</div>`;
     const ev = '/?project=';   // Fase D: TUTTI i progetti (anche i custom) si aprono nell'editor standard (index.html)
-    card.innerHTML = `<span class="stdot ${p.status}" title="${p.status === 'published' ? 'Pubblicato' : 'Bozza'}"></span>`
+    // Tre stati di visibilità: draft = Privato (default), published = Pubblico,
+    // construction = In costruzione (i visitatori vedono la pagina di cortesia)
+    const stLabel = p.status === 'published' ? 'Pubblico' : p.status === 'construction' ? 'In costruzione' : 'Privato';
+    card.innerHTML = `<span class="stdot ${p.status}" title="${stLabel}"></span>`
       + coverHtml
       + `<div class="info">`
       +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}</div></div>`
-      +     `<span class="status ${p.status}">${p.status === 'published' ? 'Pubblicato' : 'Bozza'}</span></div>`
+      +     `<span class="status ${p.status}">${stLabel}</span></div>`
       +   `<div class="tags">${tagsHtml}</div>`
       + `</div>`
       + `<div class="acts">`
@@ -422,15 +440,19 @@ function render() {
       +     `<button class="btn sm" data-a="edit">${I.sliders} Modifica</button>`
       +   `</div>`
       +   `<div class="actions last">`
-      +     `<button class="btn sm ${p.status === 'published' ? '' : 'green'}" data-a="pub" title="${p.status === 'published' ? 'Mette in bozza: lo vede solo la redazione' : 'Rende pubblico: link play per tutti'}">${p.status === 'published' ? I.lock + ' Rendi privato' : I.globe + ' Pubblica'}</button>`
+      +     `<select class="stsel st-${p.status}" data-a="status" title="Visibilità: chi può aprire il progetto">`
+      +       `<option value="draft"${p.status !== 'published' && p.status !== 'construction' ? ' selected' : ''}>Privato</option>`
+      +       `<option value="published"${p.status === 'published' ? ' selected' : ''}>Pubblico</option>`
+      +       `<option value="construction"${p.status === 'construction' ? ' selected' : ''}>In costruzione</option>`
+      +     `</select>`
       +     `<button class="btn sm red" data-a="del" title="Elimina">${I.trash}</button>`
       +   `</div>`
       + `</div>`;
     card.querySelector('.name').textContent = p.name;
     card.querySelectorAll('.tag').forEach((el, i) => el.textContent = p.tags[i]);
-    card.querySelector('[data-a="pub"]').onclick = async () => {
+    card.querySelector('[data-a="status"]').onchange = async e => {
       await api('/api/projects/' + encodeURIComponent(p.slug), { method: 'PUT',
-        body: JSON.stringify({ status: p.status === 'published' ? 'draft' : 'published' }) });
+        body: JSON.stringify({ status: e.target.value }) });
       load();
     };
     card.querySelector('[data-a="dup"]').onclick = async () => {
@@ -451,6 +473,7 @@ function openModal(project) {
   $('#modalTitle').textContent = project ? 'Modifica progetto' : 'Nuovo progetto';
   $('#mName').value = project ? project.name : '';
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
+  $('#mDesc').value = project ? (project.description || '') : '';
   $('#mCover').value = project ? (project.cover || '') : '';
   $('#mCoverPrev').style.backgroundImage = project && project.cover ? `url('${project.cover}')` : 'none';
   $('#mLogoPrev').style.backgroundImage = 'none';
@@ -462,6 +485,8 @@ function openModal(project) {
       $('#mLogoPrev').style.backgroundImage = `url('${lg}')`;
       $('#mLogoClear').style.display = '';
     }
+    // la lista può non includere la descrizione: la prendo dal record completo
+    if (full && full.description && editingSlug === project.slug && !$('#mDesc').value) $('#mDesc').value = full.description;
   }).catch(() => {});
   $('#mSave').textContent = project ? 'Salva modifiche' : 'Crea e apri editor';
   $('#editModal').classList.add('show');
@@ -499,6 +524,7 @@ $('#mSave').onclick = async () => {
   const name = $('#mName').value.trim();
   if (!name) { $('#mName').focus(); return; }
   const tags = $('#mTags').value.split(',').map(s => s.trim()).filter(Boolean);
+  const description = $('#mDesc').value.trim();
   const coverUrl = $('#mCover').value.trim();
   const isNew = !editingSlug;
   let slug = editingSlug;
@@ -507,8 +533,9 @@ $('#mSave').onclick = async () => {
     const r = await api('/api/projects', { method: 'POST', body: JSON.stringify({ name, tags }) });
     if (!r.ok) { alert('Errore nella creazione'); return; }
     slug = (await r.json()).slug;
+    if (description) await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ description }) });
   } else {
-    await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ name, tags }) });
+    await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ name, tags, description }) });
   }
   // Copertina: file caricato → upload; altrimenti URL
   if (coverFile) {

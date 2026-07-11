@@ -63,7 +63,11 @@ app.get('/api/projects/:slug', async (req, res) => {
   try {
     const p = await store.getProject(req.params.slug);
     if (!p) return res.status(404).json({ error: 'Progetto non trovato' });
-    if (p.status !== 'published' && !isAuthed(req)) return res.status(403).json({ error: 'Bozza riservata' });
+    if (p.status !== 'published' && !isAuthed(req)) {
+      // "In costruzione": al visitatore i soli dati per la pagina di cortesia (mai la scena)
+      if (p.status === 'construction') return res.status(403).json({ construction: true, name: p.name, cover: p.cover || '' });
+      return res.status(403).json({ error: 'Bozza riservata' });
+    }
     res.json(p);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

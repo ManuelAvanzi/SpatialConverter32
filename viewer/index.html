@@ -2009,8 +2009,10 @@ async function loadSceneConfig() {
         document.title = `${CURRENT_PROJECT.name} — MetaReality`;
         { const pt = document.getElementById('proj-title'); if (pt) pt.textContent = CURRENT_PROJECT.name || ''; }   // titolo in alto a sinistra
       } else if (!EDIT_MODE && (r.status === 403 || r.status === 404)) {
-        // Visitatore su progetto privato (bozza) o link morto: schermata cortese al posto della scena vuota
-        showProjectUnavailable(r.status);
+        // Visitatore su progetto privato/in costruzione o link morto: schermata cortese
+        let info = null; try { info = await r.json(); } catch {}
+        if (info && info.construction) showProjectConstruction(info);
+        else showProjectUnavailable(r.status);
       }
     } catch {}
     return SCENE_CONFIG;   // se non accessibile (bozza/404) → scena vuota, NON i contenuti del 32
@@ -2039,6 +2041,60 @@ function showProjectUnavailable(status) {
     '<div style="font-size:1.25rem;font-weight:700">Progetto non disponibile</div>' +
     '<div style="font-size:.92rem;color:#8e96ab;max-width:420px">' + msg + '</div>' +
     '<div style="margin-top:18px;font-size:1rem;font-weight:800">Meta<span style="color:#f97316">Reality</span></div>';
+  document.body.appendChild(d);
+}
+
+// Pagina "In costruzione": copertina sfocata a tutto schermo, card centrale con
+// ingranaggi animati, messaggio, logo CarraroLAB e link ai contatti.
+function showProjectConstruction(info) {
+  const cover = String(info.cover || '').replace(/'/g, '%27');
+  const d = document.createElement('div');
+  d.id = 'proj-construction';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b0e16;color:#e7eaf2;overflow:hidden;' +
+    'display:flex;align-items:center;justify-content:center;font-family:Inter,\'Segoe UI\',system-ui,sans-serif;padding:24px';
+  d.innerHTML =
+    '<style>' +
+    '@keyframes pcGear { from{transform:rotate(0)} to{transform:rotate(360deg)} }' +
+    '@keyframes pcGearR { from{transform:rotate(0)} to{transform:rotate(-360deg)} }' +
+    '@keyframes pcIn { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }' +
+    '@keyframes pcDots { 0%,20%{content:""} 40%{content:"."} 60%{content:".."} 80%,100%{content:"..."} }' +
+    '#pc-card{animation:pcIn .5s cubic-bezier(.2,.7,.3,1) both}' +
+    '#pc-dots::after{content:"...";animation:pcDots 1.6s steps(1) infinite}' +
+    '.pc-gear-a{animation:pcGear 9s linear infinite;transform-origin:center}' +
+    '.pc-gear-b{animation:pcGearR 6s linear infinite;transform-origin:center}' +
+    '#pc-card .ld-carraro-img{margin-left:0}' +
+    '#pc-cta{display:inline-flex;align-items:center;gap:8px;background:#f97316;color:#fff;font-weight:700;' +
+      'padding:10px 20px;border-radius:999px;text-decoration:none;font-size:.9rem;transition:filter .15s,transform .15s}' +
+    '#pc-cta:hover{filter:brightness(1.1);transform:translateY(-1px)}' +
+    '</style>' +
+    (cover ? '<div style="position:absolute;inset:-40px;background:url(\'' + cover + '\') center/cover;' +
+      'filter:blur(26px) brightness(.35);pointer-events:none"></div>' : '') +
+    '<div id="pc-card" style="position:relative;background:rgba(13,17,27,.88);backdrop-filter:blur(10px);' +
+      'border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:30px 34px 26px;max-width:440px;width:100%;' +
+      'text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.55)">' +
+      (cover ? '<div style="height:170px;border-radius:14px;background:url(\'' + cover + '\') center/cover;margin-bottom:20px"></div>' : '') +
+      // ingranaggi al lavoro (grande + piccolo controrotante)
+      '<svg viewBox="0 0 64 40" width="86" height="54" fill="none" stroke="#f9a825" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px">' +
+        '<g class="pc-gear-a" style="transform-box:fill-box">' +
+          '<circle cx="24" cy="20" r="6.5"/>' +
+          '<path d="M24 6.5v4M24 29.5v4M10.5 20h4M33.5 20h4M14.5 10.5l2.8 2.8M30.7 26.7l2.8 2.8M33.5 10.5l-2.8 2.8M17.3 26.7l-2.8 2.8"/>' +
+        '</g>' +
+        '<g class="pc-gear-b" style="transform-box:fill-box">' +
+          '<circle cx="49" cy="27" r="4.2"/>' +
+          '<path d="M49 18.5v3M49 32.5v3M40.5 27h3M54.5 27h3M43 21l2.1 2.1M52.9 30.9l2.1 2.1M55 21l-2.1 2.1M45.1 30.9L43 33"/>' +
+        '</g>' +
+      '</svg>' +
+      '<div style="font-size:1.3rem;font-weight:800;letter-spacing:-.01em;margin-bottom:6px">Ci stiamo lavorando<span id="pc-dots"></span></div>' +
+      '<div id="pc-name" style="font-size:.95rem;color:#aab4c8;font-weight:600;margin-bottom:10px"></div>' +
+      '<div style="font-size:.9rem;color:#8e96ab;line-height:1.5;max-width:360px;margin:0 auto 22px">' +
+        'Stiamo aggiornando questo ambiente per renderlo ancora migliore: sarà presto di nuovo disponibile.</div>' +
+      '<a id="pc-cta" href="https://www.carraro-lab.com/contatti/" target="_blank" rel="noopener">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
+        'Contattaci</a>' +
+      '<div style="margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,.09);display:flex;justify-content:center">' +
+        CARRARO_LOGO_HTML + '</div>' +
+    '</div>';
+  d.querySelector('#pc-name').textContent = info.name || '';
   document.body.appendChild(d);
 }
 
