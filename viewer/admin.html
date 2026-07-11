@@ -146,6 +146,8 @@
   .stsel:hover, .stsel:focus { outline:none; border-color:var(--accent); }
   .stsel.st-published { color:var(--green); border-color:var(--green); background-color:var(--green-soft); }
   .stsel.st-construction { color:#4a9eff; border-color:rgba(74,158,255,.55); background-color:rgba(74,158,255,.12); }
+  /* le VOCI della tendina restano neutre: il colore di stato vale solo sul select chiuso */
+  .stsel option { color:var(--text); background:var(--panel); font-weight:600; }
   .tags { display:flex; flex-wrap:wrap; gap:6px; min-height:4px; }
   .tag { font-size:.7rem; color:var(--muted); background:var(--bg); border:1px solid var(--line);
     border-radius:7px; padding:2px 9px; }
