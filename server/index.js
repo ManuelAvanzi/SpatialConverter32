@@ -266,7 +266,8 @@ app.post('/api/projects/:slug/asset', requireAuth, upload.single('file'), async 
 // Il client (dashboard) scompatta lo .zip con JSZip e carica ogni file qui.
 const CUSTOM_CT = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
   '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.bin': 'application/octet-stream', '.ktx2': 'image/ktx2', '.hdr': 'application/octet-stream' };
+  '.webp': 'image/webp', '.bin': 'application/octet-stream', '.ktx2': 'image/ktx2', '.hdr': 'application/octet-stream',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };   // audio ambient nei bundle (es. cantiere 32)
 app.post('/api/projects/:slug/custom-file', requireAuth, upload.single('file'), async (req, res) => {
   try {
     const slug = req.params.slug;

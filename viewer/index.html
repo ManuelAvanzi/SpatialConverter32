@@ -7726,7 +7726,7 @@ async function loadCustomBundle() {
 
 // Sorgente: uno .zip scelto dall'utente nell'editor → eseguito SUBITO via blob URL (no server).
 // Se siamo su un progetto del server, il bundle viene anche salvato lì (per pubblicarlo).
-const _CUSTOM_CT = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', glb: 'model/gltf-binary', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', hdr: 'application/octet-stream', ktx2: 'image/ktx2' };
+const _CUSTOM_CT = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', glb: 'model/gltf-binary', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', hdr: 'application/octet-stream', ktx2: 'image/ktx2', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav' };
 // Feedback di caricamento bundle, MOSTRATO SOTTO IL PULSANTE (impostazioni → Progetto custom)
 let _customStatusBusy = false;
 function setCustomStatus(msg, type) {   // type: '' (info) | 'ok' | 'err'
@@ -7783,10 +7783,24 @@ async function loadCustomZip(file) {
       const _sjf = zip.file('scene.json');
       if (_sjf) {
         const _sj = JSON.parse(await _sjf.async('string'));
-        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
+        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds', 'teleports', 'entrances']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
         try { if (_sj.lighting) applyLighting(_sj.lighting); } catch (e) {}
         try { if (_sj.environment === 'sea') { if (_sj.environmentParams) Object.assign(_seaParams, _sj.environmentParams); setSeaEnvironment(true); } } catch (e) {}
         for (const _ia of (_sj.interactables || [])) { try { addInteractable(_ia.pos, _ia.text, _ia.radius, _ia.anim, _ia.showRing !== false, _ia.id, false, _ia.uid, _ia.taskLink, _ia.vis); } catch (e) {} }
+        // teleport + entrance dallo scene.json del bundle (prima venivano IGNORATI: lo zip arrivava
+        // senza Spatial Features anche se il progetto le dichiarava — es. cantiere 32, pad impalcatura)
+        for (const _t of (_sj.teleports || [])) {
+          try {
+            if (!Array.isArray(_t.pad) || !Array.isArray(_t.target)) continue;
+            const _tp = addTeleport(_t.pad, _t.target, _t.id, false);
+            _tp.label = _t.label || ''; _tp.destLabel = _t.destLabel || '';
+            updateTeleportLabel(_tp);
+          } catch (e) {}
+        }
+        try { const _zep = (_sj.entrances || [])[0]; if (_zep && Array.isArray(_zep.pos)) addEntrance(_zep.pos, _zep.yaw, _zep.radius, _zep.id, false); } catch (e) {}   // un solo entrance
+        // allinea il localStorage per-progetto (in EDIT_MODE ha precedenza): senza, un salvataggio
+        // dopo l'upload persisterebbe l'eventuale lista stantia invece dei pad appena arrivati
+        try { saveTeleports(); saveEntrances(); } catch (e) {}
         for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
         try { if (typeof saveUserObjects === 'function') saveUserObjects(); } catch (e) {}
         try { if (typeof applyCustomEdits === 'function') await applyCustomEdits(); } catch (e) {}
@@ -7861,6 +7875,27 @@ async function loadScene() {
       }
     } catch (e) { console.warn('far/fog (custom)', e); }
     initUserObjects().then(scheduleExtras).catch(e => console.warn('initUserObjects (custom)', e));   // oggetti utente + outliner
+    // Spatial features SALVATE (teleport/infopoint/entrance/interagibili): prima il ramo custom usciva
+    // senza ricrearle → sopravvivevano nei dati (sceneConfig) ma sparivano dalla scena a ogni riapertura.
+    // Stessi loop del ramo standard (sotto); niente entrance di default: lo spawn resta del bundle.
+    try {
+      for (const t of loadSavedTeleports()) {
+        if (!Array.isArray(t.pad) || !Array.isArray(t.target)) continue;
+        const tp = addTeleport(t.pad, t.target, t.id, false);
+        tp.label = t.label || ''; tp.destLabel = t.destLabel || '';
+        updateTeleportLabel(tp);
+      }
+      for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
+      { const _eps = loadSavedEntrances(); if (_eps[0] && Array.isArray(_eps[0].pos)) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
+      for (const sd of loadSavedInteractables()) {
+        const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
+        if (sd.desc) ia.desc = sd.desc;
+        if (sd.enabled === false) ia.enabled = false;
+        if (Array.isArray(sd.actions)) ia.actions = sd.actions;
+        ia.on = ia.enabled !== false;
+        applyIaRuntimeVisibility(ia);
+      }
+    } catch (e) { console.warn('spatial features salvate (custom)', e); }
     scheduleExtras();   // costruisce l'outliner: AMBIENTE / ILLUMINAZIONE / SPATIAL FEATURES / OGGETTI (con i "+")
     try { updateSceneBoundingBox(); } catch {}
     return;
