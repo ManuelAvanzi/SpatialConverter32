@@ -217,17 +217,27 @@ app.post('/api/projects/:slug/upload', requireAuth, upload.single('model'), asyn
     const proj = await store.getProject(slug);
     if (!proj) return res.status(404).json({ error: 'Progetto non trovato' });
     if (!req.file) return res.status(400).json({ error: 'Nessun file' });
-    const safe = req.file.originalname.replace(/[^a-zA-Z0-9._ -]/g, '_');
+    const safe = req.file.originalname.replace(/[^a-zA-Z0-9._() -]/g, '_');
     if (!/\.glb$/i.test(safe)) return res.status(400).json({ error: 'Solo .GLB unico: il .gltf multi-file caricato da solo dà una scena rotta' });
     const prefix = proj.assetPrefix || slug;   // usa il prefisso reale (non rompe il 32)
     const ct = /\.glb$/i.test(safe) ? 'model/gltf-binary' : 'model/gltf+json';
-    await store.putAsset(`${prefix}/gltfModels/${safe}`, req.file.buffer, ct);
+    // Stesso nome di un file già presente? NON si sovrascrive niente in automatico:
+    // il nuovo entra come "nome (1).glb", "nome (2)"… — a sostituire decide l'utente.
+    const existing = new Set((await store.listAssetFiles(`${prefix}/gltfModels/`)).map(k => k.split('/').pop()));
+    let finalName = safe;
+    if (existing.has(finalName)) {
+      const base = safe.replace(/\.glb$/i, ''), ext = safe.slice(base.length);
+      let i = 1;
+      while (existing.has(`${base} (${i})${ext}`)) i++;
+      finalName = `${base} (${i})${ext}`;
+    }
+    await store.putAsset(`${prefix}/gltfModels/${finalName}`, req.file.buffer, ct);
     // rigenera il manifest models.json del progetto
     const files = (await store.listAssetFiles(`${prefix}/gltfModels/`))
       .map(k => k.split('/').pop()).filter(n => /\.(glb|gltf)$/i.test(n)).sort();
     await store.putAsset(`${prefix}/gltfModels/models.json`, Buffer.from(JSON.stringify(files)), 'application/json');
     if (!proj.assetPrefix) await store.saveProject(slug, { assetPrefix: prefix });
-    res.json({ ok: true, file: safe, count: files.length });
+    res.json({ ok: true, file: finalName, count: files.length });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
