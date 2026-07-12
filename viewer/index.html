@@ -1321,11 +1321,11 @@
     <div id="scene-extras"></div>
   </div>
   <div id="tab-spatial" class="menu-tab-content">
-    <button id="btn-export-config" class="export-cfg-btn">⬇️ Esporta scene-config.json</button>
-    <button id="btn-import-config" class="export-cfg-btn" title="Applica una scene-config.json: posiziona i modelli già caricati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Importa scena (posiziona i modelli)</button>
-    <input id="import-config-input" type="file" accept="application/json,.json" style="display:none">
-    <button id="btn-import-project" class="export-cfg-btn" style="display:none" title="Carica GLB + layout + funzioni Spatial da uno ZIP in un colpo solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><line x1="10" y1="12" x2="14" y2="12"/></svg>Importa progetto (.zip)</button>
-    <input id="import-project-input" type="file" accept=".zip,application/zip" style="display:none">
+    <button id="btn-export-config" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Esporta scene-config.json</button>
+    <!-- UN SOLO pulsante di import: digerisce lo zip del kit Unity (GLB + JSON)
+         oppure un singolo JSON (scene-config o export interactable/quest/azioni) -->
+    <button id="btn-import-unity-all" class="export-cfg-btn" title="Il file esportato da Unity (Tools ▸ Esporta per MetaReality): modelli e funzioni in un colpo solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Importa da Unity</button>
+    <input id="import-unity-all-input" type="file" accept=".zip,application/zip,.json,application/json" style="display:none">
     <div class="sec" data-sec="palette">
       <h3 class="sec-head">Spatial Features <span class="sec-arrow">▾</span></h3>
       <div class="sec-body">
@@ -1335,15 +1335,8 @@
     </div>
     <!-- (Sezioni "Oggetti" ed "Entrance Points" RIMOSSE dalla colonna Tools:
          gli oggetti si gestiscono dalla gerarchia principale, l'entrance point
-         è un oggetto fisso della gerarchia. Niente doppioni. -->
-    <div class="sec collapsed" data-sec="import">
-      <h3 class="sec-head">Importa da Unity <span class="sec-arrow">▾</span></h3>
-      <div class="sec-body">
-        <button id="btn-import-unity" class="import-unity-btn" title="JSON degli exporter Unity (Tools ▸ Esporta per MetaReality)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M7 10v4M5 12h4"/><line x1="15" y1="11" x2="15.01" y2="11"/><line x1="18" y1="13" x2="18.01" y2="13"/></svg>Importa interactable + quest…</button>
-        <input id="import-unity-input" type="file" accept="application/json,.json" style="display:none">
-        <div class="sf-hint">Il JSON esportato da Unity (Tools ▸ Esporta per MetaReality): interactable, quest, azioni e quiz. Riesportare aggiorna senza duplicare.</div>
-      </div>
-    </div>
+         è un oggetto fisso della gerarchia. Niente doppioni.
+         I vecchi TRE pulsanti di import sono diventati UNO: "Importa da Unity".) -->
   </div>
 </div>
 
@@ -3597,29 +3590,7 @@ function rebuildInteractableList() {
   if (_selIA && typeof syncIaUI === 'function') syncIaUI(_selIA);   // aggiorna l'Inspector dopo import
   scheduleExtras();   // le feature importate compaiono nella gerarchia
 }
-function handleUnityImportFile(ev) {
-  const file = ev.target.files && ev.target.files[0];
-  ev.target.value = '';                                    // permette di re-importare lo stesso file
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try { importFromUnity(JSON.parse(reader.result)); }
-    catch (e) { console.error(e); showNotification('❌ File non valido (JSON atteso)'); }
-  };
-  reader.readAsText(file);
-}
-// Importa una scene-config.json completa e la applica alla scena corrente (vedi applySceneConfig)
-function handleSceneImportFile(ev) {
-  const file = ev.target.files && ev.target.files[0];
-  ev.target.value = '';
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try { applySceneConfig(JSON.parse(reader.result)); }
-    catch (e) { console.error(e); showNotification('❌ File non valido (scene-config JSON atteso)'); }
-  };
-  reader.readAsText(file);
-}
+// (l'import di JSON e ZIP passa dal pulsante unico "Importa da Unity" nella colonna Tools)
 
 // ─── Quest (Spatial Quest): stato, persistenza, runtime, UI ─────────────────
 function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -6860,26 +6831,27 @@ async function init() {
   _exportBtn.addEventListener('click', exportSceneConfig);
 
   // Importa interactable da Unity (file JSON)
-  const _impBtn = document.getElementById('btn-import-unity');
-  const _impInput = document.getElementById('import-unity-input');
-  if (_impBtn && _impInput) {
-    _impBtn.addEventListener('click', () => _impInput.click());
-    _impInput.addEventListener('change', handleUnityImportFile);
-  }
-  // Importa scena (scene-config.json completa → posiziona i modelli caricati)
-  const _impCfgBtn = document.getElementById('btn-import-config');
-  const _impCfgInput = document.getElementById('import-config-input');
-  if (_impCfgBtn && _impCfgInput) {
-    _impCfgBtn.addEventListener('click', () => _impCfgInput.click());
-    _impCfgInput.addEventListener('change', handleSceneImportFile);
-  }
-  // Importa progetto (.zip): tutti i GLB + scene-config → carica e monta in un colpo
-  const _impPrjBtn = document.getElementById('btn-import-project');
-  const _impPrjInput = document.getElementById('import-project-input');
-  if (_impPrjBtn && _impPrjInput) {
-    if (PROJECT_SLUG && EDIT_MODE) _impPrjBtn.style.display = '';
-    _impPrjBtn.addEventListener('click', () => _impPrjInput.click());
-    _impPrjInput.addEventListener('change', handleProjectImportFile);
+  // "Importa da Unity" — UN SOLO pulsante: .zip del kit (GLB + JSON in un colpo)
+  // oppure un singolo .json, riconosciuto dal contenuto (scene-config o export Unity)
+  const _impAllBtn = document.getElementById('btn-import-unity-all');
+  const _impAllInput = document.getElementById('import-unity-all-input');
+  if (_impAllBtn && _impAllInput) {
+    _impAllBtn.addEventListener('click', () => _impAllInput.click());
+    _impAllInput.addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      if (/\.zip$/i.test(f.name)) { importProjectZip(f); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const o = JSON.parse(reader.result);
+          if (o && o.positions) { applySceneConfig(o); }        // scene-config → layout
+          else importFromUnity(o);                              // export Unity → feature
+        } catch (err) { console.error(err); showNotification('❌ File non riconosciuto: serve lo zip del kit o un JSON di Unity'); }
+      };
+      reader.readAsText(f);
+    });
   }
   // Pulsante "Salva" in toolbar (solo in editor su un progetto)
   const _saveTop = document.getElementById('btn-save-top');
@@ -10351,11 +10323,6 @@ async function uploadModelFile(e) {
 }
 
 // ─── Importa progetto (.zip): tutti i GLB + scene-config in un colpo solo ──────
-function handleProjectImportFile(e) {
-  const file = e.target.files && e.target.files[0];
-  e.target.value = '';
-  if (file) importProjectZip(file);
-}
 // upload di un singolo modello (File/Blob) come Promise → risolve col nome-file salvato dal server
 function uploadModelBlob(name, blob, onProgress) {
   return new Promise((resolve, reject) => {
@@ -10394,10 +10361,25 @@ async function importProjectZip(file) {
     else if (/\.json$/i.test(base) && !/models\.json$/i.test(base)) { jsons.push(entry); if (/scene-config/i.test(base)) cfgEntry = cfgEntry || entry; }
   });
   if (!cfgEntry) for (const j of jsons) { try { const o = JSON.parse(await j.async('string')); if (o && o.positions) { cfgEntry = j; break; } } catch {} }
-  if (!glbs.length) { showNotification('❌ Nessun .glb nello ZIP'); return; }
-  if (!confirm(`Importo ${glbs.length} modelli${cfgEntry ? ' + layout scena' : ''} nel progetto «${PROJECT_SLUG}»?`)) return;
+  // JSON degli exporter Unity (kit MetaReality): interactable, quest, azioni, quiz —
+  // riconosciuti dal contenuto. Uno zip può anche contenerne SOLO questi (re-export).
+  const unityJsons = [];
+  for (const j of jsons) {
+    if (j === cfgEntry) continue;
+    try {
+      const o = JSON.parse(await j.async('string'));
+      if (o && (o.interactables || o.quests || o.taskTriggers || o.interactableStates || o.actionTriggers || o.quizzes)) unityJsons.push(o);
+    } catch {}
+  }
+  if (!glbs.length && !cfgEntry && !unityJsons.length) { showNotification('❌ Nello ZIP non c\'è nulla da importare (né .glb né JSON di Unity)'); return; }
+  const pezzi = [
+    glbs.length ? `${glbs.length} modelli` : '',
+    cfgEntry ? 'layout scena' : '',
+    unityJsons.length ? 'funzioni Spatial' : '',
+  ].filter(Boolean).join(' + ');
+  if (!confirm(`Importo ${pezzi} nel progetto «${PROJECT_SLUG}»?`)) return;
 
-  showUploadOverlay(`Importo progetto · 0/${glbs.length} modelli`);
+  showUploadOverlay(glbs.length ? `Importo progetto · 0/${glbs.length} modelli` : 'Importo…');
   const errori = [];
   for (let i = 0; i < glbs.length; i++) {
     const g = glbs[i];
@@ -10414,26 +10396,25 @@ async function importProjectZip(file) {
     try { applySceneConfig(JSON.parse(await cfgEntry.async('string'))); }
     catch (e) { console.error('[import] scene-config', e); showNotification('⚠ Layout non applicato (scene-config non valida)'); }
   }
-  // JSON degli exporter Unity (kit MetaReality): interactable, quest, azioni, quiz.
-  // Riconosciuti dal contenuto, importati DOPO i modelli così le feature trovano la scena.
-  let nUnityJson = 0;
-  for (const j of jsons) {
-    if (j === cfgEntry) continue;
-    try {
-      const o = JSON.parse(await j.async('string'));
-      if (o && (o.interactables || o.quests || o.taskTriggers || o.interactableStates || o.actionTriggers || o.quizzes)) {
-        setUploadLabel('Importo le funzioni Spatial…');
-        importFromUnity(o); nUnityJson++;
-      }
-    } catch {}
+  // Le funzioni Spatial DOPO i modelli, così trovano la scena montata
+  for (const o of unityJsons) {
+    setUploadLabel('Importo le funzioni Spatial…');
+    try { importFromUnity(o); } catch (e) { console.error('[import] JSON Unity', e); }
   }
   setUploadLabel('Salvo il progetto…');
   await saveSceneToServer();
   const ok = glbs.length - errori.length;
-  if (ok === 0) { hideUploadOverlay(); showNotification('❌ Nessun modello caricato' + (errori.length ? ': ' + errori.join(', ') : '')); return; }
-  // i GLB appena caricati si montano in modo affidabile col reload (come riaprendo il progetto):
+  if (glbs.length && ok === 0 && !cfgEntry && !unityJsons.length) {
+    hideUploadOverlay(); showNotification('❌ Nessun modello caricato' + (errori.length ? ': ' + errori.join(', ') : '')); return;
+  }
+  // il reload rimonta tutto in modo affidabile (come riaprendo il progetto):
   // evita il caso "non compare nulla finché non esci e rientri".
-  setUploadLabel(`Importati ${ok}/${glbs.length} modelli — ricarico la scena…`);
+  const esito = [
+    glbs.length ? `${ok}/${glbs.length} modelli` : '',
+    cfgEntry ? 'layout' : '',
+    unityJsons.length ? 'funzioni Spatial' : '',
+  ].filter(Boolean).join(' + ');
+  setUploadLabel(`Importati ${esito} — ricarico la scena…`);
   setTimeout(() => location.reload(), 900);
 }
 
