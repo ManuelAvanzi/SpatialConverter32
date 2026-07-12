@@ -7,9 +7,10 @@ INSTALLAZIONE (una volta per progetto Unity)
 1. Copia QUESTA cartella dentro Assets/Editor del progetto Unity del lab
    (crea la cartella Editor se non c'è). Se il progetto ha copie vecchie di
    questi script, eliminale prima: stessi nomi di classe.
-2. Per l'export dell'ambiente serve il package UnityGLTF:
+2. Per l'export dell'ambiente serve il package UnityGLTF, IN QUESTA VERSIONE
+   (l'ultima NON compila su Unity 2021):
    Window ▸ Package Manager ▸ ＋ ▸ "Add package from git URL…" ▸
-     https://github.com/KhronosGroup/UnityGLTF.git
+     https://github.com/KhronosGroup/UnityGLTF.git#release/2.14.1
    Senza UnityGLTF i JSON si esportano comunque; solo il GLB va fatto a mano.
 3. Il progetto deve avere l'SDK di Spatial (ce l'ha: è un progetto Spatial).
 
