@@ -2360,6 +2360,163 @@ function loadSavedTeleports() {
   return SCENE_CONFIG.teleports || [];
 }
 
+// ─── MENU DI SCENA (Spatial feature) ──────────────────────────────────────────
+// Pannello a schermo in play (chiuso di default) con pulsanti-toggle solo testo:
+// 'view' porta la CAMERA su un'inquadratura salvata (riusa la macchina overhead,
+// così niente gravità e al toggle-off si torna alla posa fps precedente);
+// 'tp' TELETRASPORTA l'avatar nel punto salvato. Si crea dall'editor col "+"
+// di Spatial features (cattura la posa corrente); rinomina con doppio clic
+// nell'outliner. Dati SOLO in SCENE_CONFIG.sceneMenu (si persiste col Salva).
+const SVG_SM_MENU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const SVG_SM_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+let sceneMenu = { title: 'Menu di scena', items: [] };
+let _smNextId = 1;
+let _smActive = -1;        // indice del pulsante attivo (-1 = nessuno)
+let _smViewOn = false;     // true se la vista aerea attiva l'abbiamo aperta noi (per il ripristino)
+let _smEl = null, _smOpen = false, _smWatch = 0;
+
+function initSceneMenuFromConfig() {
+  const sm = SCENE_CONFIG.sceneMenu;
+  sceneMenu = { title: (sm && sm.title) || 'Menu di scena', items: [] };
+  for (const it of ((sm && sm.items) || [])) {
+    if (!it || !Array.isArray(it.pos) || (it.kind !== 'view' && it.kind !== 'tp')) continue;
+    sceneMenu.items.push({ id: +it.id || (_smNextId + sceneMenu.items.length), label: String(it.label || 'Pulsante'),
+      kind: it.kind, pos: it.pos.map(Number), yaw: +it.yaw || 0, pitch: +it.pitch || 0 });
+  }
+  _smNextId = sceneMenu.items.reduce((a, i) => Math.max(a, i.id), 0) + 1;
+  _smActive = -1; _smViewOn = false;
+  buildSceneMenuOverlay();
+}
+function sceneMenuData() {
+  return { title: sceneMenu.title, items: sceneMenu.items.map(i => ({ id: i.id, label: i.label, kind: i.kind,
+    pos: i.pos.map(v => +(+v).toFixed(3)), yaw: +(+i.yaw).toFixed(4), pitch: +(+i.pitch).toFixed(4) })) };
+}
+// posa camera corrente → pos + yaw/pitch derivati dalla direzione (vale anche in vista aerea)
+function _smCameraPose() {
+  const d = camera.getWorldDirection(new THREE.Vector3());
+  return { pos: [camera.position.x, camera.position.y, camera.position.z],
+    yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)) };
+}
+function _smDir(it) {
+  return new THREE.Vector3(-Math.sin(it.yaw) * Math.cos(it.pitch), Math.sin(it.pitch), -Math.cos(it.yaw) * Math.cos(it.pitch));
+}
+function addSceneMenuView() {
+  const c = _smCameraPose();
+  sceneMenu.items.push({ id: _smNextId++, label: 'Vista ' + (sceneMenu.items.filter(i => i.kind === 'view').length + 1),
+    kind: 'view', pos: c.pos, yaw: c.yaw, pitch: c.pitch });
+  buildSceneMenuOverlay(); markDirty();
+  showNotification('Inquadratura aggiunta al menu — doppio clic sul nome per rinominare');
+}
+function addSceneMenuTeleport() {
+  if (cameraMode !== 'fps') { showNotification('Mettiti in prima persona nel punto desiderato (esci dalla vista aerea) e riprova'); return; }
+  const c = _smCameraPose();
+  sceneMenu.items.push({ id: _smNextId++, label: 'Punto ' + (sceneMenu.items.filter(i => i.kind === 'tp').length + 1),
+    kind: 'tp', pos: [c.pos[0], c.pos[1] - PLAYER_HEIGHT, c.pos[2]], yaw: c.yaw, pitch: 0 });
+  buildSceneMenuOverlay(); markDirty();
+  showNotification('Punto avatar aggiunto al menu — doppio clic sul nome per rinominare');
+}
+function removeSceneMenuItem(it) {
+  const i = sceneMenu.items.indexOf(it); if (i < 0) return;
+  if (i === _smActive) { smExitView(); _smActive = -1; }
+  else if (_smActive > i) _smActive--;
+  sceneMenu.items.splice(i, 1);
+  buildSceneMenuOverlay(); markDirty();
+}
+// anteprima in EDITOR: vista aerea ancorata sull'inquadratura/punto (niente gravità)
+function smPreview(it) {
+  if (cameraMode === 'fps') toggleOverhead();
+  if (!orbitControls) return;
+  const eye = it.kind === 'view' ? new THREE.Vector3(it.pos[0], it.pos[1], it.pos[2])
+                                 : new THREE.Vector3(it.pos[0], it.pos[1] + PLAYER_HEIGHT, it.pos[2]);
+  const d = _smDir(it);
+  camera.position.copy(eye);
+  orbitControls.target.copy(eye).addScaledVector(d, 8);
+  orbitControls.update();
+}
+function smExitView() { if (_smViewOn && cameraMode === 'overhead') toggleOverhead(); _smViewOn = false; }
+function smToggle(i) {
+  const it = sceneMenu.items[i]; if (!it) return;
+  if (_smActive === i && it.kind === 'view') { smExitView(); _smActive = -1; smRefreshButtons(); return; }
+  if (it.kind === 'tp') {
+    smExitView();
+    if (cameraMode !== 'fps') toggleOverhead();
+    teleportPlayerTo(it.pos[0], it.pos[1], it.pos[2]);
+    cameraYaw = it.yaw; cameraPitch = 0;
+    camera.rotation.order = 'YXZ'; camera.rotation.y = cameraYaw; camera.rotation.x = cameraPitch;
+  } else {
+    if (cameraMode !== 'overhead') { toggleOverhead(); _smViewOn = true; }   // salva la posa fps e spegne la fisica
+    if (orbitControls) {
+      const d = _smDir(it);
+      camera.position.set(it.pos[0], it.pos[1], it.pos[2]);
+      orbitControls.target.set(it.pos[0] + d.x * 8, it.pos[1] + d.y * 8, it.pos[2] + d.z * 8);
+      orbitControls.update();
+    }
+  }
+  _smActive = i;
+  smRefreshButtons();
+}
+function smRefreshButtons() {
+  if (!_smEl) return;
+  [..._smEl.querySelectorAll('.sm-btn')].forEach((b, i) => b.classList.toggle('on', i === _smActive));
+}
+function smRefreshVisibility() {
+  if (_smEl) _smEl.style.display = (inPlay() && sceneMenu.items.length) ? '' : 'none';
+}
+function buildSceneMenuOverlay() {
+  if (_smEl) { _smEl.remove(); _smEl = null; }
+  if (!sceneMenu.items.length) return;
+  if (!document.getElementById('scene-menu-css')) {
+    const st = document.createElement('style'); st.id = 'scene-menu-css';
+    st.textContent = `
+      #scene-menu{position:fixed;left:14px;top:96px;z-index:40;width:232px;color:#e7edf4;font-family:"Segoe UI",system-ui,sans-serif;
+        background:linear-gradient(180deg,rgba(24,30,38,.94),rgba(13,18,25,.94));border:1px solid rgba(122,152,186,.18);
+        border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.42);overflow:hidden;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+      body.play-mode #scene-menu{top:14px}
+      #scene-menu .sm-head{display:flex;align-items:center;gap:8px;width:100%;padding:12px 13px;border:0;background:transparent;color:#aebfd2;
+        font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;text-align:left}
+      #scene-menu .sm-head:hover{color:#dfe8f2}
+      #scene-menu .sm-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #scene-menu .sm-chev{width:16px;height:16px;color:#8294a8;flex:0 0 auto;transition:transform .18s}
+      #scene-menu .sm-chev svg{width:16px;height:16px;display:block}
+      #scene-menu.open .sm-chev{transform:rotate(90deg)}
+      #scene-menu .sm-body{display:none;flex-direction:column;gap:7px;padding:2px 10px 12px}
+      #scene-menu.open .sm-body{display:flex}
+      #scene-menu .sm-btn{width:100%;padding:11px 13px;border:1px solid rgba(122,152,186,.14);border-radius:11px;
+        background:rgba(122,152,186,.07);color:#e7edf4;font:500 13.5px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer;
+        transition:background .13s,border-color .13s,transform .13s}
+      #scene-menu .sm-btn:hover{background:rgba(122,152,186,.15);transform:translateX(2px)}
+      #scene-menu .sm-btn.on{background:rgba(61,169,110,.20);border-color:rgba(61,169,110,.6)}
+    `;
+    document.head.appendChild(st);
+  }
+  const el = document.createElement('div'); el.id = 'scene-menu';
+  const head = document.createElement('button'); head.className = 'sm-head'; head.type = 'button'; head.title = 'Apri / chiudi il menu';
+  const ttl = document.createElement('span'); ttl.className = 'sm-title'; ttl.textContent = sceneMenu.title;
+  const chev = document.createElement('span'); chev.className = 'sm-chev';
+  chev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  head.append(ttl, chev);
+  head.addEventListener('click', () => { _smOpen = !_smOpen; el.classList.toggle('open', _smOpen); });
+  const body = document.createElement('div'); body.className = 'sm-body';
+  sceneMenu.items.forEach((it, i) => {
+    const b = document.createElement('button'); b.className = 'sm-btn'; b.type = 'button';
+    b.textContent = it.label;
+    b.addEventListener('click', () => smToggle(i));
+    body.appendChild(b);
+  });
+  el.append(head, body);
+  el.classList.toggle('open', _smOpen);
+  document.body.appendChild(el);
+  _smEl = el;
+  smRefreshButtons(); smRefreshVisibility();
+  if (!_smWatch) _smWatch = setInterval(() => {
+    smRefreshVisibility();
+    // se l'utente esce dalla vista col pulsante della piattaforma, spegni il toggle rimasto acceso
+    if (_smActive >= 0 && sceneMenu.items[_smActive] && sceneMenu.items[_smActive].kind === 'view' && cameraMode !== 'overhead') {
+      _smViewOn = false; _smActive = -1; smRefreshButtons();
+    }
+  }, 400);
+}
+
 // Riga del teleport nel pannello (tab Spatial)
 // Sposta la camera davanti al pad del teleport (helper usato anche dal pannello Inspector).
 function gotoTeleportPad(tp) {
@@ -7783,7 +7940,7 @@ async function loadCustomZip(file) {
       const _sjf = zip.file('scene.json');
       if (_sjf) {
         const _sj = JSON.parse(await _sjf.async('string'));
-        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds', 'teleports', 'entrances']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
+        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds', 'teleports', 'entrances', 'sceneMenu']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
         try { if (_sj.lighting) applyLighting(_sj.lighting); } catch (e) {}
         try { if (_sj.environment === 'sea') { if (_sj.environmentParams) Object.assign(_seaParams, _sj.environmentParams); setSeaEnvironment(true); } } catch (e) {}
         for (const _ia of (_sj.interactables || [])) { try { addInteractable(_ia.pos, _ia.text, _ia.radius, _ia.anim, _ia.showRing !== false, _ia.id, false, _ia.uid, _ia.taskLink, _ia.vis); } catch (e) {} }
@@ -7801,6 +7958,7 @@ async function loadCustomZip(file) {
         // allinea il localStorage per-progetto (in EDIT_MODE ha precedenza): senza, un salvataggio
         // dopo l'upload persisterebbe l'eventuale lista stantia invece dei pad appena arrivati
         try { saveTeleports(); saveEntrances(); } catch (e) {}
+        try { initSceneMenuFromConfig(); } catch (e) {}
         for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
         try { if (typeof saveUserObjects === 'function') saveUserObjects(); } catch (e) {}
         try { if (typeof applyCustomEdits === 'function') await applyCustomEdits(); } catch (e) {}
@@ -7896,6 +8054,7 @@ async function loadScene() {
         applyIaRuntimeVisibility(ia);
       }
     } catch (e) { console.warn('spatial features salvate (custom)', e); }
+    try { initSceneMenuFromConfig(); } catch (e) { console.warn('menu di scena (custom)', e); }
     scheduleExtras();   // costruisce l'outliner: AMBIENTE / ILLUMINAZIONE / SPATIAL FEATURES / OGGETTI (con i "+")
     try { updateSceneBoundingBox(); } catch {}
     return;
@@ -7980,6 +8139,7 @@ async function loadScene() {
     ia.on = ia.enabled !== false;
     applyIaRuntimeVisibility(ia);
   }
+  try { initSceneMenuFromConfig(); } catch (e) { console.warn('menu di scena', e); }
   loadQuests();
   loadActionZones();
   loadUiQuizzes();
@@ -10192,6 +10352,7 @@ function buildSceneConfigObject() {
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
     infopoints:    loadSavedInfopoints(),   // schede informative (marker + titolo/testo/foto)
+    sceneMenu:     sceneMenuData(),         // menu di scena (pulsanti inquadratura/teletrasporto)
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
     wireframes:    gltfCharacters.filter(c => c._wireframe && c.name).map(c => c.name),   // modelli pubblicati in fil di ferro
     parenting:     SCENE_CONFIG.parenting || {},   // gerarchia figlio→genitore (drag&drop stile Unity)
@@ -10935,6 +11096,8 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
     { ico: SVG_INFO,     label: 'Infopoint',    fn: addInfopointInFront },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
+    { ico: SVG_SM_VIEW,  label: 'Menu · Vista attuale',  fn: addSceneMenuView },
+    { ico: SVG_SM_MENU,  label: 'Menu · Punto avatar',   fn: addSceneMenuTeleport },
   ];
   for (const it of items) {
     const row = document.createElement('div'); row.className = 'prim-row';
@@ -11436,13 +11599,31 @@ function rebuildModelsList() {
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
   // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
-  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + quests.length;
+  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + quests.length + sceneMenu.items.length;
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
   for (const tp of teleports) after(buildExtraRow({ name: `Teleport ${tp.id}`, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, `Teleport ${tp.id}`), onDelete: () => removeTeleport(tp) }));
   for (const ia of interactables) after(buildExtraRow({ name: ia.group.userData.gizmoName || `Interactable ${ia.id}`, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group), onDelete: () => removeInteractable(ia) }));
   for (const tr of questTriggers) after(buildExtraRow({ name: tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group), onDelete: () => removeQuestTrigger(tr) }));
   for (const ip of infopoints) after(buildExtraRow({ name: ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, `Infopoint ${ip.id}`), onDelete: () => removeInfopoint(ip) }));
   for (const q of quests) after(buildQuestRow(q));
+  // Menu di scena: riga-titolo (rinominabile; cestino = elimina tutto il menu) + una riga per pulsante.
+  // Niente oggetto 3D: il clic sulla riga fa l'ANTEPRIMA (camera sull'inquadratura/punto).
+  if (sceneMenu.items.length) {
+    const mrow = buildExtraRow({ name: 'Menu · ' + sceneMenu.title, icon: SVG_SM_MENU, color: '#7fd4a8', obj: null,
+      onSelect: () => {}, onDelete: () => { smExitView(); _smActive = -1; sceneMenu.items = []; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); } });
+    const mv = mrow.querySelector('.vis-btn'); if (mv) mv.style.display = 'none';
+    wireRename(mrow, () => sceneMenu.title, nv => { sceneMenu.title = nv || 'Menu di scena'; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); });
+    after(mrow);
+    for (const it of sceneMenu.items) {
+      const row = buildExtraRow({ name: it.label, icon: it.kind === 'view' ? SVG_SM_VIEW : SVG_TELEPORT,
+        color: it.kind === 'view' ? '#7fd4a8' : '#66ccff', obj: null,
+        onSelect: () => smPreview(it), onDelete: () => { removeSceneMenuItem(it); scheduleExtras(); } });
+      const vb = row.querySelector('.vis-btn'); if (vb) vb.style.display = 'none';
+      row.title = 'Clicca per l\'anteprima — doppio clic sul nome per rinominare';
+      wireRename(row, () => it.label, nv => { it.label = nv || it.label; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); });
+      after(row);
+    }
+  }
 
   // 3c) HUD — overlay creati dai bundle: clicca un HUD per spostarlo/scalarlo nella scena (riduci-a-icona col pulsantino)
   try { scanHuds(); } catch (e) {}   // rileva/enhance gli HUD + riapplica posizione/scala salvate
