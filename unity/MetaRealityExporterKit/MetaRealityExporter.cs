@@ -50,7 +50,7 @@ public static class MetaRealityExporter
 
         string rootLabel;
         Transform[] roots = ResolveRoots(out rootLabel);
-        string glbErr;
+        string glbErr = null;
         bool glbOk = roots.Length > 0 && TryExportGlb(roots, workDir, sceneName, out glbErr);
         if (roots.Length == 0) glbErr = "nessun oggetto da esportare";
 
