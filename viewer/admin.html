@@ -74,6 +74,14 @@
   .nav-item svg { width:16px; height:16px; }
   .nav-item.active { background:var(--panel); color:var(--text); border:1px solid var(--line); box-shadow:var(--shadow); }
   .nav-item.active svg { color:var(--accent); }
+  /* Pulsante "Aggiornamenti": verde (novità positiva) con badge rosso finché non aperto */
+  .nav-item.updates { color:var(--green); font-weight:600; }
+  .nav-item.updates svg { color:var(--green); }
+  .nav-item.updates:hover { background:var(--green-soft); }
+  .nav-item .nav-badge { margin-left:auto; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box;
+    display:inline-flex; align-items:center; justify-content:center; background:var(--danger); color:#fff;
+    font-size:.72rem; font-weight:800; line-height:1; border-radius:9px; box-shadow:0 1px 5px rgba(217,67,67,.45); }
+  .nav-item.seen .nav-badge { display:none; }
   .sidebar .user { border-top:1px solid var(--line); padding-top:14px; display:flex; align-items:center; gap:8px; }
   .sidebar .user .role { font-size:.78rem; color:var(--muted); flex:1; }
 
@@ -239,6 +247,7 @@
     <nav>
       <a class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg> Progetti</a>
       <a class="nav-item" href="https://docs.google.com/spreadsheets/d/1YbjHEbzBi-A7ICTouh2NWJLKOkbaz2G6431N6Wh7MF4/edit?gid=794443154#gid=794443154" target="_blank" rel="noopener" title="Apri la tabella delle segnalazioni (Google Sheets)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M18 11a4 4 0 0 0-4-4h-4a4 4 0 0 0-4 4v3a6 6 0 0 0 12 0z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.8 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.2 3.8 1.9 3.8 4"/></svg> Bug e segnalazioni</a>
+      <a class="nav-item updates" id="nav-updates" href="https://docs.google.com/document/d/1vhlBfUfJ-kHk166B3xfGyvr4pKcGri_vOZB0rosyVPc/edit?tab=t.0" target="_blank" rel="noopener" title="Novità e aggiornamenti della piattaforma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> Aggiornamenti<span class="nav-badge" id="updates-badge">1</span></a>
     </nav>
     <div class="user">
       <div class="role">Redazione</div>
@@ -581,6 +590,17 @@ async function doLogin() {
 }
 $('#logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }); refresh(); };
 $('#search').addEventListener('input', render);
+
+// Pulsante "Aggiornamenti": badge rosso "1" finché non lo si apre.
+// Versionato: cambiando UPDATES_VER (nuovo documento di novità) il badge riappare per tutti.
+(function () {
+  const UPDATES_VER = '2026-07-13';
+  const KEY = 'sc-updates-seen';
+  const link = document.getElementById('nav-updates');
+  if (!link) return;
+  if (localStorage.getItem(KEY) === UPDATES_VER) link.classList.add('seen');
+  link.addEventListener('click', () => { localStorage.setItem(KEY, UPDATES_VER); link.classList.add('seen'); });
+})();
 
 refresh();
 </script>
