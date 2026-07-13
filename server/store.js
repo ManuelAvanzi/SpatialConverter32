@@ -89,8 +89,10 @@ async function duplicateProject(slug, opts = {}) {
   // progetto. Fallback al vecchio "<nome> (copia)" se per qualche motivo non è stato passato.
   const name = (opts.name != null && String(opts.name).trim()) || ((src.name || 'Progetto') + ' (copia)');
   const tags = Array.isArray(opts.tags) ? opts.tags : src.tags;
+  // NB: la copertina NON viene ereditata (il duplicato parte senza copertina, la si carica
+  // dalla modale). Scena, modelli e logo (dentro sceneConfig) sì.
   const copy = await createProject(name, {
-    assetPrefix: src.assetPrefix, tags, sceneConfig: src.sceneConfig, cover: src.cover,
+    assetPrefix: src.assetPrefix, tags, sceneConfig: src.sceneConfig,
   });
   // descrizione: campo top-level (non in sceneConfig) → copiala se il chiamante non l'ha data
   const description = opts.description != null ? String(opts.description) : src.description;
