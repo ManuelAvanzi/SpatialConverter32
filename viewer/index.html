@@ -5969,10 +5969,26 @@ function buildUoPortal(o) {
 async function buildUoMp4(o) {
   const url = await resolveUoSrc(o.src); if (!url) return;
   const v = document.createElement('video');
-  v.src = url; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
+  v.src = url; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+  v.loop = true;                                    // i video di scena vanno in loop
   v.volume = _masterVol; v.muted = _masterMuted;   // rispetta il volume master della scena
   o._video = v;
-  const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace;
+  // Texture del video aggiornata SOLO a ogni nuovo fotogramma decodificato (~24-30 fps del
+  // video), non a ogni frame di rendering (60+): la VideoTexture classica ricarica il frame
+  // sulla GPU a OGNI render, e su scene pesanti (musei, porto) il framerate crolla e il video
+  // "scatta". requestVideoFrameCallback e' il meccanismo standard per uploadare solo i
+  // fotogrammi veri; fallback a VideoTexture sui (rari) browser che non ce l'hanno.
+  let tex;
+  if (typeof v.requestVideoFrameCallback === 'function') {
+    tex = new THREE.Texture(v);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const pump = () => { tex.needsUpdate = true; if (o._video === v) v.requestVideoFrameCallback(pump); };
+    v.requestVideoFrameCallback(pump);
+    v.addEventListener('loadeddata', () => { tex.needsUpdate = true; });   // primo fotogramma anche da fermo
+  } else {
+    tex = new THREE.VideoTexture(v);
+  }
+  tex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
   screen.position.y = 1.5; screen.userData.uoHit = 'mp4screen';
