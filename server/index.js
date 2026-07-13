@@ -89,7 +89,8 @@ app.delete('/api/projects/:slug', requireAuth, async (req, res) => {
 // ─── Duplica progetto ────────────────────────────────────────────────────────
 app.post('/api/projects/:slug/duplicate', requireAuth, async (req, res) => {
   try {
-    const copy = await store.duplicateProject(req.params.slug);
+    const b = req.body || {};   // la dashboard passa il NUOVO nome (→ slug), tag e descrizione
+    const copy = await store.duplicateProject(req.params.slug, { name: b.name, tags: b.tags, description: b.description });
     if (!copy) return res.status(404).json({ error: 'Progetto non trovato' });
     res.status(201).json(copy);
   } catch (e) { res.status(500).json({ error: e.message }); }
