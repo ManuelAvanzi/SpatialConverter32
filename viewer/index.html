@@ -1284,6 +1284,7 @@
     <div class="sf-hint">La visuale con cui si apre il progetto per chi lo visita (pubblicato). In editor parti sempre dall'alto. Salvato col progetto.</div>
     <label class="set-row"><input type="checkbox" id="set-wireframe"> Wireframe dei modelli</label>
     <label class="set-row"><input type="checkbox" id="set-vitals" checked> Pannello Scene Vitals</label>
+    <label class="set-row" title="Se attivo, in play il Menu di scena parte già espanso"><input type="checkbox" id="set-scenemenu-open"> Menu di scena aperto all'avvio</label>
     <label class="set-row"><input type="checkbox" id="set-guide"> Guida ai parametri</label>
     <div class="sf-hint">Con la Guida attiva, passa il mouse sui valori di Scene Vitals per sapere cosa indicano e come evitare che la scena scatti o diventi pesante. Wireframe, Vitals e Guida non vengono salvati.</div>
     <div class="set-group collapsed" id="lg-loader">
@@ -1671,6 +1672,21 @@
     <button class="preset-btn" id="tp-set-dest" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>Imposta destinazione (dove arrivi)</button>
     <button class="preset-btn" id="tp-goto" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>Vai al pad</button>
     <div class="sf-hint" style="margin-top:8px">Il <b>pad</b> è dove sali, la <b>destinazione</b> dove arrivi. Premi "Imposta destinazione" e clicca una superficie solida (verde = ok), come per il punto di partenza.</div>
+  </div>
+  <!-- Componente Pulsante del Menu di scena — camera (inquadratura) o teleporter (punto avatar) -->
+  <div id="scenemenu-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>Pulsante del menu</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Nome del pulsante (nel menu a schermo)</span></div>
+    <input type="text" id="smc-label" placeholder="Es. Vista impalcatura" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Tipo</span></div>
+    <div style="display:flex;gap:6px;margin-bottom:7px">
+      <button class="ce-prop" id="smc-kind-view" style="flex:1" title="Il pulsante inquadra la scena da un punto di vista salvato">Camera</button>
+      <button class="ce-prop" id="smc-kind-tp" style="flex:1" title="Il pulsante teletrasporta l'avatar nel punto salvato">Teleporter</button>
+    </div>
+    <button class="preset-btn" id="smc-capture" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:4px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg><span>Usa la vista attuale</span></button>
+    <button class="preset-btn" id="smc-place" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>Scegli il punto col clic</span></button>
+    <button class="preset-btn" id="smc-test" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Prova</span></button>
+    <div class="sf-hint" id="smc-hint" style="margin-top:8px"></div>
   </div>
   <!-- Componente Infopoint — marker che mostra una scheda (titolo/testo/foto) avvicinandosi -->
   <div id="infopoint-comp" style="display:none">
@@ -2369,26 +2385,32 @@ function loadSavedTeleports() {
 // nell'outliner. Dati SOLO in SCENE_CONFIG.sceneMenu (si persiste col Salva).
 const SVG_SM_MENU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const SVG_SM_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>';
-let sceneMenu = { title: 'Menu di scena', items: [] };
+let sceneMenu = { title: 'Menu di scena', open: false, items: [] };
 let _smNextId = 1;
 let _smActive = -1;        // indice del pulsante attivo (-1 = nessuno)
 let _smViewOn = false;     // true se la vista aerea attiva l'abbiamo aperta noi (per il ripristino)
 let _smEl = null, _smOpen = false, _smWatch = 0;
+let _selSmItem = null;     // pulsante selezionato → pannello "Pulsante del menu" nell'Inspector
+let _smPlacing = null;     // pulsante in modalità "scegli il punto col clic"
 
 function initSceneMenuFromConfig() {
   const sm = SCENE_CONFIG.sceneMenu;
-  sceneMenu = { title: (sm && sm.title) || 'Menu di scena', items: [] };
+  _smClearMarkers();
+  sceneMenu = { title: (sm && sm.title) || 'Menu di scena', open: !!(sm && sm.open), items: [] };
   for (const it of ((sm && sm.items) || [])) {
     if (!it || !Array.isArray(it.pos) || (it.kind !== 'view' && it.kind !== 'tp')) continue;
     sceneMenu.items.push({ id: +it.id || (_smNextId + sceneMenu.items.length), label: String(it.label || 'Pulsante'),
       kind: it.kind, pos: it.pos.map(Number), yaw: +it.yaw || 0, pitch: +it.pitch || 0 });
   }
   _smNextId = sceneMenu.items.reduce((a, i) => Math.max(a, i.id), 0) + 1;
-  _smActive = -1; _smViewOn = false;
+  _smActive = -1; _smViewOn = false; _smOpen = sceneMenu.open;
+  if (EDIT_MODE) for (const it of sceneMenu.items) _smBuildMarker(it);
+  const oc = document.getElementById('set-scenemenu-open'); if (oc) oc.checked = sceneMenu.open;
   buildSceneMenuOverlay();
 }
 function sceneMenuData() {
-  return { title: sceneMenu.title, items: sceneMenu.items.map(i => ({ id: i.id, label: i.label, kind: i.kind,
+  for (const it of sceneMenu.items) _smSyncItemFromMarker(it);   // il marker (gizmo) è la verità in editor
+  return { title: sceneMenu.title, open: !!sceneMenu.open, items: sceneMenu.items.map(i => ({ id: i.id, label: i.label, kind: i.kind,
     pos: i.pos.map(v => +(+v).toFixed(3)), yaw: +(+i.yaw).toFixed(4), pitch: +(+i.pitch).toFixed(4) })) };
 }
 // posa camera corrente → pos + yaw/pitch derivati dalla direzione (vale anche in vista aerea)
@@ -2400,30 +2422,175 @@ function _smCameraPose() {
 function _smDir(it) {
   return new THREE.Vector3(-Math.sin(it.yaw) * Math.cos(it.pitch), Math.sin(it.pitch), -Math.cos(it.yaw) * Math.cos(it.pitch));
 }
-function addSceneMenuView() {
-  const c = _smCameraPose();
-  sceneMenu.items.push({ id: _smNextId++, label: 'Vista ' + (sceneMenu.items.filter(i => i.kind === 'view').length + 1),
-    kind: 'view', pos: c.pos, yaw: c.yaw, pitch: c.pitch });
-  buildSceneMenuOverlay(); markDirty();
-  showNotification('Inquadratura aggiunta al menu — doppio clic sul nome per rinominare');
+// ── marker 3D dei pulsanti (solo editor): si spostano/ruotano col GIZMO come ogni feature ──
+function _smBuildMarker(it) {
+  if (it._marker) { scene.remove(it._marker); it._marker = null; }
+  const g = new THREE.Group();
+  g.rotation.order = 'YXZ';
+  if (it.kind === 'view') {
+    // camera stilizzata: corpo + obiettivo che punta dove guarda l'inquadratura (−Z locale)
+    const mat = new THREE.MeshBasicMaterial({ color: 0x7fd4a8, transparent: true, opacity: 0.92 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.3, 0.5), mat); g.add(body);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.3, 20), mat);
+    lens.rotation.x = -Math.PI / 2; lens.position.z = -0.4; g.add(lens);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 32),
+      new THREE.MeshBasicMaterial({ color: 0x7fd4a8, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    halo.position.z = -0.56; g.add(halo);
+    g.position.set(it.pos[0], it.pos[1], it.pos[2]);
+    g.rotation.y = it.yaw; g.rotation.x = it.pitch;
+  } else {
+    // punto avatar: anello a terra + pin + freccia della direzione di arrivo (−Z locale)
+    const mat = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.9 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.58, 36),
+      new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+    const pin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 16), mat);
+    pin.position.y = 0.9; pin.rotation.x = Math.PI; g.add(pin);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), mat);
+    head.position.y = 1.2; g.add(head);
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 4), mat);
+    arrow.rotation.x = -Math.PI / 2; arrow.rotation.y = Math.PI / 4; arrow.position.set(0, 0.07, -0.85); g.add(arrow);
+    g.position.set(it.pos[0], it.pos[1], it.pos[2]);
+    g.rotation.y = it.yaw;
+  }
+  g.userData.isSceneMenuItem = true;
+  g.userData.gizmoName = 'Menu · ' + it.label;
+  g.visible = EDIT_MODE && !inPlay();
+  scene.add(g);
+  it._marker = g;
+  return g;
 }
-function addSceneMenuTeleport() {
-  if (cameraMode !== 'fps') { showNotification('Mettiti in prima persona nel punto desiderato (esci dalla vista aerea) e riprova'); return; }
-  const c = _smCameraPose();
-  sceneMenu.items.push({ id: _smNextId++, label: 'Punto ' + (sceneMenu.items.filter(i => i.kind === 'tp').length + 1),
-    kind: 'tp', pos: [c.pos[0], c.pos[1] - PLAYER_HEIGHT, c.pos[2]], yaw: c.yaw, pitch: 0 });
+function _smClearMarkers() {
+  for (const it of (sceneMenu.items || [])) if (it._marker) { scene.remove(it._marker); it._marker = null; }
+}
+function _smSyncItemFromMarker(it) {
+  const m = it._marker; if (!m) return;
+  it.pos = [m.position.x, m.position.y, m.position.z];
+  it.yaw = m.rotation.y;
+  it.pitch = it.kind === 'view' ? m.rotation.x : 0;
+}
+function _smSyncMarkerFromItem(it) {
+  const m = it._marker; if (!m) return;
+  m.position.set(it.pos[0], it.pos[1], it.pos[2]);
+  m.rotation.y = it.yaw; m.rotation.x = it.kind === 'view' ? it.pitch : 0;
+}
+function _smItemOfObject(o) {
+  while (o) { if (o.userData && o.userData.isSceneMenuItem) break; o = o.parent; }
+  if (!o) return null;
+  return sceneMenu.items.find(i => i._marker === o) || null;
+}
+
+// crea un pulsante del menu: kind 'view' (inquadratura camera) o 'tp' (punto avatar);
+// pt (opzionale) = punto nel mondo per i 'tp' creati col trascinamento dalla palette
+function addSceneMenuButton(kind, pt) {
+  let it;
+  if (kind === 'tp') {
+    const pos = pt ? [pt.x, pt.y, pt.z]
+                   : [camera.position.x, Math.max(0, camera.position.y - PLAYER_HEIGHT), camera.position.z];
+    it = { id: _smNextId++, label: 'Punto ' + (sceneMenu.items.filter(i => i.kind === 'tp').length + 1),
+      kind: 'tp', pos, yaw: (cameraMode === 'fps' ? cameraYaw : 0), pitch: 0 };
+  } else {
+    const c = _smCameraPose();
+    it = { id: _smNextId++, label: 'Vista ' + (sceneMenu.items.filter(i => i.kind === 'view').length + 1),
+      kind: 'view', pos: c.pos, yaw: c.yaw, pitch: c.pitch };
+  }
+  sceneMenu.items.push(it);
+  if (EDIT_MODE) _smBuildMarker(it);
   buildSceneMenuOverlay(); markDirty();
-  showNotification('Punto avatar aggiunto al menu — doppio clic sul nome per rinominare');
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  if (it._marker) selectGeneric(it._marker, 'Menu · ' + it.label);
+  showNotification(kind === 'tp'
+    ? 'Pulsante Teleporter creato — sistemalo col gizmo o con "Usa la mia posizione"'
+    : 'Pulsante Camera creato con la vista attuale — rinominalo nell\'Inspector');
+  return it;
 }
 function removeSceneMenuItem(it) {
   const i = sceneMenu.items.indexOf(it); if (i < 0) return;
   if (i === _smActive) { smExitView(); _smActive = -1; }
   else if (_smActive > i) _smActive--;
+  if (_smPlacing === it) exitSmPlaceMode();
+  if (it._marker) {
+    if (gizmoTarget === it._marker) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+    scene.remove(it._marker); it._marker = null;
+  }
   sceneMenu.items.splice(i, 1);
   buildSceneMenuOverlay(); markDirty();
+  refreshInspectorProps();
+}
+
+// cattura assistita: Camera = posa attuale della camera; Teleporter = la mia posizione (prima persona)
+function captureSmPose(it) {
+  if (it.kind === 'view') {
+    const c = _smCameraPose();
+    it.pos = c.pos; it.yaw = c.yaw; it.pitch = c.pitch;
+    _smSyncMarkerFromItem(it);
+    showNotification('✅ Inquadratura aggiornata alla vista attuale');
+  } else {
+    if (cameraMode !== 'fps') { showNotification('Mettiti in prima persona nel punto desiderato (esci dalla vista aerea) e riprova'); return; }
+    it.pos = [camera.position.x, camera.position.y - PLAYER_HEIGHT, camera.position.z];
+    it.yaw = cameraYaw;
+    _smSyncMarkerFromItem(it);
+    showNotification('✅ Punto di arrivo aggiornato alla tua posizione');
+  }
+  markDirty(); syncSmUI(it);
+}
+// cambio tipo Camera ⇄ Teleporter: stesso punto, quota adattata (occhio ↔ piedi)
+function setSmKind(it, kind) {
+  if (it.kind === kind) return;
+  _smSyncItemFromMarker(it);
+  if (kind === 'tp') { it.pos[1] = Math.max(0, it.pos[1] - PLAYER_HEIGHT); it.pitch = 0; }
+  else it.pos[1] += PLAYER_HEIGHT;
+  it.kind = kind;
+  if (EDIT_MODE) { const wasSel = gizmoTarget && gizmoTarget === it._marker; _smBuildMarker(it); if (wasSel) selectGeneric(it._marker, 'Menu · ' + it.label); }
+  buildSceneMenuOverlay(); markDirty();
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  syncSmUI(it);
+}
+// "scegli il punto col clic": come la destinazione dei teleport (marker verde/rosso sui collider)
+function enterSmPlaceMode(it) {
+  if (gizmoTarget) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  if (cameraMode !== 'overhead') toggleOverhead();
+  _smPlacing = it;
+  ensureEntranceMarker();
+  renderer.domElement.style.cursor = 'crosshair';
+  showPlaceBanner(`Menu · ${it.label}: clicca dove deve arrivare l'avatar — verde = superficie solida · ESC per annullare`);
+}
+function exitSmPlaceMode() {
+  _smPlacing = null;
+  if (_entranceMarker) _entranceMarker.visible = false;
+  renderer.domElement.style.cursor = '';
+  hidePlaceBanner();
+}
+function placeSmAt(clientX, clientY) {
+  const it = _smPlacing; if (!it) return;
+  updateEntranceMarker(clientX, clientY);
+  if (!_entranceMarker || !_entranceMarker.visible) { showNotification('Clic fuori dalla scena — riprova'); return; }
+  if (!_entranceValid) { showNotification('❌ Qui non c\'è una superficie solida (collider): scegli un punto verde.'); return; }
+  const p = _entranceMarker.position;
+  it.pos = [p.x, p.y, p.z];
+  _smSyncMarkerFromItem(it);
+  markDirty();
+  exitSmPlaceMode();
+  if (it._marker) selectGeneric(it._marker, 'Menu · ' + it.label);
+  showNotification(`✅ Punto di arrivo di "${it.label}" posizionato`);
+}
+// sincronizza il pannello Inspector "Pulsante del menu" col pulsante selezionato
+function syncSmUI(it) {
+  const li = document.getElementById('smc-label'); if (li && document.activeElement !== li) li.value = it.label;
+  const kv = document.getElementById('smc-kind-view'), kt = document.getElementById('smc-kind-tp');
+  if (kv) kv.classList.toggle('active', it.kind === 'view');
+  if (kt) kt.classList.toggle('active', it.kind === 'tp');
+  const cap = document.getElementById('smc-capture');
+  if (cap) cap.querySelector('span').textContent = it.kind === 'view' ? 'Usa la vista attuale' : 'Usa la mia posizione';
+  const pl = document.getElementById('smc-place'); if (pl) pl.style.display = it.kind === 'tp' ? 'flex' : 'none';
+  const hint = document.getElementById('smc-hint');
+  if (hint) hint.innerHTML = it.kind === 'view'
+    ? 'Il marker a forma di <b>camera</b> è l\'inquadratura: spostalo/ruotalo col gizmo, oppure inquadra a mano e premi "Usa la vista attuale". "Prova" mostra il risultato.'
+    : 'Il marker è il <b>punto di arrivo</b> dell\'avatar (la freccia è la direzione di sguardo): spostalo col gizmo, scegli il punto col clic, o mettiti sul posto e premi "Usa la mia posizione".';
 }
 // anteprima in EDITOR: vista aerea ancorata sull'inquadratura/punto (niente gravità)
 function smPreview(it) {
+  _smSyncItemFromMarker(it);
   if (cameraMode === 'fps') toggleOverhead();
   if (!orbitControls) return;
   const eye = it.kind === 'view' ? new THREE.Vector3(it.pos[0], it.pos[1], it.pos[2])
@@ -2436,6 +2603,7 @@ function smPreview(it) {
 function smExitView() { if (_smViewOn && cameraMode === 'overhead') toggleOverhead(); _smViewOn = false; }
 function smToggle(i) {
   const it = sceneMenu.items[i]; if (!it) return;
+  _smSyncItemFromMarker(it);   // in editor/anteprima il marker (gizmo) è la verità
   if (_smActive === i && it.kind === 'view') { smExitView(); _smActive = -1; smRefreshButtons(); return; }
   if (it.kind === 'tp') {
     smExitView();
@@ -2510,6 +2678,7 @@ function buildSceneMenuOverlay() {
   smRefreshButtons(); smRefreshVisibility();
   if (!_smWatch) _smWatch = setInterval(() => {
     smRefreshVisibility();
+    for (const it of sceneMenu.items) if (it._marker) it._marker.visible = EDIT_MODE && !inPlay();   // marker solo in editor
     // se l'utente esce dalla vista col pulsante della piattaforma, spegni il toggle rimasto acceso
     if (_smActive >= 0 && sceneMenu.items[_smActive] && sceneMenu.items[_smActive].kind === 'view' && cameraMode !== 'overhead') {
       _smViewOn = false; _smActive = -1; smRefreshButtons();
@@ -2561,7 +2730,8 @@ function buildSpatialPalette() {
     + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
     + featureCardHTML('trigger',      '⚡', 'Trigger', 'Entra nella zona → fa accadere qualcosa')
     + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
-    + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare');
+    + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare')
+    + featureCardHTML('menu',         '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a8" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', 'Menu di scena', 'Pannello a schermo: pulsanti che inquadrano o teletrasportano');
 
   pal.querySelectorAll('.spatial-feature').forEach(feat => {
     const kind = feat.dataset.feature;
@@ -2580,6 +2750,7 @@ function buildSpatialPalette() {
       else if (kind === 'trigger') addTriggerInFront();
       else if (kind === 'infopoint') addInfopointInFront();
       else if (kind === 'quest') addQuestFromEditor();
+      else if (kind === 'menu') addSceneMenuButton('view');   // ＋ = pulsante Camera con la vista attuale
       else addInteractableInFront();
     });
   });
@@ -2612,11 +2783,15 @@ function screenToScenePoint(clientX, clientY) {
 
 function onCanvasDrop(e) {
   const kind = _draggingFeature;
-  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint') return;
+  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint' && kind !== 'menu') return;
   e.preventDefault();
   const pt = screenToScenePoint(e.clientX, e.clientY);
   _draggingFeature = null;
   if (!pt) return;
+  if (kind === 'menu') {   // trascinato nella scena = pulsante Teleporter nel punto del drop
+    addSceneMenuButton('tp', pt);
+    return;
+  }
   if (kind === 'infopoint') {
     const ip = addInfopoint([pt.x, pt.y, pt.z], '', '', null, 8, null, true);
     switchMenuTab('spatial');
@@ -6755,7 +6930,7 @@ async function init() {
   const canvas = renderer.domElement;
 
   // Modalità "posiziona entrata": il marker verde/rosso segue il cursore
-  canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget) updateEntranceMarker(e.clientX, e.clientY); });
+  canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget || _smPlacing) updateEntranceMarker(e.clientX, e.clientY); });
 
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -6794,6 +6969,12 @@ async function init() {
     // Modalità "posiziona entrata": clic pulito sulla mappa → piazza l'entrata (se verde)
     if (_placingEntrance && !dragMoved && e.target === renderer.domElement) {
       placeEntranceAt(e.clientX, e.clientY);
+      isDragging = false;
+      return;
+    }
+    // Modalità "scegli il punto" di un pulsante del Menu di scena
+    if (_smPlacing && !dragMoved && e.target === renderer.domElement) {
+      placeSmAt(e.clientX, e.clientY);
       isDragging = false;
       return;
     }
@@ -6922,6 +7103,7 @@ async function init() {
     // ESC: annulla la modalità "posiziona destinazione"
     if (e.code === 'Escape' && placingTarget) { exitPlaceTargetMode(); return; }
     if (e.code === 'Escape' && _placingEntrance) { exitPlaceEntranceMode(); return; }
+    if (e.code === 'Escape' && _smPlacing) { exitSmPlaceMode(); return; }
 
     // ESC / Canc: cancella l'oggetto selezionato (solo editor)
     if (e.code === 'Escape' || e.code === 'Delete') {
@@ -7060,6 +7242,17 @@ async function init() {
   _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
   _ctpCb.checked = _clickTeleport;
   _ctpCb.addEventListener('change', () => { _clickTeleport = _ctpCb.checked; });
+  // Menu di scena aperto all'avvio (in play il pannello parte espanso)
+  const _smoCb = document.getElementById('set-scenemenu-open');
+  if (_smoCb) {
+    _smoCb.checked = !!sceneMenu.open;
+    _smoCb.addEventListener('change', () => {
+      sceneMenu.open = _smoCb.checked;
+      _smOpen = sceneMenu.open;
+      if (_smEl) _smEl.classList.toggle('open', _smOpen);
+      markDirty();
+    });
+  }
   // Visuale di default del progetto pubblicato (prima/terza/aerea)
   _defaultView = (SCENE_CONFIG.settings || {}).defaultView || 'fps';
   const _dvSel = document.getElementById('set-defview');
@@ -8914,6 +9107,13 @@ function refreshInspectorProps() {
       const di = document.getElementById('tp-destlabel-in'); if (di) di.value = _selTeleport.destLabel || '';
     }
   }
+  // Pannello "Pulsante del menu di scena": visibile quando è selezionato il marker di un pulsante
+  const smComp = document.getElementById('scenemenu-comp');
+  if (smComp) {
+    _selSmItem = gizmoTarget ? _smItemOfObject(gizmoTarget) : null;
+    smComp.style.display = _selSmItem ? 'block' : 'none';
+    if (_selSmItem) syncSmUI(_selSmItem);
+  }
   // Pannello "Interagibile": visibile quando è selezionato un interagibile
   const iaComp = document.getElementById('ia-comp');
   if (iaComp) {
@@ -9549,6 +9749,29 @@ function setupCoordEditor() {
   if (tpSetDest) tpSetDest.addEventListener('click', () => { if (_selTeleport) enterPlaceTargetMode(_selTeleport); });
   const tpGoto = document.getElementById('tp-goto');
   if (tpGoto) tpGoto.addEventListener('click', () => { if (_selTeleport) gotoTeleportPad(_selTeleport); });
+  // Pannello "Pulsante del menu di scena" (nell'Inspector)
+  const smcLabel = document.getElementById('smc-label');
+  if (smcLabel) {
+    smcLabel.addEventListener('input', () => {
+      if (!_selSmItem) return;
+      _selSmItem.label = smcLabel.value;
+      if (_selSmItem._marker) _selSmItem._marker.userData.gizmoName = 'Menu · ' + _selSmItem.label;
+      buildSceneMenuOverlay();
+    });
+    smcLabel.addEventListener('change', () => { if (!_selSmItem) return; markDirty(); if (typeof scheduleExtras === 'function') scheduleExtras(); });
+    smcLabel.addEventListener('keydown', e => e.stopPropagation());   // WASD/Canc non devono agire sulla scena mentre scrivi
+    smcLabel.addEventListener('keyup', e => e.stopPropagation());
+  }
+  const smcKindView = document.getElementById('smc-kind-view');
+  if (smcKindView) smcKindView.addEventListener('click', () => { if (_selSmItem) setSmKind(_selSmItem, 'view'); });
+  const smcKindTp = document.getElementById('smc-kind-tp');
+  if (smcKindTp) smcKindTp.addEventListener('click', () => { if (_selSmItem) setSmKind(_selSmItem, 'tp'); });
+  const smcCapture = document.getElementById('smc-capture');
+  if (smcCapture) smcCapture.addEventListener('click', () => { if (_selSmItem) captureSmPose(_selSmItem); });
+  const smcPlace = document.getElementById('smc-place');
+  if (smcPlace) smcPlace.addEventListener('click', () => { if (_selSmItem) enterSmPlaceMode(_selSmItem); });
+  const smcTest = document.getElementById('smc-test');
+  if (smcTest) smcTest.addEventListener('click', () => { if (_selSmItem) smPreview(_selSmItem); });
   // Testi del teleport: insegna sopra il pad (live) + nome destinazione all'arrivo
   const tpLabelIn = document.getElementById('tp-label-in');
   if (tpLabelIn) {
@@ -11096,8 +11319,6 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
     { ico: SVG_INFO,     label: 'Infopoint',    fn: addInfopointInFront },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
-    { ico: SVG_SM_VIEW,  label: 'Menu · Vista attuale',  fn: addSceneMenuView },
-    { ico: SVG_SM_MENU,  label: 'Menu · Punto avatar',   fn: addSceneMenuTeleport },
   ];
   for (const it of items) {
     const row = document.createElement('div'); row.className = 'prim-row';
@@ -11610,17 +11831,19 @@ function rebuildModelsList() {
   // Niente oggetto 3D: il clic sulla riga fa l'ANTEPRIMA (camera sull'inquadratura/punto).
   if (sceneMenu.items.length) {
     const mrow = buildExtraRow({ name: 'Menu · ' + sceneMenu.title, icon: SVG_SM_MENU, color: '#7fd4a8', obj: null,
-      onSelect: () => {}, onDelete: () => { smExitView(); _smActive = -1; sceneMenu.items = []; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); } });
+      onSelect: () => {}, onDelete: () => { for (const x of [...sceneMenu.items]) removeSceneMenuItem(x); scheduleExtras(); } });
     const mv = mrow.querySelector('.vis-btn'); if (mv) mv.style.display = 'none';
+    mrow.title = 'Doppio clic sul nome per rinominare il menu · cestino = elimina il menu con tutti i pulsanti';
     wireRename(mrow, () => sceneMenu.title, nv => { sceneMenu.title = nv || 'Menu di scena'; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); });
     after(mrow);
     for (const it of sceneMenu.items) {
       const row = buildExtraRow({ name: it.label, icon: it.kind === 'view' ? SVG_SM_VIEW : SVG_TELEPORT,
-        color: it.kind === 'view' ? '#7fd4a8' : '#66ccff', obj: null,
-        onSelect: () => smPreview(it), onDelete: () => { removeSceneMenuItem(it); scheduleExtras(); } });
-      const vb = row.querySelector('.vis-btn'); if (vb) vb.style.display = 'none';
-      row.title = 'Clicca per l\'anteprima — doppio clic sul nome per rinominare';
-      wireRename(row, () => it.label, nv => { it.label = nv || it.label; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); });
+        color: it.kind === 'view' ? '#7fd4a8' : '#66ccff', obj: it._marker || null,
+        onSelect: () => { if (it._marker) selectGeneric(it._marker, 'Menu · ' + it.label); else smPreview(it); },
+        onDelete: () => { removeSceneMenuItem(it); scheduleExtras(); } });
+      if (!it._marker) { const vb = row.querySelector('.vis-btn'); if (vb) vb.style.display = 'none'; }
+      row.title = 'Clicca per selezionare il marker (gizmo + Inspector) — doppio clic sul nome per rinominare';
+      wireRename(row, () => it.label, nv => { it.label = nv || it.label; if (it._marker) it._marker.userData.gizmoName = 'Menu · ' + it.label; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); });
       after(row);
     }
   }
