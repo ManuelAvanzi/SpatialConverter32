@@ -5969,7 +5969,10 @@ function buildUoPortal(o) {
 async function buildUoMp4(o) {
   const url = await resolveUoSrc(o.src); if (!url) return;
   const v = document.createElement('video');
-  v.src = url; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+  // preload 'metadata' (non 'auto'): con molti schermi in scena, 'auto' scaricherebbe e
+  // terrebbe in memoria TUTTI i video interi → RAM del browser alle stelle. Cosi' ogni video
+  // si carica davvero solo quando parte (e i non inquadrati restano in pausa, vedi update).
+  v.src = url; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
   v.loop = true;                                    // i video di scena vanno in loop
   v.volume = _masterVol; v.muted = _masterMuted;   // rispetta il volume master della scena
   o._video = v;
