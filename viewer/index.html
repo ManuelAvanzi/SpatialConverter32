@@ -5969,18 +5969,25 @@ function buildUoPortal(o) {
 async function buildUoMp4(o) {
   const url = await resolveUoSrc(o.src); if (!url) return;
   const v = document.createElement('video');
-  // preload 'metadata' (non 'auto'): con molti schermi in scena, 'auto' scaricherebbe e
-  // terrebbe in memoria TUTTI i video interi → RAM del browser alle stelle. Cosi' ogni video
-  // si carica davvero solo quando parte (e i non inquadrati restano in pausa, vedi update).
+  // Modello "Spatial": POSTER subito visibile (mai schermi neri), AUTOPLAY MUTO in loop in
+  // visita per i K schermi piu' vicini inquadrati, gli altri restano su un fotogramma fermo.
+  // La regia sta in updateUoVideos(); qui solo il setup. preload 'metadata': il download vero
+  // parte al play (con 'auto' 26 video interi in RAM = 800MB visti sulla Filiera Tessile).
   v.src = url; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
-  v.loop = true;                                    // i video di scena vanno in loop
-  v.volume = _masterVol; v.muted = _masterMuted;   // rispetta il volume master della scena
+  v.loop = true;                    // i video di scena vanno in loop
+  v.volume = _masterVol;
+  v.muted = true;                   // parte SEMPRE muto (l'autoplay muto e' permesso ovunque); l'audio arriva col click
   o._video = v;
-  // VideoTexture: in three r165 usa GIA' requestVideoFrameCallback internamente, quindi
-  // ricarica la texture solo sui fotogrammi veri del video (non a ogni frame di rendering).
-  // Per alleggerire le scene con PIU' video, quelli non inquadrati vengono messi in pausa
-  // in animateUserObjects (cosi' non decodificano tutti insieme).
+  o._userAudio = false;             // true dopo che l'utente attiva l'audio (click su play o sull'altoparlante)
+  o._vIntent = 'auto';              // 'auto' = decide la regia · 'play' = avviato dall'utente (pinnato) · 'pause' = fermato dall'utente
+  // VideoTexture: in three r165 usa GIA' requestVideoFrameCallback internamente (uploada solo
+  // i fotogrammi veri del video). Belt & braces per i casi in cui rVFC non gira (pagina
+  // occlusa, alcune sessioni XR): forziamo l'upload su seeked/loadeddata e, in XR, al cambio
+  // di currentTime (vedi updateUoVideos).
   const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace;
+  v.addEventListener('seeked', () => { tex.needsUpdate = true; });
+  v.addEventListener('loadeddata', () => { tex.needsUpdate = true; });
+  _uoQueuePoster(o);                // decodifica il primo fotogramma (scaglionata) → anteprima visibile
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
   screen.position.y = 1.5; screen.userData.uoHit = 'mp4screen';
@@ -5997,6 +6004,137 @@ async function buildUoMp4(o) {
   v.addEventListener('play', () => drawUoMp4Ctrl(o));
   v.addEventListener('pause', () => drawUoMp4Ctrl(o));
   o.group.add(screen, ctrl);
+}
+
+// ─── REGIA DEI VIDEO MP4 (modello Spatial) ────────────────────────────────────
+// Poster: al load ogni video decodifica UN fotogramma (seek scaglionato, max 4 alla volta)
+// cosi' lo schermo non e' mai nero. In visita i video partono da soli MUTI e in loop, ma al
+// massimo K alla volta (i piu' vicini, nel campo visivo, con isteresi anti-sfarfallio); gli
+// altri restano fermi sull'anteprima. Un click dell'utente "pinna" il video (gioca comunque,
+// con audio) o lo ferma del tutto. play()/pause() sono serializzati per evitare gli
+// AbortError da richieste sovrapposte.
+const _uoPosterQ = []; let _uoPosterActive = 0;
+function _uoQueuePoster(o) { _uoPosterQ.push(o); _uoPumpPoster(); }
+function _uoPumpPoster() {
+  while (_uoPosterActive < 4 && _uoPosterQ.length) {
+    const o = _uoPosterQ.shift(); const v = o && o._video;
+    if (!v) continue;
+    _uoPosterActive++;
+    let done = false; let tm = 0;
+    const finish = () => {
+      if (done) return; done = true; clearTimeout(tm); _uoPosterActive--;
+      o._vPosterDone = true;
+      if (o._videoTex) o._videoTex.needsUpdate = true;
+      _uoPumpPoster();
+    };
+    tm = setTimeout(finish, 8000);               // video irraggiungibile/lento: libera lo slot
+    v.addEventListener('seeked', finish, { once: true });
+    v.addEventListener('error', finish, { once: true });
+    v.addEventListener('emptied', finish, { once: true });   // rimosso mentre generava il poster → libera subito lo slot
+    const seek = () => { try { v.currentTime = Math.min(0.05, (v.duration || 1) / 10); } catch (e) { finish(); } };
+    if (v.readyState >= 1) seek();
+    else v.addEventListener('loadedmetadata', seek, { once: true });
+  }
+}
+// play/pausa SERIALIZZATI: mai pause() mentre una play() e' in volo (AbortError in console
+// e stati incoerenti), mai piu' richieste play sovrapposte.
+function _uoVideoPlay(o) {
+  const v = o._video; if (!v) return;
+  o._vWantPause = false;
+  if ((!v.paused && !v.ended) || o._vPlayPending) return;
+  const p = v.play();
+  if (p && p.then) {
+    o._vPlayPending = true;
+    p.catch(() => {}).finally(() => {
+      o._vPlayPending = false;
+      if (o._vWantPause) { o._vWantPause = false; try { v.pause(); } catch (e) {} }
+    });
+  }
+}
+function _uoVideoPause(o) {
+  const v = o._video; if (!v) return;
+  if (o._vPlayPending) { o._vWantPause = true; return; }
+  try { v.pause(); } catch (e) {}
+}
+// Click dell'utente su play/pausa (barra o schermo): la sua volonta' vince sulla regia.
+function uoVideoUserToggle(o) {
+  const v = o._video; if (!v) return;
+  if (v.paused) {
+    o._vIntent = 'play';                          // pinnato: gioca anche oltre il cap
+    o._userAudio = true; v.muted = !!_masterMuted; // il gesto concede l'audio
+    o._vFarAt = 0;
+    _uoVideoPlay(o);
+  } else {
+    o._vIntent = 'pause';                         // fermato dall'utente: la regia non lo riavvia
+    _uoVideoPause(o);
+  }
+  drawUoMp4Ctrl(o);
+}
+// La regia: gira dentro animateUserObjects (frustum gia' calcolato). Per-frame solo il kick
+// texture in XR; le decisioni play/pausa ogni ~0.3s.
+let _uoVidTick = 0;
+function updateUoVideos(t) {
+  const xr = renderer.xr.isPresenting;
+  // XR: rVFC puo' non girare in sessione immersiva → upload manuale per i video in play
+  if (xr) {
+    for (const o of userObjects) {
+      if (o.type !== 'mp4' || !o._video || o._video.paused || !o._videoTex) continue;
+      if (o._video.currentTime !== o._vLastCT) { o._vLastCT = o._video.currentTime; o._videoTex.needsUpdate = true; }
+    }
+  }
+  if (t - _uoVidTick < 0.3) return;
+  _uoVidTick = t;
+  const play = inPlay();
+  const K = xr ? 2 : 3;                            // quanti video decodificano insieme
+  const playing = [];                              // 'auto' in riproduzione
+  const cands = [];                                // 'auto' pronti a partire
+  let pinned = 0;
+  for (const o of userObjects) {
+    if (o.type !== 'mp4' || !o._video || !o._videoScreen) continue;
+    const v = o._video;
+    if (!o._vIntent) o._vIntent = 'auto';
+    if (!play) {                                   // in editor niente autoplay (i pinnati restano)
+      if (o._vIntent === 'auto' && !v.paused) _uoVideoPause(o);
+      continue;
+    }
+    const dist = o.group.getWorldPosition(_uoTmpP).distanceTo(camera.position);
+    const inView = xr ? true : _uoFrustum.intersectsObject(o._videoScreen);
+    if (inView) { if (!o._vSeenAt) o._vSeenAt = t; o._vLostAt = 0; }
+    else { if (!o._vLostAt) o._vLostAt = t; o._vSeenAt = 0; }
+    if (o._vIntent === 'play') {                   // pinnato: MAI pausa dal frustum (l'audio non
+      pinned++;                                    // deve morire girando la testa); unpin solo se
+      if (dist > 25) {                             // resti lontanissimo a lungo
+        if (!o._vFarAt) o._vFarAt = t;
+        if (t - o._vFarAt > 5) { o._vIntent = 'auto'; o._vFarAt = 0; pinned--; }
+      } else o._vFarAt = 0;
+      if (o._vIntent === 'play' && v.paused) _uoVideoPlay(o);
+      continue;
+    }
+    if (o._vIntent === 'pause') { if (!v.paused) _uoVideoPause(o); continue; }
+    // 'auto': la regia decide
+    if (!v.paused) {
+      const lostTooLong = o._vLostAt && (t - o._vLostAt >= 1.0);   // isteresi in uscita
+      if (lostTooLong || dist > 20) _uoVideoPause(o);
+      else playing.push({ o, dist });
+    } else {
+      const ready = o._vPosterDone || v.readyState >= 2;
+      if (ready && inView && o._vSeenAt && (t - o._vSeenAt >= 0.35) && dist <= 18) cands.push({ o, dist });
+    }
+  }
+  if (!play) return;
+  playing.sort((a, b) => a.dist - b.dist);
+  cands.sort((a, b) => a.dist - b.dist);
+  let slots = K - pinned - playing.length;
+  while (playing.length && slots < 0) { _uoVideoPause(playing.pop().o); slots++; }   // i pinnati hanno la precedenza
+  for (const c of cands) {
+    if (slots > 0) { _uoVideoPlay(c.o); playing.push(c); playing.sort((a, b) => a.dist - b.dist); slots--; continue; }
+    const worst = playing[playing.length - 1];
+    // scambio solo se NETTAMENTE piu' vicino del peggiore in play (niente ping-pong)
+    if (worst && (c.dist < worst.dist * 0.8 || c.dist < worst.dist - 2)) {
+      _uoVideoPause(worst.o); playing.pop();
+      _uoVideoPlay(c.o); playing.push(c); playing.sort((a, b) => a.dist - b.dist);
+    } else break;
+  }
 }
 function drawUoMp4Ctrl(o) {
   const c = o._ctrlCanvas, ctx = c.getContext('2d');
@@ -6098,7 +6236,17 @@ function removeUserObject(o, silent) {
     scene.remove(o.group);
   }
   if (o._yt) stopUoYoutube(o);
-  if (o._video) { o._video.pause(); o._video.src = ''; }
+  if (o._video) {
+    // spegni e LIBERA davvero: revoca del blob URL (prima restava pinnato in RAM per sempre),
+    // niente src='' (innescherebbe un load dell'URL della pagina → errore in console)
+    try { o._video.pause(); } catch (e) {}
+    const _vs = o._video.src;
+    o._video.removeAttribute('src'); try { o._video.load(); } catch (e) {}
+    if (_vs && _vs.startsWith('blob:')) { try { URL.revokeObjectURL(_vs); } catch (e) {} }
+    o._video = null;
+  }
+  if (o._videoTex) { try { o._videoTex.dispose(); } catch (e) {} o._videoTex = null; }
+  if (o._ctrlTex) { try { o._ctrlTex.dispose(); } catch (e) {} o._ctrlTex = null; }
   if (o._audio) { o._audio.pause(); o._audio.src = ''; o._audio = null; }
   if (o.src && o.src.startsWith('idb:') && o.own) uoIdbDel(o.src.slice(4));
   if (_uoSelected === o) { _uoSelected = null; document.getElementById('uo-pill').classList.remove('open'); }
@@ -6336,14 +6484,14 @@ function interactUserObject(o, hit, fromVR) {
     const v = o._video; if (!v) return true;
     const q = Math.floor(hit.uv.x * 4);
     if (q === 0) v.currentTime = Math.max(0, v.currentTime - 10);
-    else if (q === 1) { o._autoPaused = false; if (v.paused) v.play(); else v.pause(); }
+    else if (q === 1) uoVideoUserToggle(o);
     else if (q === 2) v.currentTime = Math.min(v.duration || 1e9, v.currentTime + 10);
-    else { v.muted = !v.muted; drawUoMp4Ctrl(o); }
+    else { v.muted = !v.muted; o._userAudio = !v.muted; drawUoMp4Ctrl(o); }
     return true;
   }
   if (kind === 'mp4screen') {
     if (!inPlay() && !fromVR) return false;
-    const v = o._video; if (v) { o._autoPaused = false; if (v.paused) v.play(); else v.pause(); }
+    if (o._video) uoVideoUserToggle(o);
     return true;
   }
   if (kind === 'youtube') {
@@ -6473,6 +6621,7 @@ function animateUserObjects(t) {
   const _vc = (typeof viewCam === 'function') ? viewCam() : camera;
   _uoProjView.multiplyMatrices(_vc.projectionMatrix, _vc.matrixWorldInverse);
   _uoFrustum.setFromProjectionMatrix(_uoProjView);
+  updateUoVideos(t);   // regia dei video mp4 (poster/autoplay/cap K) — definita sopra drawUoMp4Ctrl
   for (const o of userObjects) {
     // Audio posizionale: in play suona in loop, volume in base alla distanza dal giocatore.
     // Se un'azione lo ha AVVIATO (_triggered), suona a volume pieno ovunque finché non lo si ferma.
@@ -6493,27 +6642,7 @@ function animateUserObjects(t) {
         }
       } else if (!o._audio.paused) { o._audio.pause(); o._triggered = false; }
     }
-    // Video MP4: alleggerisce le scene con PIU' video (causa principale del lag: decodificano
-    // tutti insieme). Due leve:
-    //  (1) video FUORI dal campo visivo → in PAUSA (non decodifica cio' che non vedi); torni a
-    //      inquadrarlo → riprende. In VR il frustum della base-camera non e' affidabile: la salto.
-    //  (2) video visibile e in play → texture ricaricata a ~15 fps invece che a ogni fotogramma
-    //      del video (meno upload sulla GPU, il collo di bottiglia con piu' schermi).
-    // Solo video gia' in riproduzione (flag _autoPaused): mai autoplay dei fermi; play/pausa
-    // manuali (barra e schermo) azzerano il flag → hanno sempre la precedenza.
-    if (o._video && o.type === 'mp4' && o._videoScreen) {
-      if (!inPlay()) { o._autoPaused = false; }
-      else {
-        const v = o._video;
-        const inView = renderer.xr.isPresenting ? true : _uoFrustum.intersectsObject(o._videoScreen);
-        if (!inView && !v.paused) { v.pause(); o._autoPaused = true; }
-        else if (inView && v.paused && o._autoPaused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); o._autoPaused = false; }
-        if (inView && !v.paused && o._videoTex) {
-          if (t - (o._vUp || 0) >= 0.066) o._vUp = t;     // ~15 fps: consenti l'upload di questo frame
-          else o._videoTex.needsUpdate = false;           // altrimenti salta la ricarica GPU stavolta
-        }
-      }
-    }
+    // (la gestione dei video mp4 — poster, autoplay, cap — sta in updateUoVideos, chiamata sopra)
     if (o._portalMat) {
       o._portalMat.uniforms.uTime.value = t;
       if (o._portalRing) o._portalRing.rotation.y = t * 1.15;
@@ -10300,7 +10429,9 @@ const MASTER_AUDIO_KEY = 'mr-master-audio';
 function applyMasterAudio() {
   const v = _masterVol, m = _masterMuted;
   for (const o of (userObjects || [])) {
-    if (o && o._video) { o._video.volume = v; o._video.muted = m; }
+    // il mute scelto sul singolo video (altoparlante della barra 3D) PREVALE sul master:
+    // il master puo' zittire tutto, ma non riaccende l'audio di un video che l'utente non ha attivato
+    if (o && o._video) { o._video.volume = v; o._video.muted = m || !o._userAudio; if (o._ctrlCanvas) drawUoMp4Ctrl(o); }
   }
   document.querySelectorAll('video, audio').forEach(el => {
     if (el.id === 'bg-audio') return;   // l'audio di sottofondo del 32 ha il suo controllo
