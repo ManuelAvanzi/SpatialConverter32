@@ -286,7 +286,6 @@
     <div class="cover-edit">
       <div class="cover-prev" id="mCoverPrev"></div>
       <div class="cover-controls">
-        <input id="mCover" type="text" placeholder="URL immagine (opzionale)">
         <label class="btn ghost sm" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Carica immagine
           <input type="file" id="mCoverFile" accept="image/*" style="display:none">
         </label>
@@ -488,11 +487,12 @@ function openModal(project, opts) {
   $('#modalTitle').textContent = dup ? 'Duplica progetto' : (project ? 'Modifica progetto' : 'Nuovo progetto');
   // In duplica il nome e' pre-riempito come suggerimento ma DEVE essere cambiato (dev'essere
   // diverso dall'originale): da lì nasce il nuovo URL del laboratorio.
-  $('#mName').value = dup ? ((project.name || '') + ' (copia)') : (project ? project.name : '');
+  // Duplica: nome e copertina partono VUOTI (come un progetto senza titolo/copertina) → si
+  // riempiono ex novo. Descrizione e logo restano ereditati (modificabili).
+  $('#mName').value = dup ? '' : (project ? project.name : '');
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
   $('#mDesc').value = project ? (project.description || '') : '';
-  $('#mCover').value = project ? (project.cover || '') : '';
-  $('#mCoverPrev').style.backgroundImage = project && project.cover ? `url('${project.cover}')` : 'none';
+  $('#mCoverPrev').style.backgroundImage = (!dup && project && project.cover) ? `url('${project.cover}')` : 'none';
   $('#mLogoPrev').style.backgroundImage = 'none';
   $('#mLogoClear').style.display = 'none';
   // Il logo attuale vive in sceneConfig.settings.partnerLogo: lo prendo dal progetto completo
@@ -543,7 +543,6 @@ $('#mSave').onclick = async () => {
   if (!name) { $('#mName').focus(); return; }
   const tags = $('#mTags').value.split(',').map(s => s.trim()).filter(Boolean);
   const description = $('#mDesc').value.trim();
-  const coverUrl = $('#mCover').value.trim();
   const isDup = !!dupSlug;
   const isNew = !editingSlug && !isDup;
   let slug = editingSlug;
@@ -566,12 +565,10 @@ $('#mSave').onclick = async () => {
   } else {
     await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ name, tags, description }) });
   }
-  // Copertina: file caricato → upload; altrimenti URL
+  // Copertina: solo se hai caricato un'immagine (niente campo URL/percorso).
   if (coverFile) {
     const fd = new FormData(); fd.append('cover', coverFile);
     await fetch('/api/projects/' + encodeURIComponent(slug) + '/cover', { method: 'POST', body: fd });
-  } else if (coverUrl) {
-    await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ cover: coverUrl }) });
   }
   // Logo partner: vive in sceneConfig.settings.partnerLogo (stesso posto usato dall'editor).
   // Rileggo il progetto e ri-salvo l'intero sceneConfig col solo campo cambiato.
