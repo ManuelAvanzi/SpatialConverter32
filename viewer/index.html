@@ -5981,6 +5981,7 @@ async function buildUoMp4(o) {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
   screen.position.y = 1.5; screen.userData.uoHit = 'mp4screen';
+  o._videoTex = tex; o._videoScreen = screen;   // per pausa fuori-campo + throttle upload (animateUserObjects)
   // barra controlli sotto lo schermo: 4 zone uv (‹10s · play/pausa · 10s› · audio)
   const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 132;
   o._ctrlCanvas = cc;
@@ -6463,8 +6464,12 @@ function drawUoYtCtrl(o) {
 }
 // Per-frame: bolle animate + iframe YouTube incollati ai pannelli
 const _uoTmpP = new THREE.Vector3(), _uoTmpQ = new THREE.Quaternion(), _uoTmpS = new THREE.Vector3();
-const _uoTmpV = new THREE.Vector3(), _uoTmpF = new THREE.Vector3();
+const _uoFrustum = new THREE.Frustum(), _uoProjView = new THREE.Matrix4();
 function animateUserObjects(t) {
+  // Frustum della vista corrente: serve a mettere in pausa i video FUORI dallo schermo.
+  const _vc = (typeof viewCam === 'function') ? viewCam() : camera;
+  _uoProjView.multiplyMatrices(_vc.projectionMatrix, _vc.matrixWorldInverse);
+  _uoFrustum.setFromProjectionMatrix(_uoProjView);
   for (const o of userObjects) {
     // Audio posizionale: in play suona in loop, volume in base alla distanza dal giocatore.
     // Se un'azione lo ha AVVIATO (_triggered), suona a volume pieno ovunque finché non lo si ferma.
@@ -6485,24 +6490,25 @@ function animateUserObjects(t) {
         }
       } else if (!o._audio.paused) { o._audio.pause(); o._triggered = false; }
     }
-    // Video MP4: in play metti in PAUSA i video che non stai guardando (dietro di te o lontani)
-    // e riprendi quelli inquadrati → con piu' video nella stessa stanza non decodificano tutti
-    // insieme (causa principale del lag). Solo per i video che erano in riproduzione: mai
-    // autoplay di uno fermo, e i comandi manuali (play/pausa) hanno sempre la precedenza.
-    if (o._video && o.type === 'mp4') {
+    // Video MP4: alleggerisce le scene con PIU' video (causa principale del lag: decodificano
+    // tutti insieme). Due leve:
+    //  (1) video FUORI dal campo visivo → in PAUSA (non decodifica cio' che non vedi); torni a
+    //      inquadrarlo → riprende. In VR il frustum della base-camera non e' affidabile: la salto.
+    //  (2) video visibile e in play → texture ricaricata a ~15 fps invece che a ogni fotogramma
+    //      del video (meno upload sulla GPU, il collo di bottiglia con piu' schermi).
+    // Solo video gia' in riproduzione (flag _autoPaused): mai autoplay dei fermi; play/pausa
+    // manuali (barra e schermo) azzerano il flag → hanno sempre la precedenza.
+    if (o._video && o.type === 'mp4' && o._videoScreen) {
       if (!inPlay()) { o._autoPaused = false; }
-      else if (t - (o._mp4Chk || 0) > 0.33) {   // ~3 controlli al secondo (t in secondi)
-        o._mp4Chk = t;
-        const sp = o.group.getWorldPosition(_uoTmpP);
-        const dist = sp.distanceTo(camera.position);
-        const toScreen = _uoTmpV.copy(sp).sub(camera.position).normalize();
-        const facing = toScreen.dot(camera.getWorldDirection(_uoTmpF));   // >0 = davanti a te
+      else {
         const v = o._video;
-        const notWatched = facing < -0.05 || dist > 22;                   // alle spalle (o lontanissimo)
-        const watched = facing > 0.2 && dist < 16;                        // girato verso lo schermo
-        // banda morta tra le due soglie: lo stato non cambia → niente sfarfallio ai bordi
-        if (notWatched && !v.paused) { v.pause(); o._autoPaused = true; }
-        else if (watched && v.paused && o._autoPaused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); o._autoPaused = false; }
+        const inView = renderer.xr.isPresenting ? true : _uoFrustum.intersectsObject(o._videoScreen);
+        if (!inView && !v.paused) { v.pause(); o._autoPaused = true; }
+        else if (inView && v.paused && o._autoPaused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); o._autoPaused = false; }
+        if (inView && !v.paused && o._videoTex) {
+          if (t - (o._vUp || 0) >= 0.066) o._vUp = t;     // ~15 fps: consenti l'upload di questo frame
+          else o._videoTex.needsUpdate = false;           // altrimenti salta la ricarica GPU stavolta
+        }
       }
     }
     if (o._portalMat) {
