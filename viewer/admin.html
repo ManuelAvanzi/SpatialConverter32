@@ -346,7 +346,10 @@ const I = {
 
 let PROJECTS = [];
 let activeTag = null;
-let editingSlug = null;     // null = nuovo progetto
+let editingSlug = null;     // null = nuovo progetto (o duplica)
+let dupSlug = null;         // != null = modalita' DUPLICA (slug del progetto sorgente)
+let dupSrcName = '';        // nome dell'originale (il nuovo deve essere diverso)
+let modalSrcSlug = null;    // progetto da cui la modale pre-carica logo/descrizione (edit o duplica)
 let deletingSlug = null;
 let coverFile = null;       // file copertina selezionato nella modale
 let logoData = undefined;   // logo partner: undefined = non toccato, '' = rimosso, 'data:…' = nuovo
@@ -466,10 +469,7 @@ function render() {
         body: JSON.stringify({ status: e.target.value }) });
       load();
     };
-    card.querySelector('[data-a="dup"]').onclick = async () => {
-      const r = await api('/api/projects/' + encodeURIComponent(p.slug) + '/duplicate', { method: 'POST' });
-      if (r.ok) load(); else alert('Errore nella duplicazione');
-    };
+    card.querySelector('[data-a="dup"]').onclick = () => openModal(p, { duplicate: true });
     card.querySelector('[data-a="edit"]').onclick = () => openModal(p);
     card.querySelector('[data-a="del"]').onclick = () => { deletingSlug = p.slug; $('#delMsg').textContent = `"${p.name}" — i modelli su R2 restano.`; $('#delModal').classList.add('show'); };
     grid.appendChild(card);
@@ -477,12 +477,18 @@ function render() {
 }
 
 /* ── Modal nuovo/modifica ── */
-function openModal(project) {
-  editingSlug = project ? project.slug : null;
+function openModal(project, opts) {
+  const dup = !!(opts && opts.duplicate);   // DUPLICA: come "Modifica" ma crea un NUOVO progetto
+  editingSlug = dup ? null : (project ? project.slug : null);
+  dupSlug = dup ? project.slug : null;
+  dupSrcName = dup ? (project.name || '') : '';
+  modalSrcSlug = project ? project.slug : null;   // da chi pre-carichiamo logo/descrizione
   coverFile = null;
   logoData = undefined;
-  $('#modalTitle').textContent = project ? 'Modifica progetto' : 'Nuovo progetto';
-  $('#mName').value = project ? project.name : '';
+  $('#modalTitle').textContent = dup ? 'Duplica progetto' : (project ? 'Modifica progetto' : 'Nuovo progetto');
+  // In duplica il nome e' pre-riempito come suggerimento ma DEVE essere cambiato (dev'essere
+  // diverso dall'originale): da lì nasce il nuovo URL del laboratorio.
+  $('#mName').value = dup ? ((project.name || '') + ' (copia)') : (project ? project.name : '');
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
   $('#mDesc').value = project ? (project.description || '') : '';
   $('#mCover').value = project ? (project.cover || '') : '';
@@ -490,18 +496,19 @@ function openModal(project) {
   $('#mLogoPrev').style.backgroundImage = 'none';
   $('#mLogoClear').style.display = 'none';
   // Il logo attuale vive in sceneConfig.settings.partnerLogo: lo prendo dal progetto completo
+  // (sorgente sia in modifica sia in duplica) per mostrarlo in anteprima.
   if (project) api('/api/projects/' + encodeURIComponent(project.slug)).then(r => r.ok ? r.json() : null).then(full => {
     const lg = full && full.sceneConfig && full.sceneConfig.settings && full.sceneConfig.settings.partnerLogo;
-    if (lg && logoData === undefined && editingSlug === project.slug) {
+    if (lg && logoData === undefined && modalSrcSlug === project.slug) {
       $('#mLogoPrev').style.backgroundImage = `url('${lg}')`;
       $('#mLogoClear').style.display = '';
     }
     // la lista può non includere la descrizione: la prendo dal record completo
-    if (full && full.description && editingSlug === project.slug && !$('#mDesc').value) $('#mDesc').value = full.description;
+    if (full && full.description && modalSrcSlug === project.slug && !$('#mDesc').value) $('#mDesc').value = full.description;
   }).catch(() => {});
-  $('#mSave').textContent = project ? 'Salva modifiche' : 'Crea e apri editor';
+  $('#mSave').textContent = dup ? 'Duplica' : (project ? 'Salva modifiche' : 'Crea e apri editor');
   $('#editModal').classList.add('show');
-  setTimeout(() => $('#mName').focus(), 50);
+  setTimeout(() => { $('#mName').focus(); $('#mName').select(); }, 50);
 }
 function closeModal() { $('#editModal').classList.remove('show'); }
 $('#newBtn').onclick = () => openModal(null);
@@ -537,10 +544,21 @@ $('#mSave').onclick = async () => {
   const tags = $('#mTags').value.split(',').map(s => s.trim()).filter(Boolean);
   const description = $('#mDesc').value.trim();
   const coverUrl = $('#mCover').value.trim();
-  const isNew = !editingSlug;
+  const isDup = !!dupSlug;
+  const isNew = !editingSlug && !isDup;
   let slug = editingSlug;
 
-  if (isNew) {
+  if (isDup) {
+    if (name.toLowerCase() === (dupSrcName || '').trim().toLowerCase()) {
+      alert('Scegli un titolo diverso dall\'originale (da qui nasce il nuovo link del laboratorio).');
+      $('#mName').focus(); return;
+    }
+    // Il server duplica il progetto (scena, modelli, logo) col NUOVO nome → nuovo slug/URL.
+    const r = await api('/api/projects/' + encodeURIComponent(dupSlug) + '/duplicate',
+      { method: 'POST', body: JSON.stringify({ name, tags, description }) });
+    if (!r.ok) { alert('Errore nella duplicazione'); return; }
+    slug = (await r.json()).slug;
+  } else if (isNew) {
     const r = await api('/api/projects', { method: 'POST', body: JSON.stringify({ name, tags }) });
     if (!r.ok) { alert('Errore nella creazione'); return; }
     slug = (await r.json()).slug;

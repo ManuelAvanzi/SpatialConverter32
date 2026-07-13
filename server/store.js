@@ -82,12 +82,20 @@ async function getAssetBuffer(key) {
 }
 
 // Duplica un progetto (record + scene-config + tag + cover; stessi asset/prefix)
-async function duplicateProject(slug) {
+async function duplicateProject(slug, opts = {}) {
   const src = await getProject(slug);
   if (!src) return null;
-  return createProject((src.name || 'Progetto') + ' (copia)', {
-    assetPrefix: src.assetPrefix, tags: src.tags, sceneConfig: src.sceneConfig, cover: src.cover,
+  // Il NOME arriva dalla dashboard (la modale lo chiede): da lì nasce lo slug/URL del nuovo
+  // progetto. Fallback al vecchio "<nome> (copia)" se per qualche motivo non è stato passato.
+  const name = (opts.name != null && String(opts.name).trim()) || ((src.name || 'Progetto') + ' (copia)');
+  const tags = Array.isArray(opts.tags) ? opts.tags : src.tags;
+  const copy = await createProject(name, {
+    assetPrefix: src.assetPrefix, tags, sceneConfig: src.sceneConfig, cover: src.cover,
   });
+  // descrizione: campo top-level (non in sceneConfig) → copiala se il chiamante non l'ha data
+  const description = opts.description != null ? String(opts.description) : src.description;
+  if (description != null) return saveProject(copy.slug, { description });
+  return copy;
 }
 
 async function getProject(slug) {
