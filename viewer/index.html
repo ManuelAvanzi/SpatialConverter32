@@ -1260,14 +1260,14 @@
   </div>
   <div id="tab-settings" class="menu-tab-content">
     <h3>Impostazioni scena</h3>
-    <label class="set-row"><input type="checkbox" id="set-grid" checked> Mostra griglia (solo editor)</label>
+    <label class="set-row"><input type="checkbox" id="set-grid"> Mostra griglia (solo editor)</label>
     <div class="set-row"><span style="flex:1">Metratura griglia</span>
       <select id="set-grid-size" class="ia-anim" style="flex:0 0 90px">
         <option value="1">1 m</option><option value="2">2 m</option>
         <option value="5">5 m</option><option value="10">10 m</option>
       </select></div>
     <div class="sf-hint">La griglia è un riferimento dell'editor: non compare in anteprima né per chi visita la scena pubblicata. Il pavimento è nella lista Oggetti, dove puoi nasconderlo o eliminarlo.</div>
-    <label class="set-row"><input type="checkbox" id="set-clicktp"> Click sul terreno = teletrasporto</label>
+    <label class="set-row"><input type="checkbox" id="set-clicktp" checked> Click sul terreno = teletrasporto</label>
     <div class="sf-hint">Come in Spatial: clicca un punto con un collider per spostartici. Salvato col progetto.</div>
     <div class="set-row" style="cursor:default;margin-top:4px"><span style="flex:1;font-weight:600">Pulsanti del visitatore</span></div>
     <label class="set-row"><input type="checkbox" id="set-ui-first" checked> Prima persona</label>
@@ -1910,7 +1910,7 @@ const MODEL_COLORS = ['#4a9eff','#4aff8a','#ff9f4a','#ff4a8a','#c04aff','#4affee
 let sceneBoundingBox = null;  // aggiornato dopo ogni caricamento modello
 let _sceneGrid = null;        // griglia a terra: riferimento SOLO editor (toggle nelle Impostazioni, mai in play/pubblicato)
 let _sceneFloor = null;       // pavimento della scena vuota: oggetto normale (lista OGGETTI), eliminabile
-let _gridShown = true;        // intento utente sulla griglia (la visibilità reale è anche gated da inPlay())
+let _gridShown = false;       // intento utente sulla griglia (default OFF; la visibilità reale è anche gated da inPlay())
 let _floorRemoved = false;    // il pavimento è stato eliminato → non ricrearlo al reload
 let _masterVol = 0.8, _masterMuted = false;   // volume master della scena (pannello Impostazioni del visitatore)
 let _partnerLogo = '';   // logo partner del loader (a sinistra, opzionale) — dataURL, salvato col progetto
@@ -1918,7 +1918,7 @@ let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salv
 // Logo CarraroLAB ufficiale (sempre a destra nel loader)
 const CARRARO_LOGO_HTML = '<img class="ld-carraro-img" src="carrarolab.webp" alt="CarraroLAB — innovation design">';
 let _emptyScene = false;      // true se è una scena vuota (pavimento placeholder) → fisica con caduta nel vuoto
-let _clickTeleport = false;   // click sul terreno = teletrasporto (stile Spatial), toggle nelle Opzioni
+let _clickTeleport = true;    // click sul terreno = teletrasporto (stile Spatial), default ON, toggle nelle Opzioni
 let _defaultView = 'fps';     // visuale di default del progetto pubblicato: 'fps' | 'third' | 'overhead' (Impostazioni)
 // Pulsanti/viste disponibili al VISITATORE (Impostazioni → "Pulsanti del visitatore").
 // Almeno una fra first/third/overhead deve restare attiva (vincolo in UI).
@@ -7403,7 +7403,7 @@ async function init() {
   // Pavimento e griglia si mostrano/nascondono dalla lista "Asset di scena" (occhio sulla riga).
   // Click sul terreno = teletrasporto (stile Spatial)
   const _ctpCb = document.getElementById('set-clicktp');
-  _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
+  _clickTeleport = (SCENE_CONFIG.settings || {}).clickTeleport !== false;   // default ON: teleport al click salvo disattivazione esplicita
   _ctpCb.checked = _clickTeleport;
   _ctpCb.addEventListener('change', () => { _clickTeleport = _ctpCb.checked; });
   // Menu di scena aperto all'avvio (in play il pannello parte espanso)
@@ -7452,7 +7452,7 @@ async function init() {
   });
   // Griglia: si attiva/disattiva SOLO da qui (riferimento dell'editor, mai in play/pubblicato)
   const _gridCb = document.getElementById('set-grid');
-  _gridShown = (SCENE_CONFIG.settings || {}).grid !== false;
+  _gridShown = (SCENE_CONFIG.settings || {}).grid === true;   // default OFF: griglia solo se esplicitamente attivata
   if (_gridCb) {
     _gridCb.checked = _gridShown;
     _gridCb.addEventListener('change', () => { _gridShown = _gridCb.checked; applyGridVisibility(); markDirty(); });
@@ -8319,7 +8319,7 @@ async function loadCustomZip(file) {
         for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
         try { if (typeof saveUserObjects === 'function') saveUserObjects(); } catch (e) {}
         try { if (typeof applyCustomEdits === 'function') await applyCustomEdits(); } catch (e) {}
-        try { if (typeof applyGridVisibility === 'function') { _gridShown = (_sj.settings || {}).grid !== false; applyGridVisibility(); } } catch (e) {}
+        try { if (typeof applyGridVisibility === 'function') { _gridShown = (_sj.settings || {}).grid === true; applyGridVisibility(); } } catch (e) {}
         try { if (typeof scheduleExtras === 'function') scheduleExtras(); } catch (e) {}
       }
     } catch (e) { console.warn('scene.json (zip)', e); }
@@ -8357,7 +8357,7 @@ async function loadScene() {
   if (isCustomProject()) {                                   // ramo progetti custom (esegue il bundle SDK)
     await loadCustomBundle();
     migrateCustomEnv();   // config "era custom.html" (customEnv/customClickTeleport) → chiavi native dell'editor unificato
-    _clickTeleport = !!((SCENE_CONFIG.settings || {}).clickTeleport);
+    _clickTeleport = (SCENE_CONFIG.settings || {}).clickTeleport !== false;   // default ON: teleport al click salvo disattivazione esplicita
     // Mare: il bundle porto NON crea il proprio mare (lo aggiunge l'editor) → senza questo le navi galleggiano sul vuoto.
     if (SCENE_CONFIG.environment === 'sea') {
       if (SCENE_CONFIG.environmentParams) Object.assign(_seaParams, SCENE_CONFIG.environmentParams);
@@ -10826,9 +10826,9 @@ function applySceneConfig(cfg) {
   if (s.floorRemoved && _sceneFloor) deleteFloor();
   else if (_sceneFloor) _sceneFloor.visible = s.floor !== false;
   if (s.gridSize) rebuildSceneGrid(s.gridSize);
-  _gridShown = s.grid !== false; applyGridVisibility();
+  _gridShown = s.grid === true; applyGridVisibility();
   const _gcb = document.getElementById('set-grid'); if (_gcb) _gcb.checked = _gridShown;
-  _clickTeleport = !!s.clickTeleport;
+  _clickTeleport = s.clickTeleport !== false;
   _defaultView = s.defaultView || 'fps';
   const _dvb = document.getElementById('set-defview'); if (_dvb) _dvb.value = _defaultView;
   _uiPerms = Object.assign({ first: true, third: true, overhead: true, add: true }, s.ui || {});
@@ -12581,7 +12581,7 @@ function createPlaceholderEnvironment() {
 
   // Griglia: riferimento SOLO editor (mai in play/pubblicato), si accende dalle Impostazioni.
   rebuildSceneGrid((SCENE_CONFIG.settings || {}).gridSize || 1);
-  _gridShown = (SCENE_CONFIG.settings || {}).grid !== false;
+  _gridShown = (SCENE_CONFIG.settings || {}).grid === true;   // default OFF: griglia solo se esplicitamente attivata
   applyGridVisibility();
 
   if (PROJECT_SLUG) showNotification('🆕 Scena vuota — usa gli strumenti per costruirla');
