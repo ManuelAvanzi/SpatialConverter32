@@ -11258,35 +11258,71 @@ const LIGHT_DEFAULTS = {
 function buildUoLight(o) {
   const e = o.extra || (o.extra = {}); const kind = e.kind || 'point';
   const col = new THREE.Color(e.color || '#ffffff');
-  const fixMat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
-  let light, fixture;
+  let light;
   if (kind === 'spot') {
     light = new THREE.SpotLight(col, e.intensity ?? 14, e.range ?? 20, THREE.MathUtils.degToRad(e.angle ?? 35), e.penumbra ?? 0.35, 1.4);
     light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.camera.far = 60;
     const tgt = new THREE.Object3D(); tgt.position.set(0, -1, 0); o.group.add(tgt); light.target = tgt;   // punta in basso; ruota col gizmo
     o.group.add(light);
-    fixture = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), fixMat);
     o._cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 22, 1, true),
       new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
     o._cone.position.y = -0.6; o.group.add(o._cone);
+    addLightIcon(o, 'spot', e.color || '#ffffff');
   } else if (kind === 'neon') {
     const len = e.length ?? 4;
     light = new THREE.RectAreaLight(col, e.intensity ?? 6, len, 0.12);
     light.rotation.x = -Math.PI / 2;   // barra orizzontale che emette verso il basso (orienta col gizmo)
     o.group.add(light);
-    fixture = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fixMat);
+    const fixMat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });   // il neon è una barra (tubo): resta il "corpo" reale
+    const fixture = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fixMat);
+    o._fixMat = fixMat; o._fixture = fixture; o.group.add(fixture);
   } else {   // point
     light = new THREE.PointLight(col, e.intensity ?? 9, e.range ?? 14, 1.6);   // niente ombre di default (le point-shadow sono costose)
     o.group.add(light);
-    fixture = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), fixMat);
+    addLightIcon(o, 'point', e.color || '#ffffff');
   }
-  o._light = light; o._fixMat = fixMat; o._fixture = fixture; o.group.add(fixture);
+  o._light = light;
+}
+// Icona "gizmo" di una luce (stile Unity): billboard riconoscibile, cliccabile,
+// SOLO in editor. La luce vera resta accesa in play; l'icona sparisce (via
+// togglePreview + visible=!inPlay()) così nella scena pubblicata non fluttua.
+// Point = nucleo colorato con raggi; Spot = lampada + fascio.
+function addLightIcon(o, kind, hex) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  const draw = (hexColor) => {
+    g.clearRect(0, 0, 128, 128);
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fillStyle = 'rgba(16,22,36,.88)'; g.fill();
+    g.lineWidth = 5; g.strokeStyle = hexColor; g.stroke();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (kind === 'spot') {
+      g.fillStyle = hexColor; g.beginPath(); g.arc(64, 40, 10, 0, Math.PI * 2); g.fill();   // lampada
+      g.fillStyle = 'rgba(255,255,255,.92)';
+      g.beginPath(); g.moveTo(52, 49); g.lineTo(40, 92); g.lineTo(88, 92); g.lineTo(76, 49); g.closePath(); g.fill();   // fascio
+    } else {
+      g.fillStyle = hexColor; g.beginPath(); g.arc(64, 64, 12, 0, Math.PI * 2); g.fill();   // nucleo
+      g.strokeStyle = '#fff'; g.lineWidth = 6;
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(64 + Math.cos(a) * 20, 64 + Math.sin(a) * 20); g.lineTo(64 + Math.cos(a) * 32, 64 + Math.sin(a) * 32); g.stroke(); }   // raggi
+    }
+  };
+  draw(hex);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));   // sempre visibile in editor (anche se la luce è incassata)
+  sp.scale.setScalar(0.55); sp.renderOrder = 902; sp.visible = !inPlay();
+  sp.userData.redraw = (hexColor) => { draw(hexColor); tex.needsUpdate = true; };
+  o._icon = sp; o.group.add(sp);
+  // sfera invisibile per la selezione col click (gli Sprite non si raycastano)
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  hit.visible = !inPlay();
+  o._hit = hit; o.group.add(hit);
 }
 // Applica i parametri (extra) alla luce + al corpo emissivo (effetto live).
 function applyLightParams(o) {
   const e = o.extra, l = o._light; if (!l) return;
   const col = new THREE.Color(e.color || '#ffffff');
   l.color.set(col); if (o._fixMat) o._fixMat.color.set(col); if (o._cone) o._cone.material.color.set(col);
+  if (o._icon && o._icon.userData.redraw) o._icon.userData.redraw(e.color || '#ffffff');   // icona luce (point/spot): ridisegna col nuovo colore
   if (e.intensity != null) l.intensity = e.intensity;
   if (e.kind === 'spot') { if (e.range != null) l.distance = e.range; if (e.angle != null) l.angle = THREE.MathUtils.degToRad(e.angle); if (e.penumbra != null) l.penumbra = e.penumbra; }
   else if (e.kind === 'neon') { if (e.length != null) { l.width = e.length; if (o._fixture) { o._fixture.geometry.dispose(); o._fixture.geometry = new THREE.BoxGeometry(e.length, 0.1, 0.1); } } }
