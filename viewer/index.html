@@ -7056,7 +7056,7 @@ async function init() {
   // ── Gizmo di posizionamento (TransformControls) ──
   transformControls = new TransformControls(camera, renderer.domElement);
   transformControls.setMode('translate');
-  transformControls.setSize(1.1);
+  transformControls.setSize(1.5);   // gizmo più grande = maniglie più facili da centrare (meno click "a vuoto" sull'oggetto dietro)
   // Il gizmo vive in una scena DEDICATA (non nella scena principale): così
   // l'OutlinePass — che disegna il contorno sulla scena principale — non può
   // mai toccare il gizmo. Lo disegno sopra a parte dopo il composer.
@@ -7180,8 +7180,8 @@ async function init() {
       if (ce) { selectGeneric(ce.object, ce.label); isDragging = false; return; }
       // Click sul terreno = teletrasporto (anche in editor, dopo i pick)
       if (_clickTeleport && cameraMode === 'fps' && clickTeleportAt(e.clientX, e.clientY)) { isDragging = false; return; }
-      // Clic sul vuoto → deseleziona (come Unity)
-      if (gizmoTarget) deselectAll();
+      // Clic sul vuoto: la selezione NON si perde (evita di deselezionare per sbaglio
+      // mentre si prova a spostare un oggetto). Per deselezionare: tasto Esc.
     }
     // Se il mouse non si è mosso = click → interagisci
     if (!dragMoved) onInteract();
@@ -7269,8 +7269,13 @@ async function init() {
     if (e.code === 'Escape' && _placingEntrance) { exitPlaceEntranceMode(); return; }
     if (e.code === 'Escape' && _smPlacing) { exitSmPlaceMode(); return; }
 
-    // ESC / Canc: cancella l'oggetto selezionato (solo editor)
-    if (e.code === 'Escape' || e.code === 'Delete') {
+    // ESC: deseleziona soltanto (NON cancella — la cancellazione è su Canc)
+    if (e.code === 'Escape') {
+      if (gizmoTarget) { deselectAll(); e.preventDefault(); }
+      return;
+    }
+    // Canc / Backspace: cancella l'oggetto selezionato (solo editor)
+    if (e.code === 'Delete' || e.code === 'Backspace') {
       if (deleteSelected()) { e.preventDefault(); return; }
     }
 
