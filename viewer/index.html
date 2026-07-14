@@ -11273,9 +11273,10 @@ function buildUoLight(o) {
     light = new THREE.RectAreaLight(col, e.intensity ?? 6, len, 0.12);
     light.rotation.x = -Math.PI / 2;   // barra orizzontale che emette verso il basso (orienta col gizmo)
     o.group.add(light);
-    const fixMat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });   // il neon è una barra (tubo): resta il "corpo" reale
+    const fixMat = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });   // il neon è una barra (tubo): resta il "corpo" reale (mostra la lunghezza)
     const fixture = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fixMat);
     o._fixMat = fixMat; o._fixture = fixture; o.group.add(fixture);
+    addLightIcon(o, 'neon', e.color || '#ffffff');   // + icona badge riconoscibile/cliccabile (solo editor)
   } else {   // point
     light = new THREE.PointLight(col, e.intensity ?? 9, e.range ?? 14, 1.6);   // niente ombre di default (le point-shadow sono costose)
     o.group.add(light);
@@ -11299,6 +11300,12 @@ function addLightIcon(o, kind, hex) {
       g.fillStyle = hexColor; g.beginPath(); g.arc(64, 40, 10, 0, Math.PI * 2); g.fill();   // lampada
       g.fillStyle = 'rgba(255,255,255,.92)';
       g.beginPath(); g.moveTo(52, 49); g.lineTo(40, 92); g.lineTo(88, 92); g.lineTo(76, 49); g.closePath(); g.fill();   // fascio
+    } else if (kind === 'neon') {
+      g.fillStyle = hexColor;   // tubo orizzontale (capsula)
+      const x0 = 36, x1 = 92, yy = 64, rr = 11;
+      g.beginPath(); g.arc(x0, yy, rr, Math.PI / 2, -Math.PI / 2); g.lineTo(x1, yy - rr); g.arc(x1, yy, rr, -Math.PI / 2, Math.PI / 2); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x0, yy - 3); g.lineTo(x1, yy - 3); g.stroke();   // riflesso
     } else {
       g.fillStyle = hexColor; g.beginPath(); g.arc(64, 64, 12, 0, Math.PI * 2); g.fill();   // nucleo
       g.strokeStyle = '#fff'; g.lineWidth = 6;
