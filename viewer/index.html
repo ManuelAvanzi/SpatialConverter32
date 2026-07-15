@@ -214,10 +214,13 @@
     #uq-feed { min-height: 26px; text-align: center; margin-top: 12px; font-weight: 700; }
     #uq-feed.ko { color: #ff8a8a; } #uq-feed.okk { color: #8effb4; }
     /* Overlay Infopoint: la lente porta la scheda a schermo intero */
+    /* Scrim a tutto schermo: mette a fuoco la scheda e blocca l'interazione con la scena sotto (l'avatar non si muove) */
+    #ip-backdrop { position: fixed; inset: 0; z-index: 56; display: none; background: rgba(6,10,18,.58); backdrop-filter: blur(3px); }
+    #ip-backdrop.open { display: block; }
     #ip-overlay { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-      background: rgba(14,18,26,.97); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.14);
-      border-radius: 18px; padding: 18px 22px; z-index: 57; display: none; color: #eef2f8;
-      width: min(560px, 92vw); max-height: 88vh; overflow-y: auto; box-shadow: 0 16px 60px rgba(0,0,0,.6); }
+      background: rgba(14,18,26,.98); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.16);
+      border-radius: 20px; padding: 20px 24px; z-index: 57; display: none; color: #eef2f8;
+      width: min(620px, 94vw); max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
     #ip-overlay.open { display: block; }
     .ipo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 1.05rem; margin-bottom: 10px; }
     .ipo-btns { display: flex; gap: 8px; }
@@ -226,8 +229,8 @@
     .ipo-btns button svg { width: 15px; height: 15px; }
     #ipo-close:hover { background: rgba(255,90,90,.4); }
     #ipo-edit:hover { background: rgba(74,158,255,.4); }
-    #ipo-img { display: none; width: 100%; border-radius: 12px; margin-bottom: 12px; max-height: 42vh; object-fit: cover; }
-    #ipo-text { white-space: pre-line; font-size: .92rem; line-height: 1.5; }
+    #ipo-img { display: none; width: 100%; border-radius: 14px; margin-bottom: 14px; max-height: 62vh; object-fit: contain; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.06); }
+    #ipo-text { white-space: pre-line; font-size: .95rem; line-height: 1.6; letter-spacing: .01em; }
     #ipo-editbox { display: none; }
     #ipo-editbox input[type=text], #ipo-editbox textarea { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.08);
       border: 1px solid rgba(255,255,255,.16); border-radius: 8px; color: inherit; padding: 7px 9px; font-size: .85rem; margin-bottom: 8px; font-family: inherit; resize: vertical; }
@@ -1198,6 +1201,7 @@
 </div>
 
 <!-- Infopoint a schermo intero (si apre con la lente accanto al marker) -->
+<div id="ip-backdrop"></div>
 <div id="ip-overlay">
   <div class="ipo-head"><span id="ipo-title"></span><div class="ipo-btns">
     <button id="ipo-edit" title="Modifica testo e immagine" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>
@@ -1701,12 +1705,13 @@
       <button class="ce-prop" id="ipc-img-clear" style="display:none">Rimuovi</button>
     </div>
     <input type="file" id="ipc-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
-    <div class="lp-row"><label>Raggio (m)</label><input type="number" id="ipc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
+    <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Sempre aperta <span style="color:#7d8aa0;font-weight:400">(senza avvicinarsi)</span></span><input type="checkbox" id="ipc-always"></label>
+    <div class="lp-row" id="ipc-radius-row"><label>Raggio (m)</label><input type="number" id="ipc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="lp-row"><label>Grandezza testo</label><input type="range" id="ipc-fs" class="lp-slider" min="18" max="60" step="1" value="29" style="min-width:0" title="Dimensione del testo della scheda"><span id="ipc-fs-val" style="font-size:.72rem;color:#9fb0c8;width:22px;text-align:right">29</span></div>
     <div class="lp-row"><label>Colore testo</label><input type="color" id="ipc-fg" value="#f2f7ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <div class="lp-row"><label>Colore sfondo</label><input type="color" id="ipc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Modificabile dai visitatori</span><input type="checkbox" id="ipc-editable"></label>
-    <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio; la <b>lente</b> la apre a schermo intero. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
+    <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio (oppure <b>sempre</b>, se attivi l'opzione); la <b>lente</b> la apre a schermo intero — a scheda aperta l'avatar resta fermo finché non la chiudi. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
   </div>
   <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
   <div id="ia-comp" style="display:none">
@@ -3481,7 +3486,7 @@ function addInfopoint(posArr, title, text, img, radius, id, save, extra) {
   scene.add(group);
   const ip = { id, group, title: title || '', text: (text || '').slice(0, IP_TEXT_MAX), img: img || null, radius,
     fg: (extra && extra.fg) || null, bg: (extra && extra.bg) || null, fs: (extra && +extra.fs) || null,
-    editable: !!(extra && extra.editable), uiName: (extra && extra.uiName) || '', orig: (extra && extra.orig) || null };
+    editable: !!(extra && extra.editable), alwaysOpen: !!(extra && extra.alwaysOpen), uiName: (extra && extra.uiName) || '', orig: (extra && extra.orig) || null };
   infopoints.push(ip);
   buildInfopointCard(ip);
   if (save) saveInfopoints();
@@ -3514,6 +3519,7 @@ function saveInfopoints() {
     ...(ip.bg ? { bg: ip.bg } : {}),
     ...(ip.fs && +ip.fs !== 29 ? { fs: +ip.fs } : {}),
     ...(ip.editable ? { editable: true } : {}),
+    ...(ip.alwaysOpen ? { alwaysOpen: true } : {}),
     ...(ip.uiName ? { uiName: ip.uiName } : {}),
     radius: +(+ip.radius || 8).toFixed(2),
   }));
@@ -3536,7 +3542,9 @@ let _selInfopoint = null;
 function syncInfopointUI(ip) {
   const t = document.getElementById('ipc-title'); if (t) t.value = ip.title || '';
   const x = document.getElementById('ipc-text'); if (x) x.value = (ip.text || '').slice(0, IP_TEXT_MAX);   // i testi vecchi oltre il tetto vengono tagliati
-  const r = document.getElementById('ipc-radius'); if (r) r.value = ip.radius;
+  const r = document.getElementById('ipc-radius'); if (r) { r.value = ip.radius; r.disabled = !!ip.alwaysOpen; }
+  const ao = document.getElementById('ipc-always'); if (ao) ao.checked = !!ip.alwaysOpen;
+  const rr = document.getElementById('ipc-radius-row'); if (rr) rr.style.opacity = ip.alwaysOpen ? '.4' : '1';   // raggio irrilevante se sempre aperta
   const cl = document.getElementById('ipc-img-clear'); if (cl) cl.style.display = ip.img ? '' : 'none';
   const fg = document.getElementById('ipc-fg'); if (fg) fg.value = ip.fg || '#f2f7ff';
   const bg = document.getElementById('ipc-bg'); if (bg) bg.value = ip.bg || '#0c101a';
@@ -3561,11 +3569,11 @@ function checkInfopoints() {
   const pw = play ? playerWorld() : null;
   for (const ip of infopoints) {
     const u = ip.group.userData;
-    if (u.ring) u.ring.visible = !play;
+    if (u.ring) u.ring.visible = !play && !ip.alwaysOpen;   // "sempre aperta": il raggio non serve, niente anello
     let near = false;
     if (play) {
-      const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
-      near = (dx * dx + dz * dz) <= ip.radius * ip.radius;
+      if (ip.alwaysOpen) near = true;   // scheda sempre visibile, senza entrare nel raggio
+      else { const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z; near = (dx * dx + dz * dz) <= ip.radius * ip.radius; }
     }
     // Marker: "i" di base; entro il raggio (in play, se la scheda ha contenuto) diventa
     // LENTE cliccabile, con un pop iniziale e un respiro continuo che invitano al click.
@@ -3617,9 +3625,18 @@ function openInfopointOverlay(ip) {
   if (ip.img) resolveUoSrc(ip.img).then(u => { if (u && _ovInfopoint === ip) { img.src = u; img.style.display = 'block'; } });
   document.getElementById('ipo-edit').style.display = (ip.editable && inPlay()) ? 'flex' : 'none';
   _ipoEditMode(false);
+  const bd = document.getElementById('ip-backdrop'); if (bd) bd.classList.add('open');
   ov.classList.add('open');
+  // scheda a schermo aperta: ferma subito l'avatar (annulla tasti tenuti premuti e joystick)
+  try { for (const k in keys) keys[k] = false; touchMoveX = touchMoveZ = 0; isDragging = false; } catch {}
 }
-function closeInfopointOverlay() { document.getElementById('ip-overlay').classList.remove('open'); _ovInfopoint = null; }
+function closeInfopointOverlay() {
+  document.getElementById('ip-overlay').classList.remove('open');
+  const bd = document.getElementById('ip-backdrop'); if (bd) bd.classList.remove('open');
+  _ovInfopoint = null;
+}
+// true mentre la scheda infopoint è a schermo intero: i comandi di gioco (WASD/mouse-look/joystick) restano bloccati
+function infopointOverlayOpen() { const o = document.getElementById('ip-overlay'); return !!(o && o.classList.contains('open')); }
 function _ipoEditMode(on) {
   document.getElementById('ipo-editbox').style.display = on ? 'block' : 'none';
   document.getElementById('ipo-text').style.display = on ? 'none' : 'block';
@@ -3643,6 +3660,7 @@ async function _ipoApplyEdit(patch) {
 function setupInfopointOverlay() {
   const ov = document.getElementById('ip-overlay'); if (!ov) return;
   document.getElementById('ipo-close').addEventListener('click', closeInfopointOverlay);
+  const _bd = document.getElementById('ip-backdrop'); if (_bd) _bd.addEventListener('click', closeInfopointOverlay);   // clic fuori dalla scheda = chiudi
   document.getElementById('ipo-edit').addEventListener('click', () => _ipoEditMode(true));
   document.getElementById('ipo-e-cancel').addEventListener('click', () => _ipoEditMode(false));
   document.getElementById('ipo-e-save').addEventListener('click', () => {
@@ -7103,6 +7121,7 @@ async function init() {
 
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
+    if (infopointOverlayOpen()) return;   // scheda a schermo aperta: niente mouse-look
     if (gizmoDragging || (transformControls && transformControls.axis)) return; // gizmo ha priorità
     isDragging = true;
     dragMoved  = false;
@@ -7197,6 +7216,7 @@ async function init() {
   // il dito che ruota la visuale (tracking per identifier, non touches[0])
   let _lookTouchId = null;
   canvas.addEventListener('touchstart', e => {
+    if (infopointOverlayOpen()) return;            // scheda a schermo aperta: niente look/tap sulla scena
     if (_lookTouchId !== null) return;             // già un dito che guarda
     const t = e.changedTouches[0];                 // il dito NUOVO su questo canvas
     _lookTouchId = t.identifier;
@@ -7256,6 +7276,9 @@ async function init() {
 
     // Per il resto: non intercettare i tasti mentre si è in un campo del pannello
     if (_tag === 'INPUT' || _tag === 'SELECT' || _tag === 'TEXTAREA') return;
+
+    // Scheda infopoint a schermo intero: blocca i comandi di gioco (Esc la chiude)
+    if (infopointOverlayOpen()) { if (e.code === 'Escape') closeInfopointOverlay(); return; }
 
     keys[e.code] = true;
     document.getElementById('instructions').style.display = 'none';
@@ -10138,6 +10161,12 @@ function setupCoordEditor() {
     _selInfopoint.editable = ipcEditable.checked;
     saveInfopoints(); markDirty();
   });
+  const ipcAlways = document.getElementById('ipc-always');
+  if (ipcAlways) ipcAlways.addEventListener('change', () => {
+    if (!_selInfopoint) return;
+    _selInfopoint.alwaysOpen = ipcAlways.checked;
+    saveInfopoints(); markDirty(); syncInfopointUI(_selInfopoint);
+  });
   // Azioni del Trigger: partono quando l'avatar entra nella zona
   const trcActAdd = document.getElementById('trc-act-add');
   if (trcActAdd) trcActAdd.addEventListener('click', () => {
@@ -12751,12 +12780,14 @@ function animate(timestamp, frame) {
     const speed = MOVE_SPEED * (isSprinting ? SPRINT_MULTIPLIER : 1);
 
     moveDir.set(0, 0, 0);
-    if (keys['KeyW'] || keys['ArrowUp'])    moveDir.z -= 1;
-    if (keys['KeyS'] || keys['ArrowDown'])  moveDir.z += 1;
-    if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.x -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) moveDir.x += 1;
-    // Joystick mobile (su = avanti)
-    if (touchMoveX || touchMoveZ) { moveDir.x += touchMoveX; moveDir.z += touchMoveZ; }
+    if (!infopointOverlayOpen()) {   // scheda a schermo aperta: l'avatar resta fermo (gravità/collisioni restano attive)
+      if (keys['KeyW'] || keys['ArrowUp'])    moveDir.z -= 1;
+      if (keys['KeyS'] || keys['ArrowDown'])  moveDir.z += 1;
+      if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.x -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveDir.x += 1;
+      // Joystick mobile (su = avanti)
+      if (touchMoveX || touchMoveZ) { moveDir.x += touchMoveX; moveDir.z += touchMoveZ; }
+    }
 
     // Vettori direzionali sempre aggiornati (servono anche per wall collision)
     fwdVec.set(  Math.sin(cameraYaw), 0,  Math.cos(cameraYaw));
