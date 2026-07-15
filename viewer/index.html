@@ -1159,9 +1159,19 @@
 </div></div>
 
 <div class="uo-modal" id="uo-go-modal"><div class="uo-box">
-  <h3 id="uo-go-name">Aprire il link?</h3>
-  <div id="uo-go-url" style="font-size:.78rem;color:#8ea0b8;word-break:break-all;margin-bottom:4px"></div>
-  <div class="uo-actions"><button class="pri" id="uo-go-ok">Apri</button><button id="uo-go-cancel">Annulla</button></div>
+  <div id="uo-go-view">
+    <h3 id="uo-go-name">Aprire il link?</h3>
+    <div id="uo-go-url" style="font-size:.78rem;color:#8ea0b8;word-break:break-all;margin-bottom:4px"></div>
+    <div class="uo-actions"><button class="pri" id="uo-go-ok">Apri</button><button id="uo-go-edit" style="display:none">Modifica</button><button id="uo-go-cancel">Annulla</button></div>
+  </div>
+  <div id="uo-go-editbox" style="display:none">
+    <h3>Modifica portal</h3>
+    <label>Nome (mostrato sopra il portal)</label>
+    <input type="text" id="uo-go-ename" placeholder="Nome">
+    <label>Link (si apre in una nuova scheda)</label>
+    <input type="text" id="uo-go-eurl" placeholder="https://…">
+    <div class="uo-actions"><button class="pri" id="uo-go-esave">Salva</button><button id="uo-go-ecancel">Annulla</button></div>
+  </div>
 </div></div>
 
 <div id="video-overlay"><button class="vo-close" title="Chiudi">✕</button></div>
@@ -1712,6 +1722,17 @@
     <div class="lp-row"><label>Colore sfondo</label><input type="color" id="ipc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Modificabile dai visitatori</span><input type="checkbox" id="ipc-editable"></label>
     <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio (oppure <b>sempre</b>, se attivi l'opzione); la <b>lente</b> la apre a schermo intero — a scheda aperta l'avatar resta fermo finché non la chiudi. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
+  </div>
+  <!-- Componente Portal — bolla/link del menu +: parametri modificabili dopo la creazione -->
+  <div id="portal-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Portal</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Nome (mostrato sopra il portal)</span></div>
+    <input type="text" id="ptc-name" placeholder="es. Sito del corso" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Link (si apre in una nuova scheda)</span></div>
+    <input type="text" id="ptc-url" placeholder="https://…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="lp-row"><label>Colore</label><input type="color" id="ptc-color" value="#4fc3f7" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Modificabile dai visitatori</span><input type="checkbox" id="ptc-editable"></label>
+    <div class="sf-hint" style="margin-top:6px">I parametri si aggiornano subito nella scena. Se "modificabile", in play il visitatore potrà cambiare nome e link del portal (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
   </div>
   <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
   <div id="ia-comp" style="display:none">
@@ -5744,6 +5765,15 @@ async function initUserObjects() {
   if (!published || !published.length) published = SCENE_CONFIG.userObjects || [];
   for (const d of published) await addUserObject(d, { own: false, fresh: false });
   if (!EDIT_MODE) {
+    // Portal "editabili": applica i ritocchi locali del visitatore (nome/link) fatti in play
+    const edits = _uoReadEdits();
+    for (const o of userObjects) {
+      if (o.type === 'portal' && o.extra && o.extra.editable && edits[o.id]) {
+        if (edits[o.id].name) o.name = edits[o.id].name;
+        o.extra.url = edits[o.id].url || o.extra.url;
+        rebuildPortalVisual(o);
+      }
+    }
     let mine = []; try { mine = JSON.parse(localStorage.getItem(UO_VISITOR_KEY)) || []; } catch {}
     for (const d of mine) await addUserObject(d, { own: true, fresh: false });
   }
@@ -5970,7 +6000,39 @@ function buildUoPortal(o) {
   label.scale.set((c.width / c.height) * 0.28, 0.28, 1);
   label.position.y = 1.95;
   o.group.add(sphere, ringPivot, ringPivot2, label);
-}function buildUoYoutube(o) {
+}
+// ── Portal: pannello Inspector coi parametri modificabili (nome/link/colore) ──
+let _selPortal = null;
+function rebuildPortalVisual(o) {
+  if (!o.group) return;
+  for (const ch of [...o.group.children]) {   // via i vecchi visual (sfera/anelli/etichetta), poi ricostruisco
+    ch.traverse(m => { if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } if (m.geometry) m.geometry.dispose(); });
+    o.group.remove(ch);
+  }
+  buildUoPortal(o);
+  o.meshes = []; o.group.traverse(m => { if (m.isMesh) o.meshes.push(m); });   // ripristina i bersagli per il click
+}
+function syncPortalUI(o) {
+  const n = document.getElementById('ptc-name'); if (n) n.value = o.name || '';
+  const u = document.getElementById('ptc-url'); if (u) u.value = (o.extra && o.extra.url) || '';
+  const c = document.getElementById('ptc-color'); if (c) c.value = (o.extra && o.extra.color) || '#4fc3f7';
+  const e = document.getElementById('ptc-editable'); if (e) e.checked = !!(o.extra && o.extra.editable);
+}
+function setupPortalPanel() {
+  const n = document.getElementById('ptc-name'), u = document.getElementById('ptc-url'),
+        c = document.getElementById('ptc-color'), e = document.getElementById('ptc-editable');
+  if (!n) return;
+  for (const el of [n, u]) { el.addEventListener('keydown', ev => ev.stopPropagation()); el.addEventListener('keyup', ev => ev.stopPropagation()); }
+  n.addEventListener('input', () => { if (!_selPortal) return; _selPortal.name = n.value; rebuildPortalVisual(_selPortal); scheduleExtras(); });
+  n.addEventListener('change', () => { if (_selPortal) { saveUserObjects(); markDirty(); } });
+  u.addEventListener('input', () => { if (!_selPortal) return; _selPortal.extra = _selPortal.extra || {}; _selPortal.extra.url = u.value; });
+  u.addEventListener('change', () => { if (_selPortal) { saveUserObjects(); markDirty(); } });
+  c.addEventListener('input', () => { if (!_selPortal) return; _selPortal.extra = _selPortal.extra || {}; _selPortal.extra.color = c.value; rebuildPortalVisual(_selPortal); });
+  c.addEventListener('change', () => { if (_selPortal) { saveUserObjects(); markDirty(); } });
+  if (e) e.addEventListener('change', () => { if (!_selPortal) return; _selPortal.extra = _selPortal.extra || {}; _selPortal.extra.editable = e.checked; saveUserObjects(); markDirty(); });
+}
+setupPortalPanel();
+function buildUoYoutube(o) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
   const ctx = c.getContext('2d');
   const grad = ctx.createLinearGradient(0, 0, 0, 576);
@@ -6732,12 +6794,25 @@ function openUoGoVr(o) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   _uiVrCommit();
 }
-let _uoGoTarget = null;
+let _uoGoTarget = null, _uoGoObj = null;
 function openUoGoModal(o) {
+  _uoGoObj = o;
   _uoGoTarget = o.extra.url || '';
   document.getElementById('uo-go-name').textContent = 'Aprire "' + (o.name || 'link') + '"?';
   document.getElementById('uo-go-url').textContent = _uoGoTarget;
+  const eb = document.getElementById('uo-go-edit');   // "Modifica" solo in play su portal editabile
+  if (eb) eb.style.display = (inPlay() && o.extra && o.extra.editable) ? '' : 'none';
+  document.getElementById('uo-go-view').style.display = 'block';
+  document.getElementById('uo-go-editbox').style.display = 'none';
   document.getElementById('uo-go-modal').classList.add('open');
+}
+// Ritocchi del visitatore ai portal "editabili": locali al dispositivo (l'originale resta per gli altri).
+const UO_EDIT_KEY = 'sc32-uo-edits' + _KP;
+function _uoReadEdits() { try { return JSON.parse(localStorage.getItem(UO_EDIT_KEY) || '{}'); } catch { return {}; } }
+function saveVisitorPortalEdit(o) {
+  const edits = _uoReadEdits();
+  edits[o.id] = { name: o.name || '', url: (o.extra && o.extra.url) || '' };
+  try { localStorage.setItem(UO_EDIT_KEY, JSON.stringify(edits)); } catch {}
 }
 // ── Pill oggetto proprio (play): gizmo vero + scelta modalità ──
 function showUoPill(o) {
@@ -6966,6 +7041,33 @@ function selectionTargets() {
     if (_uoGoTarget) window.open(_uoGoTarget, '_blank', 'noopener');
     document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null;
   };
+  // Portal editabile: il visitatore modifica nome/link (solo sul proprio dispositivo)
+  {
+    const eb = document.getElementById('uo-go-edit');
+    if (eb) eb.onclick = () => {
+      if (!_uoGoObj) return;
+      document.getElementById('uo-go-ename').value = _uoGoObj.name || '';
+      document.getElementById('uo-go-eurl').value = (_uoGoObj.extra && _uoGoObj.extra.url) || '';
+      document.getElementById('uo-go-view').style.display = 'none';
+      document.getElementById('uo-go-editbox').style.display = 'block';
+    };
+    const ec = document.getElementById('uo-go-ecancel');
+    if (ec) ec.onclick = () => document.getElementById('uo-go-modal').classList.remove('open');
+    const es = document.getElementById('uo-go-esave');
+    if (es) es.onclick = () => {
+      const o = _uoGoObj; if (!o) return;
+      const nm = document.getElementById('uo-go-ename').value.trim();
+      let url = document.getElementById('uo-go-eurl').value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+      if (nm) o.name = nm;
+      o.extra = o.extra || {}; o.extra.url = url;
+      saveVisitorPortalEdit(o);
+      rebuildPortalVisual(o);
+      document.getElementById('uo-go-modal').classList.remove('open');
+      showNotification('Portal aggiornato (solo su questo dispositivo)');
+    };
+    for (const id of ['uo-go-ename', 'uo-go-eurl']) { const el = document.getElementById(id); if (el) { el.addEventListener('keydown', ev => ev.stopPropagation()); el.addEventListener('keyup', ev => ev.stopPropagation()); } }
+  }
   document.querySelector('#video-overlay .vo-close').onclick = closeVideoOverlay;
   // lista "I miei oggetti" (solo play)
   document.getElementById('uo-list-btn').addEventListener('click', () => {
@@ -9331,6 +9433,13 @@ function refreshInspectorProps() {
     _selInfopoint = gizmoTarget ? (infopoints.find(i => i.group === gizmoTarget) || null) : null;
     ipComp.style.display = _selInfopoint ? 'block' : 'none';
     if (_selInfopoint) syncInfopointUI(_selInfopoint);
+  }
+  // Pannello "Portal": parametri (nome / link / colore) modificabili dopo la creazione
+  const ptComp = document.getElementById('portal-comp');
+  if (ptComp) {
+    _selPortal = gizmoTarget ? (userObjects.find(o => o.group === gizmoTarget && o.type === 'portal') || null) : null;
+    ptComp.style.display = _selPortal ? 'block' : 'none';
+    if (_selPortal) syncPortalUI(_selPortal);
   }
   // Pannello "Materiale": colore/roughness/metalness degli editabili custom con materiale standard
   const matComp = document.getElementById('mat-comp');
@@ -11997,7 +12106,8 @@ function rebuildSceneExtras() {
   const uobjs = userObjects.filter(o => o.group && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
   if (uobjs.length) { head('Contenuti', 'contenuti');
     for (const o of uobjs) appendExtraRow(list, { name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
-      onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o) });
+      onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o),
+      onRename: nv => { o.name = nv; if (o.type === 'portal') rebuildPortalVisual(o); saveUserObjects(); scheduleExtras(); } });
   }
   applyCatCollapse(list);
   highlightOutliner(gizmoTarget);
