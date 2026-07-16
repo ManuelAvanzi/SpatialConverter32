@@ -119,6 +119,8 @@
     font-family:inherit; transition:all .15s; }
   .filter-chip:hover { color:var(--accent); border-color:var(--accent); }
   .filter-chip.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .filter-chip.filter-toggle { color:var(--accent); border-color:var(--accent); font-weight:600; }
+  .filter-chip.filter-toggle:hover { background:var(--accent); color:#fff; }
 
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(252px,1fr)); gap:18px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px;
@@ -345,6 +347,7 @@ const I = {
 
 let PROJECTS = [];
 let activeTag = null;
+let tagsExpanded = false;   // i tag partono CHIUSI (occupavano troppo spazio): si aprono col pulsante "Filtra per tag"
 let editingSlug = null;     // null = nuovo progetto (o duplica)
 let dupSlug = null;         // != null = modalita' DUPLICA (slug del progetto sorgente)
 let dupSrcName = '';        // nome dell'originale (il nuovo deve essere diverso)
@@ -407,11 +410,21 @@ function buildFilters() {
     const c = document.createElement('button');
     c.className = 'filter-chip' + (activeTag === val ? ' active' : '');
     c.textContent = label;
-    c.onclick = () => { activeTag = val; buildFilters(); render(); };
+    c.onclick = () => { activeTag = val; tagsExpanded = false; buildFilters(); render(); };   // scelto un tag → la lista si richiude
     row.appendChild(c);
   };
   mk('Tutti', null);
-  tags.forEach(t => mk(t, t));
+  if (tagsExpanded) {
+    tags.forEach(t => mk(t, t));                 // aperti: tutti i tag
+  } else if (activeTag) {
+    mk(activeTag, activeTag);                     // chiusi: mostra solo il tag attivo (così si vede il filtro)
+  }
+  // pulsante per aprire/chiudere l'elenco dei tag
+  const tog = document.createElement('button');
+  tog.className = 'filter-chip filter-toggle';
+  tog.textContent = tagsExpanded ? 'Chiudi ▴' : `Filtra per tag (${tags.length}) ▾`;
+  tog.onclick = () => { tagsExpanded = !tagsExpanded; buildFilters(); };
+  row.appendChild(tog);
 }
 
 function render() {
