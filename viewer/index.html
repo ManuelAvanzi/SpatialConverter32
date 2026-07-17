@@ -12332,6 +12332,38 @@ function _persistAfterReparent(childKey, obj) {
   if (childKey.startsWith('m:')) saveObjectPosition(childKey.slice(2), obj);   // nuova posa LOCALE del modello
   else saveUserObjects();
 }
+// Chiave inversa: dall'Object3D selezionato alla chiave dell'outliner.
+function _hierKeyOf(obj) {
+  const ch = gltfCharacters.find(c => c.root === obj); if (ch) return 'm:' + ch.name;
+  const uo = userObjects.find(u => u.group === obj); if (uo) return 'u:' + uo.id;
+  return null;
+}
+// Se la riga trascinata fa parte della multi-selezione, il drag vale per TUTTE le chiavi selezionate.
+function _dragKeysFor(dragKey) {
+  if (_multiSel.size >= 2) {
+    const dragged = _resolveHierKey(dragKey);
+    if (dragged && _multiSel.has(dragged)) {
+      const keys = [..._multiSel].map(_hierKeyOf).filter(Boolean);
+      return keys.includes(dragKey) ? keys : [dragKey, ...keys];
+    }
+  }
+  return [dragKey];
+}
+// Reparent di gruppo: un solo esito a schermo e un solo Ctrl+Z per tutto il blocco.
+function reparentManyByKeys(keys, parentKey) {
+  if (keys.length === 1) return reparentByKeys(keys[0], parentKey);
+  const before = undoStack.length;
+  let moved = 0;
+  for (const k of keys) { if (k !== parentKey && reparentByKeys(k, parentKey, { silent: true })) moved++; }
+  if (undoStack.length > before) {   // fonde le undo dei singoli reparent in una closure sola
+    const undos = undoStack.splice(before);
+    if (undos.length > 1) undoStack.push(() => { let ok = false; for (const u of undos.reverse()) if (u()) ok = true; return ok; });
+    else undoStack.push(undos[0]);
+  }
+  if (moved === 1) showNotification(parentKey ? 'Agganciato come figlio — Ctrl+Z per annullare' : 'Sganciato dal genitore — Ctrl+Z per annullare');
+  else if (moved) showNotification(parentKey ? `${moved} oggetti agganciati come figli — Ctrl+Z per annullare` : `${moved} oggetti sganciati dal genitore — Ctrl+Z per annullare`);
+  return moved > 0;
+}
 function reparentByKeys(childKey, parentKey, opts = {}) {
   const child = _resolveHierKey(childKey); if (!child) return false;
   const parent = parentKey ? _resolveHierKey(parentKey) : null;
@@ -12389,7 +12421,7 @@ function _wireRowDnd(item, key) {
   item.addEventListener('dragend', () => { _dragKey = null; item.classList.remove('dragging'); document.querySelectorAll('.drop-hover').forEach(el => el.classList.remove('drop-hover')); });
   item.addEventListener('dragover', e => { if (_dragKey && _dragKey !== key) { e.preventDefault(); item.classList.add('drop-hover'); } });
   item.addEventListener('dragleave', () => item.classList.remove('drop-hover'));
-  item.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); item.classList.remove('drop-hover'); if (_dragKey && _dragKey !== key) reparentByKeys(_dragKey, key); });
+  item.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); item.classList.remove('drop-hover'); if (_dragKey && _dragKey !== key) reparentManyByKeys(_dragKeysFor(_dragKey), key); });
 }
 // Emette un elenco ad ALBERO: ogni riga, poi i suoi figli indentati sotto.
 // Se una CARTELLA è chiusa, i suoi discendenti non si disegnano (ma li marchio
@@ -12417,7 +12449,7 @@ function emitOutlinerTree(entries, pmap, after) {
 function _wireHeaderDnd(head) {
   head.addEventListener('dragover', e => { if (_dragKey) { e.preventDefault(); head.classList.add('drop-hover'); } });
   head.addEventListener('dragleave', () => head.classList.remove('drop-hover'));
-  head.addEventListener('drop', e => { e.preventDefault(); head.classList.remove('drop-hover'); if (_dragKey) reparentByKeys(_dragKey, null); });
+  head.addEventListener('drop', e => { e.preventDefault(); head.classList.remove('drop-hover'); if (_dragKey) reparentManyByKeys(_dragKeysFor(_dragKey), null); });
 }
 // ═══ Rinomina con doppio clic sul nome (Enter conferma, Esc annulla, Ctrl+Z ripristina) ═══
 function wireRename(item, getName, commit) {
