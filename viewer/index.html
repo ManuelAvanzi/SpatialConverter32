@@ -9673,10 +9673,7 @@ function _inspectorProxyClick(sel) {
   refreshInspectorProps();
 }
 
-function updateModelsHeader() {
-  if (!usesStatic32()) { rebuildModelsList(); return; }   // non-32 → il conteggio è nell'header OGGETTI ricostruito
-  if (_modelsHeaderEl) _modelsHeaderEl.textContent = `🧍 Personaggi (${gltfCharacters.length})`;
-}
+function updateModelsHeader() { rebuildModelsList(); }   // outliner unico: il conteggio vive nell'header OGGETTI
 
 // Cancella un modello/personaggio dalla scena con UNDO (Ctrl+Z lo ripristina).
 // Non distrugge oggetto né riga: li stacca soltanto, così l'undo li riaggancia.
@@ -9733,7 +9730,7 @@ function recreateSavedClone(def) {
   }
   const copy = { name: def.name, root: clone, action, _cloneOf: def.src, _mixer: mixer, _clips: src._clips || (action ? [src.action.getClip()] : []) };
   gltfCharacters.push(copy);
-  appendCharacterRow(copy, null, false);
+  // (la riga in outliner arriva dalla ricostruzione completa fatta dal chiamante)
 }
 // Prima ricrea i duplicati (servono gli originali ancora presenti), poi rimuove i cancellati
 function applySavedSceneEdits() {
@@ -9834,8 +9831,7 @@ function duplicateGltfCharacter(ch) {
   // _cloneOf punta sempre a un modello ORIGINALE (così al reload si ricrea dall'originale)
   const copy = { name: clone.name, root: clone, action, _cloneOf: ch._cloneOf || ch.name, _mixer: mixer, _clips: ch._clips || (action ? [ch.action.getClip()] : []) };
   gltfCharacters.push(copy);
-  appendCharacterRow(copy, null, false);
-  updateModelsHeader();
+  updateModelsHeader();           // ricostruisce l'outliner (include la copia appena creata)
   selectProjectModel(copy);       // la copia nasce già selezionata, pronta da spostare
   markDirty();
   showNotification(`⧉ ${ch.name} duplicato`);
@@ -11341,65 +11337,10 @@ const SVG_CONE    = _SVG('<path d="M12 3l8 15H4z"/><ellipse cx="12" cy="18" rx="
 
 // Aggiunge i personaggi al pannello "Modelli" con 🎯 goto e ▶/⏹ pausa
 function addCharactersToPanel() {
-  if (!usesStatic32()) { rebuildModelsList(); return; }   // progetti custom/vuoti → nuovo outliner (OGGETTI + categorie a tendina)
-  const list = document.getElementById('models-list');
-  if (!list || !gltfCharacters.length) return;
-  // rigenerabile: via le voci precedenti (upload senza reload)
-  list.querySelectorAll('.char-panel-row').forEach(el => el.remove());
-
-  const header = document.createElement('div');
-  header.className = 'char-panel-row';
-  header.style.cssText = 'font-size:.72rem;color:#8ea0b8;margin:12px 0 6px;'
-    + 'text-transform:uppercase;letter-spacing:.05em;font-weight:600;';
-  header.textContent = usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : 'Asset di scena';
-  list.appendChild(header);
-  _modelsHeaderEl = header;
-  renderFundamentals();   // entrata / griglia / pavimento in cima, sotto l'header (gestiti dalle Opzioni)
-
-  for (const ch of gltfCharacters) appendCharacterRow(ch, list, true);
-}
-
-// Crea e aggiunge la riga di UN personaggio (senza ricostruire l'intera lista).
-// restoreCollider = applica il collider da SCENE_CONFIG (solo al primo build, non per le copie).
-function appendCharacterRow(ch, list, restoreCollider) {
-  list = list || document.getElementById('models-list');
-  if (!list) return null;
-  const item = document.createElement('div');
-  item.className = 'model-item char-panel-row';
-  item.dataset.modelName = ch.name;
-  item.title = 'Clicca per selezionare nella scena';
-  ch._row = item;   // riferimento alla riga (per cancellare/duplicare da tastiera)
-  // blu = animato (ha una clip), verde = statico
-  item.innerHTML =
-    `<span class="out-ico" style="color:${ch.action ? '#4a9eff' : '#4aff8a'}" title="${ch.action ? 'Modello animato' : 'Mesh statica'}">${SVG_CUBE}</span>`
-    + `<span class="model-name">${ch.name}</span>`
-    + `<button class="vis-btn"      title="Mostra / nascondi nell'editor">${SVG_EYE}</button>`
-    + `<button class="delete-btn"   title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
-    // l'animazione (play/pausa/velocità) si gestisce nell'Inspector → pannello "Animazione" sotto Transform
-
-  // Click sulla riga = seleziona soltanto (gizmo + contorno giallo). Per inquadrare: tasto F.
-  item.addEventListener('click', () => { selectProjectModel(ch); });
-
-  // Il collider si attiva dall'Inspector (a destra). Qui ripristino solo lo stato salvato.
-  if (restoreCollider && (SCENE_CONFIG.colliders || []).includes(ch.name) && !colliderRoots.has(ch.root)) toggleCollider(ch.root, null, true);
-  if (restoreCollider && (SCENE_CONFIG.hidden || []).includes(ch.name)) setCharacterActive(ch, false);   // ripristina lo stato "spento"
-  if (restoreCollider && !ch._wireframe && (SCENE_CONFIG.wireframes || []).includes(ch.name)) { ch._wireframe = true; applyModelWireframe(ch.root, true); }
-
-  const vb = item.querySelector('.vis-btn');
-  vb.addEventListener('click', e => {
-    e.stopPropagation();
-    ch.root.visible = !ch.root.visible;
-    vb.classList.toggle('off', !ch.root.visible);
-    vb.innerHTML = ch.root.visible ? SVG_EYE : SVG_EYE_OFF;
-  });
-
-  item.querySelector('.delete-btn').addEventListener('click', e => {
-    e.stopPropagation();
-    deleteGltfCharacter(ch);   // cancellazione con undo (Ctrl+Z)
-  });
-
-  list.appendChild(item);
-  return item;
+  // Outliner UNICO: anche il 32 statico passa dalla ricostruzione completa
+  // (la colonna legacy "🧍 Personaggi" è stata dismessa: il ripristino di
+  // collider/nascosti/wireframe/etichette/animazioni vive in buildObjectRow).
+  rebuildModelsList();
 }
 
 // ─── Outliner "Asset di scena": elenca TUTTO ciò che c'è in scena oltre ai modelli ──
@@ -12118,24 +12059,6 @@ function buildFloorRow() {
   item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteFloor(); });
   return item;
 }
-// "Fondamentali" della scena in cima all'outliner (sotto l'header "Asset di scena").
-// `vis` (opzionale) = { get, toggle } → mostra un occhio per accendere/spegnere dalla riga.
-function makeBaseRow({ name, icon, color, onClick, vis, obj, guide }) {
-  const item = document.createElement('div');
-  item.className = 'model-item char-panel-row outliner-row base-row';
-  if (obj) item._obj = obj;   // così highlightOutliner evidenzia la riga quando l'oggetto è selezionato
-  if (guide) item.dataset.guide = guide;   // testo guida (tooltip "Guida ai parametri") al passaggio del mouse
-  item.title = onClick ? 'Clicca per selezionare nella scena' : (vis ? 'Mostra / nascondi nella scena' : 'Gestito dalle impostazioni di scena');
-  item.innerHTML = `<span class="out-ico" style="color:${color || '#9fb2c8'}">${icon}</span><span class="model-name">${_escOutliner(name)}</span>`
-    + (vis ? `<button class="vis-btn" title="Mostra / nascondi nella scena">${vis.get() ? SVG_EYE : SVG_EYE_OFF}</button>` : '');
-  if (onClick) item.addEventListener('click', e => { if (e.target.closest('button')) return; onClick(); });
-  const vb = item.querySelector('.vis-btn');
-  if (vb) {
-    if (!vis.get()) vb.classList.add('off');
-    vb.addEventListener('click', e => { e.stopPropagation(); const v = vis.toggle(); vb.classList.toggle('off', !v); vb.innerHTML = v ? SVG_EYE : SVG_EYE_OFF; });
-  }
-  return item;
-}
 // ════════════ HUD overlay dei bundle: rileva · riduci-a-icona · sposta/scala · persisti ════════════
 let _hudSelected = null;
 function _hudList() {
@@ -12245,57 +12168,14 @@ function buildHudRow(el) {
   });
   return item;
 }
-function renderFundamentals() {
-  if (!usesStatic32()) { rebuildModelsList(); return; }   // non-32 → ricostruzione completa (fondamentali + OGGETTI)
-  const list = document.getElementById('models-list');
-  if (!list) return;
-  list.querySelectorAll('.base-row').forEach(el => el.remove());
-  if (!_modelsHeaderEl || _modelsHeaderEl.parentNode !== list) {   // header assente (es. 0 modelli) → crealo, così i fondamentali compaiono SEMPRE
-    const h = document.createElement('div');
-    h.className = 'char-panel-row';
-    h.style.cssText = 'font-size:.72rem;color:#8ea0b8;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;';
-    h.textContent = usesStatic32() ? `🧍 Personaggi (${gltfCharacters.length})` : 'Asset di scena';
-    const _leg = document.getElementById('models-legend');
-    if (_leg && _leg.parentNode === list) _leg.after(h); else list.insertBefore(h, list.firstChild);
-    _modelsHeaderEl = h;
-  }
-  let ref = _modelsHeaderEl;
-  const add = r => { const it = makeBaseRow(r); ref.after(it); ref = it; };
-  const ep = entrances[0];
-  if (ep) add({ name: ep.group.userData.gizmoName || 'Punto d\'ingresso', icon: SVG_ENTRANCE, color: '#4aff8a', onClick: () => selectGeneric(ep.group) });
-  // (Griglia → Impostazioni; Pavimento → lista OGGETTI. Non più fondamentali.)
-  // Ambiente (Mare): sopra l'elenco dei modelli, subito sotto i fondamentali.
-  if (_waterMesh && _waterMesh.parent) {
-    const ah = document.createElement('div'); ah.className = 'outliner-head base-row'; ah.textContent = 'Ambiente';
-    ref.after(ah); ref = ah;
-    const row = buildExtraRow({ name: 'Mare', icon: SVG_WAVE, color: '#3fb6e6', obj: _waterMesh, onSelect: selectSea,
-      onDelete: () => { setSeaEnvironment(false); document.querySelectorAll('.env-btn').forEach(b => b.classList.toggle('active', b.dataset.env === 'none')); markDirty(); } });
-    row.classList.add('base-row');   // così renderFundamentals la rigenera ad ogni rebuild
-    ref.after(row); ref = row;
-  }
-  highlightOutliner(gizmoTarget);
-}
+function renderFundamentals() { rebuildModelsList(); }   // outliner unico (via legacy del 32 dismessa)
 function rebuildSceneExtras() {
   const list = document.getElementById('scene-extras');
   if (!list) return;
   list.innerHTML = '';
-  const head = (label, key) => list.appendChild(makeCatHead({ label, key }));   // categorie a tendina
 
-  // Ambiente (Mare) e punti d'ingresso ora compaiono in cima all'outliner, sopra i modelli
-  // (vedi renderFundamentals): restano "fondamentali" della scena, sopra l'elenco dei modelli.
-  // Spatial features (teleport/interagibili/trigger): nei progetti non-32 stanno nella sezione
-  // "Spatial features" dell'outliner principale (rebuildModelsList). Qui restano solo per il 32.
-  if (usesStatic32()) {
-    if (teleports.length) { head('Teleport', 'teleport');
-      for (const tp of teleports) { const nm = tp.uiName || `Teleport ${tp.id}`; appendExtraRow(list, { name: nm, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, nm), onDelete: () => removeTeleport(tp), onRename: nv => { tp.uiName = nv; tp.padGroup.userData.gizmoName = nv; saveTeleports(); scheduleExtras(); } }); }
-    }
-    if (interactables.length) { head('Interagibili', 'interagibili');
-      for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; appendExtraRow(list, { name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } }); }
-    }
-    if (questTriggers.length) { head('Trigger', 'trigger');
-      for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); appendExtraRow(list, { name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }); }
-    }
-  }
+  // Ambiente/Illuminazione/Spatial features/Oggetti vivono nell'outliner principale
+  // (rebuildModelsList) per TUTTI i progetti, 32 compreso: qui restano solo i Contenuti.
   // Contenuti = media (immagini/video/PDF/portal/infopoint) + CARTELLE, ad ALBERO come Oggetti:
   // il "＋" crea una cartella, si trascinano i contenuti sulla sua riga per metterli dentro.
   const media = userObjects.filter(o => o.group && !['shape', 'light', 'empty', 'audio'].includes(o.type));
