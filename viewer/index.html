@@ -4814,6 +4814,7 @@ function animateInteractables(t) {
 // Salva la posizione del target del gizmo (route per tipo)
 function persistGizmoTarget(obj) {
   if (!obj) return;
+  if (obj.userData.isMultiPivot) return;   // il pivot della multi-selezione non si salva MAI (ha un gizmoName ma non è un oggetto)
   markDirty();
   if (obj.userData.editId) { saveCustomEdit(obj); return; }   // oggetto editabile di un progetto custom → sceneConfig.customEdits
   if (obj.userData.isSea) { _seaParams.level = +obj.position.y.toFixed(2); _seaParams.posX = +obj.position.x.toFixed(2); _seaParams.posZ = +obj.position.z.toFixed(2); if (typeof syncSeaUI === 'function') syncSeaUI(); return; }   // il Mare salva livello+posizione in environmentParams
@@ -6873,6 +6874,8 @@ function saveUserObjectsDebounced() { clearTimeout(_uoSaveT); _uoSaveT = setTime
 function selectUserObject(o) {
   if (!o.group) return;
   if (o.locked) { showNotification('Oggetto bloccato — sbloccalo dalla lista Oggetti'); return; }
+  if (additiveSelect(o.group)) return;   // Ctrl+click = selezione multipla
+  clearMultiSel();
   captureUndo(o.group);
   transformControls.attach(o.group); gizmoTarget = o.group;
   showCoordEditor(o.group, o.name || UO_TYPE_LABEL[o.type] || 'oggetto');
@@ -6900,6 +6903,8 @@ function pickProjectModel(clientX, clientY) {
 }
 function selectProjectModel(ch) {
   if (!ch || !ch.root) return;
+  if (additiveSelect(ch.root)) return;   // Ctrl+click = selezione multipla
+  clearMultiSel();
   captureUndo(ch.root);
   transformControls.attach(ch.root); gizmoTarget = ch.root;
   showCoordEditor(ch.root, ch.name);
@@ -6950,7 +6955,9 @@ function ensureEditComposer() {
 }
 // Quali oggetti evidenziare (solo editor, non in anteprima): l'oggetto selezionato
 function selectionTargets() {
-  return (EDIT_MODE && !_previewMode && gizmoTarget) ? [gizmoTarget] : [];
+  if (!EDIT_MODE || _previewMode) return [];
+  if (_multiSel.size >= 2) return [..._multiSel].filter(o => o.parent);   // multi: contorno su tutti (mai sul pivot)
+  return gizmoTarget && !gizmoTarget.userData.isMultiPivot ? [gizmoTarget] : [];
 }
 
 // ── Wiring UI (FAB, menu, input, modali) ──
@@ -7204,6 +7211,12 @@ async function init() {
   transformControls.addEventListener('dragging-changed', e => {
     gizmoDragging = e.value;
     if (orbitControls) orbitControls.enabled = !e.value; // non ruotare mentre sposti (vista aerea)
+    // MULTI-SELEZIONE: il gizmo muove il pivot → baseline+undo composito al押, salva tutti al rilascio
+    if (gizmoTarget && gizmoTarget.userData.isMultiPivot) {
+      if (e.value) { _multiBaseline(); captureMultiUndo(); }
+      else { applyMultiDelta(); persistMultiSel(); _multiBaseline(); }
+      return;
+    }
     if (e.value && gizmoTarget) { captureUndo(gizmoTarget); if (_isEntrance(gizmoTarget)) _entrPrePos = gizmoTarget.position.clone(); }   // snapshot
     if (!e.value && gizmoTarget) {
       // entrata su un punto senza collider (es. sul mare) → riportala dove stava
@@ -7217,6 +7230,7 @@ async function init() {
   });
   // mentre trascini il gizmo, aggiorna i campi X/Y/Z
   transformControls.addEventListener('objectChange', () => {
+    if (gizmoTarget && gizmoTarget.userData.isMultiPivot) applyMultiDelta();   // il gruppo segue il pivot
     if (gizmoTarget) updateCoordEditorFields(gizmoTarget);
   });
   setupCoordEditor();
@@ -9212,6 +9226,8 @@ function pickSpatialFeature(clientX, clientY) {
 }
 function selectSpatialFeature(entry) {
   const { group, row } = entry;
+  if (additiveSelect(group)) return;   // Ctrl+click = selezione multipla
+  clearMultiSel();
   switchMenuTab('models');             // mostra la gerarchia (Spatial features) dove la feature è elencata
   transformControls.attach(group);
   gizmoTarget = group;
@@ -9637,6 +9653,7 @@ function setActiveSelected(active) {
 }
 // Deseleziona tutto (gizmo, Inspector, evidenziazioni)
 function deselectAll() {
+  clearMultiSel();
   if (transformControls) transformControls.detach();
   gizmoTarget = null;
   hideCoordEditor();          // azzera anche _inspectorModel
@@ -9745,8 +9762,32 @@ function deleteUserObjectWithUndo(o) {
 
 // Cancella l'oggetto attualmente selezionato. Solo editor. Ritorna true se ha cancellato.
 // Tutto è ripristinabile con Ctrl+Z: modelli, oggetti "+", editabili custom e marker (teleport/entrata/interagibili/trigger).
+// Elimina l'oggetto con radice g, qualunque tipo sia (riusato dalla cancellazione multipla)
+function _deleteObjByRoot(g) {
+  if (!g || !g.parent) return false;
+  const uo = userObjects.find(o => o.group === g);
+  if (uo) { deleteUserObjectWithUndo(uo); return true; }
+  if (g.userData && g.userData.editId) return removeCustomEditable(g);
+  const ch = gltfCharacters.find(c => c.root === g);
+  if (ch) { deleteGltfCharacter(ch); return true; }
+  const tp = teleports.find(t => t.padGroup === g || t.targetGroup === g);   if (tp) { removeTeleport(tp); return true; }
+  const ia = interactables.find(i => i.group === g);                         if (ia) { removeInteractable(ia); return true; }
+  const tr = questTriggers.find(t => t.group === g);                         if (tr) { removeQuestTrigger(tr); return true; }
+  const ipf = infopoints.find(i => i.group === g);                           if (ipf) { removeInfopoint(ipf); return true; }
+  return false;
+}
 function deleteSelected() {
   if (!EDIT_MODE || _previewMode) return false;
+  // MULTI-selezione: conferma ed elimina tutti
+  if (_multiSel.size >= 2) {
+    const items = [..._multiSel];
+    if (!confirm(`Eliminare i ${items.length} oggetti selezionati?`)) return true;   // gestito comunque (niente altre azioni sul tasto)
+    deselectAll();   // svuota la multi e stacca il pivot PRIMA di rimuovere
+    let n = 0;
+    for (const g of items) if (_deleteObjByRoot(g)) n++;
+    showNotification(`🗑 ${n} oggetti eliminati — Ctrl+Z li ripristina uno alla volta`);
+    return true;
+  }
   // user-object (selezionato da pannello o da scena) — con undo
   const uo = _uoSelected || (gizmoTarget && userObjects.find(o => o.group === gizmoTarget));
   if (uo) { deleteUserObjectWithUndo(uo); return true; }
@@ -9811,10 +9852,11 @@ function duplicateGltfCharacter(ch) {
 }
 
 // Riferimento all'oggetto selezionato che si può duplicare (user-object, modello GLTF, editabile custom)
-function currentDuplicableRef() {
-  const uo = _uoSelected || (gizmoTarget && userObjects.find(o => o.group === gizmoTarget));
+function currentDuplicableRef() { return duplicableRefOf(gizmoTarget, _uoSelected); }
+// Versione parametrica (riusata dalla duplicazione multipla): g = radice, uoHint = user-object già noto
+function duplicableRefOf(g, uoHint) {
+  const uo = uoHint || (g && userObjects.find(o => o.group === g));
   if (uo && uo.type !== 'bg360') return { kind: 'uo', uo, name: uo.name || 'oggetto' };   // lo sfondo 360° è unico
-  const g = gizmoTarget;
   if (!g) return null;
   const ch = gltfCharacters.find(c => c.root === g);
   if (ch) return { kind: 'gltf', ch, name: ch.name };
@@ -9898,9 +9940,17 @@ function duplicateRef(ref) {
   return false;
 }
 
-// Duplica l'oggetto selezionato (Ctrl/Cmd+D). Solo editor.
+// Duplica l'oggetto selezionato (Ctrl/Cmd+D). Solo editor. In MULTI duplica tutti.
 function duplicateSelected() {
   if (!EDIT_MODE || _previewMode) return false;
+  if (_multiSel.size >= 2) {
+    const items = [..._multiSel];   // copia: i duplicateRef selezionano le copie e svuotano la multi
+    let n = 0;
+    for (const g of items) { const ref = duplicableRefOf(g, null); if (ref && duplicateRef(ref)) n++; }
+    deselectAll();
+    showNotification(n ? `⧉ ${n} oggetti duplicati` : 'Nessun oggetto duplicabile nella selezione');
+    return n > 0;
+  }
   return duplicateRef(currentDuplicableRef());
 }
 
@@ -9952,7 +10002,10 @@ function applyCoordEditorValues() {           // legge posizione/rotazione/scala
   return true;
 }
 function applyCoordEditor() {
-  if (applyCoordEditorValues()) persistGizmoTarget(gizmoTarget);
+  if (!applyCoordEditorValues()) return;
+  // in multi-selezione i campi muovono il PIVOT → il delta va propagato al gruppo e salvato
+  if (gizmoTarget && gizmoTarget.userData.isMultiPivot) { applyMultiDelta(); persistMultiSel(); _multiBaseline(); return; }
+  persistGizmoTarget(gizmoTarget);
 }
 
 // ─── Undo (Ctrl+Z) per le trasformazioni degli oggetti ──────────────────────
@@ -11857,8 +11910,115 @@ function frameSafe(obj) {
 }
 
 // Selezione generica di un Object3D qualsiasi: stesso pattern dei GLB, senza cambiare tab.
+// ═══ MULTI-SELEZIONE (Ctrl/Cmd+click) ════════════════════════════════════════
+// Ctrl+click su righe dell'outliner o su oggetti in scena = selezione additiva.
+// Con 2+ oggetti il gizmo si aggancia a un PIVOT invisibile al centroide: muovendo/
+// ruotando/scalando il pivot, il delta (matrice) si applica a tutti i selezionati.
+// Il pivot non si salva mai (guardia in persistGizmoTarget); al rilascio si persiste
+// ogni oggetto col suo salvataggio di tipo (persistGizmoTarget).
+const _multiSel = new Set();      // Object3D "root" selezionati (2+ = modalità gruppo)
+let _multiPivot = null;           // Group invisibile al centroide (gizmoTarget in modalità gruppo)
+let _multiStart = null;           // baseline del drag: {pivotInv, items:[{o, world}]}
+let _ctrlHeld = false;            // Ctrl/Cmd premuto (per il click additivo)
+window.addEventListener('keydown', e => { if (e.key === 'Control' || e.key === 'Meta') _ctrlHeld = true; });
+window.addEventListener('keyup',   e => { if (e.key === 'Control' || e.key === 'Meta') _ctrlHeld = false; });
+window.addEventListener('blur',    () => { _ctrlHeld = false; });
+function inMultiSel() { return _multiSel.size >= 2; }
+// L'oggetto può entrare in una selezione multipla? (entrata e Mare esclusi)
+function _multiEligible(obj) {
+  return !!obj && !(obj.userData && (obj.userData.isEntrancePart || obj.userData.isSea || obj.userData.isMultiPivot));
+}
+// Ctrl+click su un oggetto: entra/esce dalla selezione. Ritorna true se gestito.
+function additiveSelect(obj) {
+  if (!EDIT_MODE || _previewMode || !_ctrlHeld || !_multiEligible(obj)) return false;
+  if (_multiSel.has(obj)) {
+    _multiSel.delete(obj);
+  } else {
+    // il primo Ctrl+click aggiunge anche l'oggetto già selezionato (se c'è)
+    if (!_multiSel.size && gizmoTarget && gizmoTarget !== obj && _multiEligible(gizmoTarget)) _multiSel.add(gizmoTarget);
+    _multiSel.add(obj);
+  }
+  if (_multiSel.size >= 2) { rebuildMultiPivot(); }
+  else {
+    const last = [..._multiSel][0] || null;
+    clearMultiSel();
+    if (last) {   // rimasto uno solo → selezione singola DIRETTA (niente re-entry in additiveSelect)
+      captureUndo(last);
+      transformControls.attach(last); gizmoTarget = last;
+      showCoordEditor(last, (last.userData && last.userData.gizmoName) || 'oggetto');
+      highlightOutliner(last);
+    } else deselectAll();
+  }
+  return true;
+}
+function clearMultiSel() {
+  _multiSel.clear(); _multiStart = null;
+  if (_multiPivot) {
+    if (gizmoTarget === _multiPivot) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+    scene.remove(_multiPivot); _multiPivot = null;
+  }
+}
+// (Ri)posiziona il pivot al centroide dei selezionati e ci aggancia il gizmo.
+function rebuildMultiPivot() {
+  if (!_multiPivot) { _multiPivot = new THREE.Group(); _multiPivot.userData.isMultiPivot = true; scene.add(_multiPivot); }
+  const c = new THREE.Vector3(), t = new THREE.Vector3();
+  for (const o of _multiSel) c.add(o.getWorldPosition(t));
+  c.divideScalar(_multiSel.size);
+  _multiPivot.position.copy(c); _multiPivot.rotation.set(0, 0, 0); _multiPivot.scale.set(1, 1, 1);
+  _multiPivot.updateMatrixWorld(true);
+  _multiPivot.userData.gizmoName = `Selezione (${_multiSel.size} oggetti)`;
+  transformControls.attach(_multiPivot); gizmoTarget = _multiPivot;
+  showCoordEditor(_multiPivot, `Selezione (${_multiSel.size} oggetti)`);
+  highlightOutliner(null);   // il ramo multi dentro highlightOutliner evidenzia tutte le righe
+  _multiBaseline();
+  showNotification(`${_multiSel.size} oggetti selezionati — muovili insieme col gizmo (Ctrl+click per aggiungerne o toglierne)`);
+}
+// Baseline: pose world di tutti + inversa del pivot (per calcolare il delta del drag)
+function _multiBaseline() {
+  if (!_multiPivot) return;
+  _multiPivot.updateMatrixWorld(true);
+  _multiStart = {
+    pivotInv: _multiPivot.matrixWorld.clone().invert(),
+    items: [..._multiSel].map(o => { o.updateMatrixWorld(true); return { o, world: o.matrixWorld.clone() }; }),
+  };
+}
+// Applica ai selezionati il delta del pivot rispetto alla baseline (translate+rotate+scale).
+function applyMultiDelta() {
+  if (!_multiStart || !_multiPivot) return;
+  _multiPivot.updateMatrixWorld(true);
+  const delta = new THREE.Matrix4().multiplyMatrices(_multiPivot.matrixWorld, _multiStart.pivotInv);
+  const w = new THREE.Matrix4(), pInv = new THREE.Matrix4();
+  for (const it of _multiStart.items) {
+    if (!it.o.parent) continue;   // eliminato nel frattempo
+    w.multiplyMatrices(delta, it.world);
+    it.o.parent.updateMatrixWorld(true);
+    pInv.copy(it.o.parent.matrixWorld).invert();
+    w.premultiply(pInv);
+    w.decompose(it.o.position, it.o.quaternion, it.o.scale);
+  }
+}
+// Salva ogni selezionato col suo meccanismo (dopo un drag o i campi coordinate)
+function persistMultiSel() { for (const o of _multiSel) if (o.parent) persistGizmoTarget(o); }
+// Undo COMPOSITO di un drag di gruppo: un solo Ctrl+Z ripristina tutte le pose.
+function captureMultiUndo() {
+  const snap = [..._multiSel].map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
+  undoStack.push(() => {
+    let changed = false;
+    for (const it of snap) {
+      if (!it.o.parent) continue;
+      if (!it.o.position.equals(it.p) || !it.o.quaternion.equals(it.q) || !it.o.scale.equals(it.s)) changed = true;
+      it.o.position.copy(it.p); it.o.quaternion.copy(it.q); it.o.scale.copy(it.s);
+      persistGizmoTarget(it.o);
+    }
+    if (_multiSel.size >= 2) rebuildMultiPivot();
+    return changed;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
 function selectGeneric(obj, name) {
   if (!obj) return;
+  if (additiveSelect(obj)) return;   // Ctrl+click = selezione multipla
+  clearMultiSel();
   captureUndo(obj);
   transformControls.attach(obj); gizmoTarget = obj;
   showCoordEditor(obj, name || (obj.userData && obj.userData.gizmoName) || 'oggetto');
@@ -11871,10 +12031,19 @@ function selectSea() {
 }
 
 // Evidenzia (classe .selected) la riga dell'outliner che corrisponde all'oggetto selezionato.
+// In MULTI-selezione evidenzia le righe di tutti i selezionati.
 function highlightOutliner(obj) {
   document.querySelectorAll('#models-list .model-item.selected, #scene-extras .model-item.selected')
     .forEach(r => r.classList.remove('selected'));
   if (_lightingSel) { const lr = document.querySelector('#models-list .lighting-row'); if (lr) lr.classList.add('selected'); return; }
+  if (_multiSel.size >= 2) {
+    for (const o of _multiSel) {
+      const mch = gltfCharacters.find(c => c.root === o);
+      if (mch && mch._row) mch._row.classList.add('selected');
+    }
+    document.querySelectorAll('#models-list .outliner-row, #scene-extras .outliner-row').forEach(r => { if (r._obj && _multiSel.has(r._obj)) r.classList.add('selected'); });
+    return;
+  }
   if (!obj) return;
   const ch = gltfCharacters.find(c => c.root === obj);
   if (ch && ch._row) { ch._row.classList.add('selected'); return; }
