@@ -1287,8 +1287,8 @@
         <option value="5">5 m</option><option value="10">10 m</option>
       </select></div>
     <div class="sf-hint">La griglia è un riferimento dell'editor: non compare in anteprima né per chi visita la scena pubblicata. Il pavimento è nella lista Oggetti, dove puoi nasconderlo o eliminarlo.</div>
-    <label class="set-row"><input type="checkbox" id="set-clicktp" checked> Click sul terreno = teletrasporto</label>
-    <div class="sf-hint">Come in Spatial: clicca un punto con un collider per spostartici. Salvato col progetto.</div>
+    <label class="set-row"><input type="checkbox" id="set-clicktp" checked> Doppio click sul terreno = teletrasporto</label>
+    <div class="sf-hint">Fai doppio click (o doppio tap) su un punto con un collider per spostartici. Salvato col progetto.</div>
     <div class="set-row" style="cursor:default;margin-top:4px"><span style="flex:1;font-weight:600">Pulsanti del visitatore</span></div>
     <label class="set-row"><input type="checkbox" id="set-ui-first" checked> Prima persona</label>
     <label class="set-row"><input type="checkbox" id="set-ui-third" checked> Terza persona</label>
@@ -7291,8 +7291,8 @@ async function init() {
       const up = pickUserObject(e.clientX, e.clientY);
       if (up && interactUserObject(up.o, up.hit, false)) { isDragging = false; return; }
       if (!up && _uoSelected && !gizmoDragging) hideUoPill();
-      // Click sul terreno = teletrasporto (se abilitato e il punto ha un collider)
-      if (_clickTeleport && cameraMode === 'fps' && clickTeleportAt(e.clientX, e.clientY)) { isDragging = false; return; }
+      // DOPPIO click sul terreno = teletrasporto (se abilitato e il punto ha un collider)
+      if (_clickTeleport && cameraMode === 'fps' && maybeDoubleClickTeleport(e.clientX, e.clientY)) { isDragging = false; return; }
     }
     // Editor (NON anteprima): clic pulito su una Spatial feature → la seleziona (gizmo + coordinate)
     if (!inPlay() && !dragMoved && e.target === renderer.domElement) {
@@ -7310,8 +7310,8 @@ async function init() {
       // Progetto custom: clic su un oggetto editabile del bundle → seleziona (gizmo)
       const ce = pickCustomEditable(e.clientX, e.clientY);
       if (ce) { selectGeneric(ce.object, ce.label); isDragging = false; return; }
-      // Click sul terreno = teletrasporto (anche in editor, dopo i pick)
-      if (_clickTeleport && cameraMode === 'fps' && clickTeleportAt(e.clientX, e.clientY)) { isDragging = false; return; }
+      // DOPPIO click sul terreno = teletrasporto (anche in editor, dopo i pick)
+      if (_clickTeleport && cameraMode === 'fps' && maybeDoubleClickTeleport(e.clientX, e.clientY)) { isDragging = false; return; }
       // Clic sul vuoto: la selezione NON si perde (evita di deselezionare per sbaglio
       // mentre si prova a spostare un oggetto). Per deselezionare: tasto Esc.
     }
@@ -7359,7 +7359,7 @@ async function init() {
       const up = ipl ? null : pickUserObject(t.clientX, t.clientY);
       if (ipl) { openInfopointOverlay(ipl); }
       else if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
-      else if (inPlay() && _clickTeleport && cameraMode === 'fps' && clickTeleportAt(t.clientX, t.clientY)) { /* teletrasportato */ }
+      else if (inPlay() && _clickTeleport && cameraMode === 'fps' && maybeDoubleClickTeleport(t.clientX, t.clientY)) { /* doppio tap = teletrasporto */ }
       else onInteract();
     }
     isDragging = false; _lookTouchId = null;
@@ -8000,6 +8000,18 @@ function vrLocomotion(dt) {
 // Sposta il giocatore a una posizione (gestisce VR via rig + FPS via camera)
 // Click-to-teleport (stile Spatial): raycast dal punto cliccato contro i collider.
 // Se colpisce, sposta il giocatore lì. Ritorna true se ha teletrasportato.
+// Il teletrasporto sul terreno scatta al DOPPIO click (o doppio tap): due click puliti
+// ravvicinati (<400ms) quasi nello stesso punto. Il click singolo resta libero per
+// guardarsi intorno / interagire senza spostarsi per sbaglio.
+let _tpClickT = 0, _tpClickX = 0, _tpClickY = 0;
+function maybeDoubleClickTeleport(x, y) {
+  const now = performance.now();
+  const isDouble = (now - _tpClickT) < 400 && Math.abs(x - _tpClickX) < 8 && Math.abs(y - _tpClickY) < 8;
+  _tpClickT = now; _tpClickX = x; _tpClickY = y;
+  if (!isDouble) return false;
+  _tpClickT = 0;   // consumato: un eventuale terzo click riparte da zero
+  return clickTeleportAt(x, y);
+}
 function clickTeleportAt(clientX, clientY) {
   if (!collidableMeshes.length) return false;
   const r = renderer.domElement.getBoundingClientRect();
