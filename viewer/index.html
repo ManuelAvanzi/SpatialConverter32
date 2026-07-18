@@ -681,6 +681,12 @@
     }
     .model-item button svg { width: 15px; height: 15px; }
     .model-item .vis-btn.off, .model-item .delete-btn.off { color: #6a7382; }   /* oggetto nascosto */
+    .model-item .row-lock { display: inline-flex; color: #ffce8a; opacity: .75; margin-left: 2px; }   /* indicatore oggetto bloccato (non cliccabile) */
+    .model-item .row-lock svg { width: 11px; height: 11px; }
+    #coord-editor #ce-prop-lock.active { background: rgba(255,184,74,.22); border-color: rgba(255,184,74,.5); color: #ffce8a; }
+    #coord-editor .ce-prop.rec-on { background: rgba(255,90,90,.25); border-color: rgba(255,90,90,.55); color: #ffb3b3; }   /* registrazione in corso */
+    /* oggetto bloccato: campi Transform e modi gizmo spenti (si sblocca dal pulsante Blocca) */
+    #coord-editor.ce-locked .tr-row input, #coord-editor.ce-locked .tr-link, #coord-editor.ce-locked .gizmo-btn { opacity: .4; pointer-events: none; }
     .gizmo-btn.active    { background: rgba(255,159,74,.55) !important; border-color: #ff9f4a !important; color: #fff !important; }
     .collider-btn.active { background: rgba(74,200,255,.55) !important; border-color: #4ac8ff !important; color: #fff !important; }
     .tp-target-btn.active{ background: rgba(180,120,255,.55) !important; border-color: #b478ff !important; color: #fff !important; }
@@ -1598,6 +1604,7 @@
   <div id="ce-props" class="ce-props" style="display:none">
     <button id="ce-prop-collider" class="ce-prop" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">Mesh collider</button>
     <button id="ce-prop-wire" class="ce-prop" title="Mostra il modello in fil di ferro (wireframe) — salvato col progetto, si vede anche in play" style="display:none">Wireframe</button>
+    <button id="ce-prop-lock" class="ce-prop" title="Blocca l'oggetto: resta selezionabile ma non si può più spostare (né gizmo né coordinate) finché non lo sblocchi">Blocca</button>
   </div>
   <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
   <div id="mat-comp" style="display:none">
@@ -1728,6 +1735,23 @@
     <div class="lp-row"><label>Colore sfondo</label><input type="color" id="ipc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Modificabile dai visitatori</span><input type="checkbox" id="ipc-editable"></label>
     <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio (oppure <b>sempre</b>, se attivi l'opzione); la <b>lente</b> la apre a schermo intero — a scheda aperta l'avatar resta fermo finché non la chiudi. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
+  </div>
+  <!-- Componente Audiopoint — punto audio: carica/registra, al passaggio o al clic, volume -->
+  <div id="audiopoint-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Audiopoint</div>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Audio</span></div>
+    <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+      <button class="ce-prop" id="apc-file">Carica audio</button>
+      <button class="ce-prop" id="apc-rec">Registra</button>
+      <button class="ce-prop" id="apc-play" style="display:none">Ascolta</button>
+      <button class="ce-prop" id="apc-clear" style="display:none">Rimuovi</button>
+    </div>
+    <input type="file" id="apc-file-in" accept="audio/*,.mp3,.m4a,.wav,.ogg" style="display:none">
+    <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Parte al passaggio dell'avatar <span style="color:#7d8aa0;font-weight:400">(senza cliccare)</span></span><input type="checkbox" id="apc-auto" checked></label>
+    <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Ripeti in loop</span><input type="checkbox" id="apc-loop"></label>
+    <div class="lp-row"><label>Volume</label><input type="range" id="apc-vol" class="lp-slider" min="0" max="100" step="1" value="100" style="min-width:0" title="Volume della riproduzione"><span id="apc-vol-val" style="font-size:.72rem;color:#9fb0c8;width:34px;text-align:right">100%</span></div>
+    <div class="lp-row"><label>Raggio (m)</label><input type="number" id="apc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
+    <div class="sf-hint" style="margin-top:6px">In play l'audio parte da solo quando il visitatore entra nel raggio (se "al passaggio") oppure cliccando l'<b>altoparlante</b>; uscendo dal raggio si ferma. "Registra" usa il microfono del browser.</div>
   </div>
   <!-- Componente Portal — bolla/link del menu +: parametri modificabili dopo la creazione -->
   <div id="portal-comp" style="display:none">
@@ -3684,6 +3708,237 @@ async function _ipoApplyEdit(patch) {
   openInfopointOverlay(ip);   // ridisegna l'overlay coi nuovi contenuti
   showNotification('Infopoint aggiornato (vale solo su questo dispositivo)');
 }
+// ═══════════ AUDIOPOINT: punto audio nella scena (Spatial feature) ═══════════
+// Marker altoparlante + raggio. In play: se "al passaggio" l'audio parte entrando nel
+// raggio e si ferma uscendo; altrimenti si avvia/ferma cliccando il marker. L'audio si
+// carica da file o si REGISTRA col microfono; volume e loop regolabili dall'Inspector.
+const audiopoints = [];   // {id, group, audio, radius, volume, auto, loop, uiName}
+let _apSeq = 0, _selAudiopoint = null;
+const AP_STORE_KEY = 'sc32-audiopoints' + _KP;
+function nextAudiopointId() { return Math.max(_apSeq, audiopoints.reduce((a, p) => Math.max(a, p.id || 0), 0)) + 1; }
+function createAudiopointVisual(radius) {
+  const group = new THREE.Group();
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  const draw = mode => {   // 'idle' = altoparlante quieto · 'active' = cliccabile (alone) · 'playing' = quadrato ferma
+    g.clearRect(0, 0, 256, 256);
+    g.beginPath(); g.arc(128, 128, 100, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(8,18,14,.85)'; g.fill();
+    if (mode === 'idle') { g.strokeStyle = '#7fd4a0'; g.lineWidth = 12; g.stroke(); }
+    else {   // anello più chiaro + alone: "sono un pulsante"
+      g.save(); g.shadowColor = '#7fd4a0'; g.shadowBlur = 26; g.strokeStyle = '#c2eed6'; g.lineWidth = 12; g.stroke(); g.stroke(); g.restore();
+    }
+    g.strokeStyle = g.fillStyle = (mode === 'idle') ? '#d7f3e3' : '#ffffff';
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (mode === 'playing') {   // in riproduzione: quadrato = ferma
+      _roundRect(g, 95, 95, 66, 66, 10); g.fill();
+    } else {                    // altoparlante con le onde
+      g.beginPath(); g.moveTo(76, 106); g.lineTo(104, 106); g.lineTo(134, 78); g.lineTo(134, 178); g.lineTo(104, 150); g.lineTo(76, 150); g.closePath(); g.fill();
+      g.lineWidth = 13;
+      g.beginPath(); g.arc(140, 128, 28, -0.85, 0.85); g.stroke();
+      g.beginPath(); g.arc(140, 128, 50, -0.85, 0.85); g.stroke();
+    }
+    tex.needsUpdate = true;
+  };
+  draw('idle');
+  // depthTest attivo: il marker è occluso da avatar e pareti (come gli infopoint)
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+  marker.renderOrder = 940; marker.scale.setScalar(0.5); marker.position.y = 1.5;
+  group.add(marker); group.userData.marker = marker;
+  group.userData.apMode = 'idle';
+  group.userData.setMode = mode => {   // ridisegna solo al cambio di stato, mai per frame
+    if (group.userData.apMode === mode) return;
+    group.userData.apMode = mode;
+    group.userData.modeT = performance.now();
+    draw(mode);
+  };
+  // anello del raggio (solo in editor)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0x7fd4a0, transparent: true, opacity: 0.3, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(radius);
+  group.add(ring); group.userData.ring = ring;
+  group.userData.isAudiopointPart = true;
+  return group;
+}
+function addAudiopoint(posArr, extra, id, save) {
+  if (id == null) id = nextAudiopointId();
+  _apSeq = Math.max(_apSeq, id);
+  const radius = (extra && +extra.radius) || 6;
+  const group = createAudiopointVisual(radius);
+  group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
+  group.userData.gizmoName = (extra && extra.uiName) || `Audiopoint ${id}`;
+  scene.add(group);
+  const ap = { id, group, audio: (extra && extra.audio) || null, radius,
+    volume: (extra && extra.volume != null) ? Math.max(0, Math.min(1, +extra.volume)) : 1,
+    auto: !(extra && extra.auto === false),
+    loop: !!(extra && extra.loop),
+    uiName: (extra && extra.uiName) || '' };
+  audiopoints.push(ap);
+  if (save) saveAudiopoints();
+  return ap;
+}
+function removeAudiopoint(ap) {
+  if (_apPlayingAp === ap) stopAudiopointAudio();
+  if (gizmoTarget === ap.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  const idx = audiopoints.indexOf(ap);
+  scene.remove(ap.group);                  // NON dispose: serve per l'undo
+  if (idx !== -1) audiopoints.splice(idx, 1);
+  saveAudiopoints();
+  showNotification(`🗑 Audiopoint ${ap.id} rimosso — Ctrl+Z per annullare`);
+  undoStack.push(() => {
+    scene.add(ap.group);
+    if (audiopoints.indexOf(ap) === -1) audiopoints.splice(Math.min(idx < 0 ? audiopoints.length : idx, audiopoints.length), 0, ap);
+    saveAudiopoints();
+    showNotification('↩️ Audiopoint ' + ap.id + ' ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
+function saveAudiopoints() {
+  scheduleExtras();
+  const data = audiopoints.map(ap => ({
+    id: ap.id,
+    pos: ap.group.position.toArray().map(v => +v.toFixed(3)),
+    ...(ap.audio ? { audio: ap.audio } : {}),
+    ...(ap.volume !== 1 ? { volume: +ap.volume.toFixed(2) } : {}),
+    ...(ap.auto === false ? { auto: false } : {}),
+    ...(ap.loop ? { loop: true } : {}),
+    ...(ap.uiName ? { uiName: ap.uiName } : {}),
+    radius: +(+ap.radius || 6).toFixed(2),
+  }));
+  localStorage.setItem(AP_STORE_KEY, JSON.stringify(data));
+}
+function loadSavedAudiopoints() {
+  if (EDIT_MODE) {
+    const ls = localStorage.getItem(AP_STORE_KEY);
+    if (ls) { try { return JSON.parse(ls); } catch {} }
+    return SCENE_CONFIG.audiopoints || [];
+  }
+  return SCENE_CONFIG.audiopoints || [];
+}
+function addAudiopointInFront() {
+  const p = _spawnPoint();
+  const ap = addAudiopoint([p[0], 0, p[2]], null, null, true);
+  switchMenuTab('spatial');
+  selectGeneric(ap.group, 'Audiopoint ' + ap.id);
+  showNotification('Audiopoint creato: carica o registra l\'audio nell\'Inspector');
+}
+function syncAudiopointUI(ap) {
+  const has = !!ap.audio;
+  const pb = document.getElementById('apc-play'); if (pb) { pb.style.display = has ? '' : 'none'; pb.textContent = (_apPlayingAp === ap) ? 'Ferma' : 'Ascolta'; }
+  const cb = document.getElementById('apc-clear'); if (cb) cb.style.display = has ? '' : 'none';
+  const rb = document.getElementById('apc-rec'); if (rb) { rb.textContent = _apRecorder ? 'Ferma registrazione' : 'Registra'; rb.classList.toggle('rec-on', !!_apRecorder); }
+  const au = document.getElementById('apc-auto'); if (au) au.checked = ap.auto !== false;
+  const lo = document.getElementById('apc-loop'); if (lo) lo.checked = !!ap.loop;
+  const vv = Math.round((ap.volume != null ? ap.volume : 1) * 100);
+  const vs = document.getElementById('apc-vol'); if (vs) vs.value = vv;
+  const vl = document.getElementById('apc-vol-val'); if (vl) vl.textContent = vv + '%';
+  const rr = document.getElementById('apc-radius'); if (rr) rr.value = ap.radius;
+}
+// ── Riproduzione: un solo audiopoint alla volta ──
+let _apAudio = null, _apPlayingAp = null;
+function stopAudiopointAudio() {
+  if (_apAudio) { try { _apAudio.pause(); _apAudio.currentTime = 0; } catch {} }
+  _apAudio = null;
+  const prev = _apPlayingAp; _apPlayingAp = null;
+  if (prev && _selAudiopoint === prev) syncAudiopointUI(prev);
+}
+async function playAudiopoint(ap) {
+  stopAudiopointAudio();
+  if (!ap.audio) return;
+  let url = null; try { url = await resolveUoSrc(ap.audio); } catch {}
+  if (!url) { showNotification('⚠ Audio non disponibile'); return; }
+  const a = new Audio(url);
+  a.volume = (ap.volume != null) ? ap.volume : 1;
+  a.loop = !!ap.loop;
+  a.addEventListener('ended', () => { if (_apAudio === a) stopAudiopointAudio(); });
+  try { await a.play(); } catch { showNotification('⚠ Impossibile riprodurre l\'audio'); return; }
+  _apAudio = a; _apPlayingAp = ap;
+  if (_selAudiopoint === ap) syncAudiopointUI(ap);
+}
+function toggleAudiopointAudio(ap) {
+  if (_apPlayingAp === ap) stopAudiopointAudio(); else playAudiopoint(ap);
+}
+// ── Registrazione dal microfono (MediaRecorder) ──
+let _apRecorder = null, _apRecStream = null;
+async function toggleAudiopointRec(ap) {
+  if (_apRecorder) { try { _apRecorder.stop(); } catch {} return; }
+  let stream = null;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { showNotification('⚠ Microfono non disponibile (permesso negato?)'); return; }
+  _apRecStream = stream;
+  const chunks = [];
+  _apRecorder = new MediaRecorder(stream);
+  _apRecorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  _apRecorder.onstop = async () => {
+    try { _apRecStream.getTracks().forEach(t => t.stop()); } catch {}
+    _apRecStream = null; _apRecorder = null;
+    syncAudiopointUI(ap);                       // il pulsante torna "Registra"
+    if (!chunks.length) return;
+    const type = chunks[0].type || 'audio/webm';
+    const f = new File([new Blob(chunks, { type })], 'registrazione.webm', { type });
+    showNotification('⏳ Salvo la registrazione…');
+    ap.audio = await storeUserFile(f);
+    saveAudiopoints(); markDirty(); syncAudiopointUI(ap);
+    showNotification('Registrazione salvata sull\'audiopoint');
+  };
+  _apRecorder.start();
+  syncAudiopointUI(ap);
+  showNotification('● Sto registrando dal microfono — premi di nuovo "Ferma registrazione"');
+}
+// In play: raggio → autoplay o marker cliccabile; stato del marker + respiro.
+function checkAudiopoints() {
+  if (!audiopoints.length) return;
+  const play = inPlay();
+  const pw = play ? playerWorld() : null;
+  for (const ap of audiopoints) {
+    const u = ap.group.userData;
+    if (u.ring) u.ring.visible = !play;
+    let near = false;
+    if (play && ap.audio) {
+      const p = ap.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
+      near = (dx * dx + dz * dz) <= ap.radius * ap.radius;
+    }
+    if (play) {
+      if (ap.auto !== false) {   // al passaggio: entra → parte, esce → si ferma
+        if (near && !u._inside) { u._inside = true; playAudiopoint(ap); }
+        if (!near && u._inside) { u._inside = false; if (_apPlayingAp === ap) stopAudiopointAudio(); }
+      } else if (!near && _apPlayingAp === ap) stopAudiopointAudio();
+    } else if (u._inside) {
+      // uscita dall'anteprima: l'audio partito col passaggio si ferma (quello di "Ascolta" no)
+      u._inside = false;
+      if (_apPlayingAp === ap) stopAudiopointAudio();
+    }
+    if (u.setMode) {
+      const mode = (_apPlayingAp === ap) ? 'playing' : (play && near ? 'active' : 'idle');
+      u.setMode(mode);
+      const m = u.marker;
+      if (u.apMode !== 'idle') {
+        const dt = (performance.now() - u.modeT) / 1000;
+        m.scale.setScalar(0.5 * (1 + 0.25 * Math.exp(-3.5 * dt) + 0.05 * Math.sin(dt * 5)));
+      } else if (m.scale.x !== 0.5) m.scale.setScalar(0.5);
+    }
+  }
+}
+// clic sul marker (solo quando è attivo o in riproduzione)
+function pickAudiopointMarker(clientX, clientY) {
+  const targets = [];
+  for (const ap of audiopoints) {
+    const u = ap.group.userData;
+    if (u.apMode !== 'idle' && u.marker) targets.push(u.marker);
+  }
+  if (!targets.length) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  _qNdc.x = ((clientX - r.left) / r.width) * 2 - 1;
+  _qNdc.y = -((clientY - r.top) / r.height) * 2 + 1;
+  _qRay.setFromCamera(_qNdc, viewCam());
+  const hits = _qRay.intersectObjects(targets, false);
+  if (!hits.length) return null;
+  const obj = hits[0].object;
+  return audiopoints.find(ap => ap.group.userData.marker === obj) || null;
+}
+
 function setupInfopointOverlay() {
   const ov = document.getElementById('ip-overlay'); if (!ov) return;
   document.getElementById('ipo-close').addEventListener('click', closeInfopointOverlay);
@@ -4831,6 +5086,7 @@ function persistGizmoTarget(obj) {
   if (obj.userData.isInteractablePart) { saveInteractables();  return; }
   if (obj.userData.isQuestTriggerPart) { saveQuestTriggers();  return; }
   if (obj.userData.isInfopointPart)    { saveInfopoints();     return; }
+  if (obj.userData.isAudiopointPart)   { saveAudiopoints();    return; }
   if (obj.userData.gizmoName) saveObjectPosition(obj.userData.gizmoName, obj);
 }
 
@@ -6873,11 +7129,15 @@ let _uoSaveT = null;
 function saveUserObjectsDebounced() { clearTimeout(_uoSaveT); _uoSaveT = setTimeout(saveUserObjects, 400); }
 function selectUserObject(o) {
   if (!o.group) return;
-  if (o.locked) { showNotification('Oggetto bloccato — sbloccalo dalla lista Oggetti'); return; }
-  if (additiveSelect(o.group)) return;   // Ctrl+click = selezione multipla
+  if (!o.locked && additiveSelect(o.group)) return;   // Ctrl+click = selezione multipla (i bloccati restano fuori)
   clearMultiSel();
-  captureUndo(o.group);
-  transformControls.attach(o.group); gizmoTarget = o.group;
+  if (o.locked) {
+    // Bloccato: selezione "solo Inspector" — niente gizmo né coordinate, così non si sposta per sbaglio.
+    transformControls.detach(); gizmoTarget = o.group;
+  } else {
+    captureUndo(o.group);
+    transformControls.attach(o.group); gizmoTarget = o.group;
+  }
   showCoordEditor(o.group, o.name || UO_TYPE_LABEL[o.type] || 'oggetto');
   const row = document.querySelector(`#userobj-list [data-uoid="${o.id}"]`);
   if (row && typeof expandSectionFor === 'function') expandSectionFor(row);
@@ -6903,14 +7163,34 @@ function pickProjectModel(clientX, clientY) {
 }
 function selectProjectModel(ch) {
   if (!ch || !ch.root) return;
-  if (additiveSelect(ch.root)) return;   // Ctrl+click = selezione multipla
+  if (!ch._locked && additiveSelect(ch.root)) return;   // Ctrl+click = selezione multipla (i bloccati restano fuori)
   clearMultiSel();
-  captureUndo(ch.root);
-  transformControls.attach(ch.root); gizmoTarget = ch.root;
+  if (ch._locked) {
+    // Bloccato: selezione "solo Inspector" — niente gizmo né coordinate, così non si sposta per sbaglio.
+    transformControls.detach(); gizmoTarget = ch.root;
+  } else {
+    captureUndo(ch.root);
+    transformControls.attach(ch.root); gizmoTarget = ch.root;
+  }
   showCoordEditor(ch.root, ch.name);
   _inspectorModel = ch; refreshInspectorProps();   // mostra le caratteristiche del modello
   highlightOutliner(ch.root);                       // evidenzia la riga nell'outliner Asset di scena
-  showNotification(`✥ ${ch.name} — trascina o usa le coordinate`);
+  showNotification(ch._locked ? `🔒 ${ch.label || ch.name} è bloccato — si sblocca dal pulsante Blocca` : `✥ ${ch.name} — trascina o usa le coordinate`);
+}
+// Lucchetto (pulsante "Blocca" nelle Caratteristiche): bloccato = selezionabile ma fermo.
+// Persistito per nome in scene-config `locks` (come collider/nascosti/wireframe).
+function toggleModelLock(ch) {
+  ch._locked = !ch._locked;
+  markDirty(); scheduleExtras();
+  if (gizmoTarget === ch.root) selectProjectModel(ch);   // riallinea gizmo/campi/pulsante
+  showNotification(ch._locked ? `🔒 ${ch.label || ch.name} bloccato: resta fermo finché non lo sblocchi` : `🔓 ${ch.label || ch.name} sbloccato`);
+}
+function toggleUoLockFromInspector(o) {
+  o.locked = !o.locked;
+  saveUserObjects(); markDirty(); scheduleExtras();
+  if (EDIT_MODE) renderUserObjectList();
+  if (gizmoTarget === o.group) selectUserObject(o);      // riallinea gizmo/campi/pulsante
+  showNotification(o.locked ? `🔒 ${o.name || 'Oggetto'} bloccato: resta fermo finché non lo sblocchi` : `🔓 ${o.name || 'Oggetto'} sbloccato`);
 }
 // Inquadra un oggetto: centra la vista (orbit) o si avvicina (fps) senza perdere la modalità
 function frameObject(root) {
@@ -7301,6 +7581,9 @@ async function init() {
       // Infopoint: clic sulla lente (o sulla "i") entro il raggio → scheda a schermo intero
       const ipl = pickInfopointLens(e.clientX, e.clientY);
       if (ipl) { openInfopointOverlay(ipl); isDragging = false; return; }
+      // Audiopoint: clic sull'altoparlante attivo entro il raggio → avvia/ferma l'audio
+      const apm = pickAudiopointMarker(e.clientX, e.clientY);
+      if (apm) { toggleAudiopointAudio(apm); isDragging = false; return; }
       // Oggetti utente: PDF/video/bolla/pill
       const up = pickUserObject(e.clientX, e.clientY);
       if (up && interactUserObject(up.o, up.hit, false)) { isDragging = false; return; }
@@ -7370,8 +7653,10 @@ async function init() {
       // tap pulito: lente infopoint, poi oggetti utente (PDF/video/portal), poi interact
       const t = e.changedTouches[0];
       const ipl = inPlay() ? pickInfopointLens(t.clientX, t.clientY) : null;
-      const up = ipl ? null : pickUserObject(t.clientX, t.clientY);
+      const apm = (!ipl && inPlay()) ? pickAudiopointMarker(t.clientX, t.clientY) : null;
+      const up = (ipl || apm) ? null : pickUserObject(t.clientX, t.clientY);
       if (ipl) { openInfopointOverlay(ipl); }
+      else if (apm) { toggleAudiopointAudio(apm); }
       else if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
       else if (inPlay() && _clickTeleport && cameraMode === 'fps' && maybeDoubleClickTeleport(t.clientX, t.clientY)) { /* doppio tap = teletrasporto */ }
       else onInteract();
@@ -8568,6 +8853,7 @@ async function loadScene() {
         updateTeleportLabel(tp);
       }
       for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
+      for (const d of loadSavedAudiopoints()) addAudiopoint(d.pos, d, d.id, false);
       { const _eps = loadSavedEntrances(); if (_eps[0] && Array.isArray(_eps[0].pos)) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
       for (const sd of loadSavedInteractables()) {
         const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
@@ -8643,6 +8929,9 @@ async function loadScene() {
 
   // Ricrea gli infopoint salvati (marker + scheda con titolo/testo/foto)
   for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
+
+  // Ricrea gli audiopoint salvati (marker altoparlante + audio al passaggio/al clic)
+  for (const d of loadSavedAudiopoints()) addAudiopoint(d.pos, d, d.id, false);
 
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
@@ -9201,6 +9490,7 @@ function spatialPickEntries() {
   for (const ep of entrances)     entries.push({ group: ep.group,       row: ep.row });
   for (const ia of interactables) entries.push({ group: ia.group,       row: ia.row });
   for (const tr of questTriggers)  entries.push({ group: tr.group,       row: tr.row });
+  for (const ap of audiopoints)   entries.push({ group: ap.group,       row: null });
   for (const tp of teleports) {
     entries.push({ group: tp.padGroup,    row: tp.row });
     entries.push({ group: tp.targetGroup, row: tp.row });
@@ -9270,6 +9560,9 @@ function showCoordEditor(obj, name) {
   document.getElementById('ce-name').textContent = name || 'oggetto';
   updateCoordEditorFields(obj);
   setGizmoMode('translate');   // ogni volta riparte da Sposta
+  // oggetto bloccato: campi Transform e modi gizmo spenti (si riattivano sbloccando)
+  const _ce = document.getElementById('coord-editor');
+  if (_ce) _ce.classList.toggle('ce-locked', _selIsLocked());
   // l'Inspector è sempre visibile: mostro il contenuto, nascondo lo stato vuoto
   document.getElementById('insp-content').style.display = 'block';
   document.getElementById('insp-empty').style.display = 'none';
@@ -9328,6 +9621,13 @@ function hideCoordEditor() {
 // Header + sezione "Caratteristiche" dell'Inspector. Il checkbox "attivo" riflette
 // la visibilità; le caratteristiche (Solido/Animazione) solo per i modelli.
 // Root su cui agisce il pulsante "Solido" (collider) dell'Inspector: modello, editabile custom o forma.
+// true se l'oggetto attualmente selezionato è bloccato (modello GLB o user-object)
+function _selIsLocked() {
+  if (_inspectorModel) return !!_inspectorModel._locked;
+  const g = gizmoTarget; if (!g) return false;
+  const uo = userObjects.find(u => u.group === g);
+  return !!(uo && uo.locked);
+}
 function selectedColliderRoot() {
   if (_inspectorModel) return _inspectorModel.root;
   const g = gizmoTarget;
@@ -9468,6 +9768,13 @@ function refreshInspectorProps() {
     ipComp.style.display = _selInfopoint ? 'block' : 'none';
     if (_selInfopoint) syncInfopointUI(_selInfopoint);
   }
+  // Pannello "Audiopoint": visibile quando è selezionato un audiopoint
+  const apComp = document.getElementById('audiopoint-comp');
+  if (apComp) {
+    _selAudiopoint = gizmoTarget ? (audiopoints.find(a => a.group === gizmoTarget) || null) : null;
+    apComp.style.display = _selAudiopoint ? 'block' : 'none';
+    if (_selAudiopoint) syncAudiopointUI(_selAudiopoint);
+  }
   // Pannello "Portal": parametri (nome / link / colore) modificabili dopo la creazione
   const ptComp = document.getElementById('portal-comp');
   if (ptComp) {
@@ -9502,6 +9809,13 @@ function refreshInspectorProps() {
   if (wbtn) {
     wbtn.style.display = _inspectorModel ? '' : 'none';
     wbtn.classList.toggle('active', !!(_inspectorModel && _inspectorModel._wireframe));
+  }
+  // Pulsante "Blocca": modelli GLB e user-object (non gli editabili dei bundle custom)
+  const lkbtn = document.getElementById('ce-prop-lock');
+  if (lkbtn) {
+    const isCustomEd = !_inspectorModel && gizmoTarget && gizmoTarget.userData && gizmoTarget.userData.editId;
+    lkbtn.style.display = isCustomEd ? 'none' : '';
+    lkbtn.classList.toggle('active', _selIsLocked());
   }
   // Pannello "Animazione": solo per i modelli con una clip
   const ch = _inspectorModel;
@@ -9775,6 +10089,7 @@ function _deleteObjByRoot(g) {
 }
 function deleteSelected() {
   if (!EDIT_MODE || _previewMode) return false;
+  if (_selIsLocked()) { showNotification('Oggetto bloccato — sbloccalo dal pulsante Blocca per eliminarlo'); return true; }
   // MULTI-selezione: conferma ed elimina tutti
   if (_multiSel.size >= 2) {
     const items = [..._multiSel];
@@ -9998,6 +10313,7 @@ function applyCoordEditorValues() {           // legge posizione/rotazione/scala
   return true;
 }
 function applyCoordEditor() {
+  if (_selIsLocked()) return;   // oggetto bloccato: i campi non muovono niente
   if (!applyCoordEditorValues()) return;
   // in multi-selezione i campi muovono il PIVOT → il delta va propagato al gruppo e salvato
   if (gizmoTarget && gizmoTarget.userData.isMultiPivot) { applyMultiDelta(); persistMultiSel(); _multiBaseline(); return; }
@@ -10121,6 +10437,13 @@ function setupCoordEditor() {
     ch._wireframe = !ch._wireframe;
     applyModelWireframe(ch.root, ch._wireframe);
     markDirty(); refreshInspectorProps();
+  });
+  // Pulsante "Blocca": l'oggetto resta selezionabile ma niente gizmo/coordinate finché non lo sblocchi
+  document.getElementById('ce-prop-lock').addEventListener('click', () => {
+    const ch = _inspectorModel;
+    if (ch) { toggleModelLock(ch); return; }
+    const uo = gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null;
+    if (uo) toggleUoLockFromInspector(uo);
   });
   // Pannello "Materiale": colore + ruvidità (roughness) + metallo (metalness). pointerdown=snapshot, input=live, change=undo
   {
@@ -10309,6 +10632,54 @@ function setupCoordEditor() {
     _selInfopoint.img = null;
     buildInfopointCard(_selInfopoint);
     saveInfopoints(); markDirty(); syncInfopointUI(_selInfopoint);
+  });
+  // ── Audiopoint (Inspector): carica/registra/ascolta/rimuovi + al passaggio/loop/volume/raggio ──
+  const apcFile = document.getElementById('apc-file'), apcFileIn = document.getElementById('apc-file-in');
+  if (apcFile && apcFileIn) {
+    apcFile.addEventListener('click', () => { if (_selAudiopoint) apcFileIn.click(); });
+    apcFileIn.addEventListener('change', async () => {
+      const f = apcFileIn.files && apcFileIn.files[0]; apcFileIn.value = '';
+      if (!f || !_selAudiopoint) return;
+      if (!confirmHeavyFile('audio', f)) return;
+      showNotification('⏳ Carico l\'audio…');
+      const ap = _selAudiopoint;
+      ap.audio = await storeUserFile(f);
+      saveAudiopoints(); markDirty(); syncAudiopointUI(ap);
+      showNotification('Audio caricato sull\'audiopoint');
+    });
+  }
+  const apcRec = document.getElementById('apc-rec');
+  if (apcRec) apcRec.addEventListener('click', () => { if (_selAudiopoint) toggleAudiopointRec(_selAudiopoint); });
+  const apcPlay = document.getElementById('apc-play');
+  if (apcPlay) apcPlay.addEventListener('click', () => { if (_selAudiopoint) toggleAudiopointAudio(_selAudiopoint); });
+  const apcClear = document.getElementById('apc-clear');
+  if (apcClear) apcClear.addEventListener('click', () => {
+    const ap = _selAudiopoint; if (!ap) return;
+    if (_apPlayingAp === ap) stopAudiopointAudio();
+    ap.audio = null;
+    saveAudiopoints(); markDirty(); syncAudiopointUI(ap);
+  });
+  const apcAuto = document.getElementById('apc-auto');
+  if (apcAuto) apcAuto.addEventListener('change', () => { const ap = _selAudiopoint; if (!ap) return; ap.auto = apcAuto.checked; saveAudiopoints(); markDirty(); });
+  const apcLoop = document.getElementById('apc-loop');
+  if (apcLoop) apcLoop.addEventListener('change', () => { const ap = _selAudiopoint; if (!ap) return; ap.loop = apcLoop.checked; if (_apPlayingAp === ap && _apAudio) _apAudio.loop = ap.loop; saveAudiopoints(); markDirty(); });
+  const apcVol = document.getElementById('apc-vol');
+  if (apcVol) {
+    apcVol.addEventListener('input', () => {
+      const ap = _selAudiopoint; if (!ap) return;
+      ap.volume = (+apcVol.value) / 100;
+      const vl = document.getElementById('apc-vol-val'); if (vl) vl.textContent = apcVol.value + '%';
+      if (_apPlayingAp === ap && _apAudio) _apAudio.volume = ap.volume;   // volume dal vivo
+    });
+    apcVol.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); } });
+  }
+  const apcRadius = document.getElementById('apc-radius');
+  if (apcRadius) apcRadius.addEventListener('change', () => {
+    const ap = _selAudiopoint; if (!ap) return;
+    const r = Math.max(1, parseFloat(apcRadius.value) || 6);
+    ap.radius = r;
+    if (ap.group.userData.ring) ap.group.userData.ring.scale.setScalar(r);
+    saveAudiopoints(); markDirty();
   });
   // Colori della scheda (testo / sfondo) + flag "modificabile dai visitatori"
   const ipcFg = document.getElementById('ipc-fg');
@@ -11009,8 +11380,10 @@ function buildSceneConfigObject() {
     quizzes:       uiQuizzes,
     levelSpawns:   levelSpawns,
     infopoints:    loadSavedInfopoints(),   // schede informative (marker + titolo/testo/foto)
+    audiopoints:   loadSavedAudiopoints(),  // punti audio (al passaggio o al clic, volume/loop)
     sceneMenu:     sceneMenuData(),         // menu di scena (pulsanti inquadratura/teletrasporto)
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
+    locks:         gltfCharacters.filter(c => c._locked).map(c => c.name),   // modelli bloccati (lucchetto in lista)
     wireframes:    gltfCharacters.filter(c => c._wireframe && c.name).map(c => c.name),   // modelli pubblicati in fil di ferro
     parenting:     SCENE_CONFIG.parenting || {},   // gerarchia figlio→genitore (drag&drop stile Unity)
     labels:        (() => { const m = {}; for (const c of gltfCharacters) if (c.label && c.label !== c.name) m[c.name] = c.label; return m; })(),   // nomi personalizzati dei modelli
@@ -11077,6 +11450,7 @@ function applySceneConfig(cfg) {
   // 5) collider (toggle → guardia per non spegnerlo)
   for (const n of (cfg.colliders || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !colliderRoots.has(ch.root)) { toggleCollider(ch.root, null, true); nCol++; } }
   for (const n of (cfg.wireframes || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch && !ch._wireframe) { ch._wireframe = true; applyModelWireframe(ch.root, true); } }
+  for (const n of (cfg.locks || [])) { const ch = gltfCharacters.find(c => c.name === n); if (ch) ch._locked = true; }
   // 6) luce
   if (cfg.lighting) applyLighting(cfg.lighting);
   // 7) ambiente (mare)
@@ -11761,6 +12135,7 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_HAND,     label: 'Interactable', fn: addInteractableInFront },
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
     { ico: SVG_INFO,     label: 'Infopoint',    fn: addInfopointInFront },
+    { ico: SVG_SPEAKER,  label: 'Audiopoint',   fn: addAudiopointInFront },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
   ];
   for (const it of items) {
@@ -12383,12 +12758,13 @@ function rebuildModelsList() {
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
   // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
-  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + quests.length + sceneMenu.items.length;
+  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quests.length + sceneMenu.items.length;
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
   for (const tp of teleports) { const nm = tp.uiName || `Teleport ${tp.id}`; after(buildExtraRow({ name: nm, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, nm), onDelete: () => removeTeleport(tp), onRename: nv => { tp.uiName = nv; tp.padGroup.userData.gizmoName = nv; saveTeleports(); scheduleExtras(); } })); }
   for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; after(buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } })); }
   for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); after(buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } })); }
   for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); after(buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } })); }
+  for (const ap of audiopoints) { const nm = ap.uiName || `Audiopoint ${ap.id}`; after(buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } })); }
   for (const q of quests) after(buildQuestRow(q));
   // Menu di scena: riga-titolo (rinominabile; cestino = elimina tutto il menu) + una riga per pulsante.
   // Niente oggetto 3D: il clic sulla riga fa l'ANTEPRIMA (camera sull'inquadratura/punto).
@@ -12451,9 +12827,11 @@ function buildObjectRow(ch) {
   ch._row = item;
   const icon = ch._primitive ? (PRIM_ICON[ch._primitive] || SVG_CUBE) : SVG_CUBE;
   const visible = ch.root.visible !== false;
+  if (!ch._restored && (SCENE_CONFIG.locks || []).includes(ch.name)) ch._locked = true;   // lock salvato: leggerlo PRIMA di disegnare la riga
   item.innerHTML =
     `<span class="out-ico" style="color:${ch.action ? '#4a9eff' : '#4aff8a'}" title="${ch.action ? 'Modello animato' : 'Mesh statica'}">${icon}</span>`
     + `<span class="model-name">${_escOutliner(ch.label || ch.name)}</span>`
+    + (ch._locked ? `<span class="row-lock" title="Bloccato — si sblocca dalle Caratteristiche (Inspector)">${UO_LOCK_SVG(true)}</span>` : '')
     + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectProjectModel(ch); });
@@ -12509,6 +12887,7 @@ function buildShapeRow(o) {
   item.innerHTML =
     `<span class="out-ico" style="color:${ico.c}" title="${ico.t}">${ico.s}</span>`
     + `<span class="model-name">${_escOutliner(o.name || UO_TYPE_LABEL[o.type] || PRIM_LABEL[shape] || 'Oggetto')}</span>`
+    + (o.locked ? `<span class="row-lock" title="Bloccato — si sblocca dalle Caratteristiche (Inspector)">${UO_LOCK_SVG(true)}</span>` : '')
     + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   // Cartella: freccina a sinistra per aprirla/chiuderla (i figli spariscono dall'elenco)
@@ -13151,6 +13530,7 @@ function animate(timestamp, frame) {
   checkQuestTriggers();   // zone-trigger delle quest (camminandoci dentro spunta la task)
   checkActionZones();     // zone-azione (es. siediti alla poltrona → compare il menù)
   checkInfopoints();      // schede informative: si accendono avvicinandosi al marker
+  checkAudiopoints();     // punti audio: partono al passaggio o si armano per il clic
   if (!inPlay()) refreshSelectionRings();   // anelli raggio solo sull'oggetto selezionato (non in anteprima)
   if (_questVrPanel) _questVrPanel.visible = renderer.xr.isPresenting && quests.some(q => q.tasks.length);
 
