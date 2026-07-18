@@ -685,6 +685,18 @@
     .model-item .row-lock svg { width: 11px; height: 11px; }
     #coord-editor #ce-prop-lock.active { background: rgba(255,184,74,.22); border-color: rgba(255,184,74,.5); color: #ffce8a; }
     #coord-editor .ce-prop.rec-on { background: rgba(255,90,90,.25); border-color: rgba(255,90,90,.55); color: #ffb3b3; }   /* registrazione in corso */
+    /* Barra di riproduzione dell'audiopoint (in basso al centro, visibile mentre l'audio suona) */
+    #ap-bar { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 500;
+      display: none; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px;
+      background: rgba(12,16,26,.88); border: 1px solid rgba(127,212,160,.35); backdrop-filter: blur(6px);
+      color: #dfe8f2; font-size: .8rem; min-width: 300px; max-width: min(480px, 92vw); }
+    #ap-bar.on { display: flex; }
+    #ap-bar .apb-ico { color: #7fd4a0; flex: 0 0 16px; } #ap-bar .apb-ico svg { width: 16px; height: 16px; display: block; }
+    #ap-bar .apb-title { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    #ap-bar input[type=range] { flex: 1; min-width: 110px; }
+    #ap-bar .apb-time { color: #9fb0c8; font-size: .72rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #ap-bar .apb-stop { background: none; border: none; color: #9fb0c8; cursor: pointer; padding: 2px; display: flex; }
+    #ap-bar .apb-stop:hover { color: #fff; } #ap-bar .apb-stop svg { width: 15px; height: 15px; }
     /* oggetto bloccato: campi Transform e modi gizmo spenti (si sblocca dal pulsante Blocca) */
     #coord-editor.ce-locked .tr-row input, #coord-editor.ce-locked .tr-link, #coord-editor.ce-locked .gizmo-btn { opacity: .4; pointer-events: none; }
     .gizmo-btn.active    { background: rgba(255,159,74,.55) !important; border-color: #ff9f4a !important; color: #fff !important; }
@@ -1747,11 +1759,22 @@
       <button class="ce-prop" id="apc-clear" style="display:none">Rimuovi</button>
     </div>
     <input type="file" id="apc-file-in" accept="audio/*,.mp3,.m4a,.wav,.ogg" style="display:none">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo (opzionale, scheda sopra il marker)</span></div>
+    <input type="text" id="apc-title" placeholder="Es. La plissettatura — audioguida" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Immagine (opzionale, nella scheda)</span></div>
+    <div style="display:flex;gap:6px;margin-bottom:6px">
+      <button class="ce-prop" id="apc-img">Carica immagine</button>
+      <button class="ce-prop" id="apc-img-clear" style="display:none">Rimuovi</button>
+    </div>
+    <input type="file" id="apc-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Parte al passaggio dell'avatar <span style="color:#7d8aa0;font-weight:400">(senza cliccare)</span></span><input type="checkbox" id="apc-auto" checked></label>
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Ripeti in loop</span><input type="checkbox" id="apc-loop"></label>
     <div class="lp-row"><label>Volume</label><input type="range" id="apc-vol" class="lp-slider" min="0" max="100" step="1" value="100" style="min-width:0" title="Volume della riproduzione"><span id="apc-vol-val" style="font-size:.72rem;color:#9fb0c8;width:34px;text-align:right">100%</span></div>
     <div class="lp-row"><label>Raggio (m)</label><input type="number" id="apc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
-    <div class="sf-hint" style="margin-top:6px">In play l'audio parte da solo quando il visitatore entra nel raggio (se "al passaggio") oppure cliccando l'<b>altoparlante</b>; uscendo dal raggio si ferma. "Registra" usa il microfono del browser.</div>
+    <div class="lp-row"><label>Grandezza testo</label><input type="range" id="apc-fs" class="lp-slider" min="18" max="60" step="1" value="29" style="min-width:0" title="Dimensione del titolo nella scheda"><span id="apc-fs-val" style="font-size:.72rem;color:#9fb0c8;width:22px;text-align:right">29</span></div>
+    <div class="lp-row"><label>Colore testo</label><input type="color" id="apc-fg" value="#f2f7ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <div class="lp-row"><label>Colore sfondo</label><input type="color" id="apc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <div class="sf-hint" style="margin-top:6px">In play l'audio parte da solo quando il visitatore entra nel raggio (se "al passaggio") oppure cliccando l'<b>altoparlante</b>; uscendo dal raggio si ferma. Mentre suona compare la <b>barra di riproduzione</b> (durata e avanzamento, trascinabile). Titolo e immagine, se presenti, appaiono in una scheda sopra il marker entro il raggio. "Registra" usa il microfono del browser.</div>
   </div>
   <!-- Componente Portal — bolla/link del menu +: parametri modificabili dopo la creazione -->
   <div id="portal-comp" style="display:none">
@@ -3467,6 +3490,7 @@ function _ipRgba(hex, a) {
   return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`;
 }
 // (Ri)costruisce la scheda 3D: immagine sopra (se c'è), titolo, testo con a-capo.
+// Usata anche dagli AUDIOPOINT (titolo+immagine, text vuoto): serve solo {title,text,img,fg,bg,fs,group}.
 async function buildInfopointCard(ip) {
   const old = ip.group.userData.card;
   if (old) { ip.group.remove(old); if (old.material.map) old.material.map.dispose(); old.material.dispose(); }
@@ -3495,8 +3519,15 @@ async function buildInfopointCard(ip) {
   if (ip.img) {
     try {
       const url = await resolveUoSrc(ip.img);
-      img = new Image(); img.crossOrigin = 'anonymous'; img.src = url;
-      await img.decode();
+      img = new Image(); img.crossOrigin = 'anonymous';
+      // niente img.decode(): su certi URL (redirect /api/asset) può restare APPESO per sempre
+      // bloccando tutta la catena async; onload/onerror + timeout non si bloccano mai.
+      await new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('img timeout')), 8000);
+        img.onload = () => { clearTimeout(t); res(); };
+        img.onerror = () => { clearTimeout(t); rej(new Error('img error')); };
+        img.src = url;
+      });
       imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
     } catch { img = null; imgH = 0; }
   }
@@ -3773,8 +3804,12 @@ function addAudiopoint(posArr, extra, id, save) {
     volume: (extra && extra.volume != null) ? Math.max(0, Math.min(1, +extra.volume)) : 1,
     auto: !(extra && extra.auto === false),
     loop: !!(extra && extra.loop),
+    title: (extra && extra.title) || '', text: '',   // text vuoto: la scheda (riusa buildInfopointCard) mostra titolo+immagine
+    img: (extra && extra.img) || null,
+    fg: (extra && extra.fg) || null, bg: (extra && extra.bg) || null, fs: (extra && +extra.fs) || null,
     uiName: (extra && extra.uiName) || '' };
   audiopoints.push(ap);
+  if (ap.title || ap.img) buildInfopointCard(ap);   // scheda sopra il marker (visibile entro il raggio, come gli infopoint)
   if (save) saveAudiopoints();
   return ap;
 }
@@ -3804,6 +3839,11 @@ function saveAudiopoints() {
     ...(ap.volume !== 1 ? { volume: +ap.volume.toFixed(2) } : {}),
     ...(ap.auto === false ? { auto: false } : {}),
     ...(ap.loop ? { loop: true } : {}),
+    ...(ap.title ? { title: ap.title } : {}),
+    ...(ap.img ? { img: ap.img } : {}),
+    ...(ap.fg ? { fg: ap.fg } : {}),
+    ...(ap.bg ? { bg: ap.bg } : {}),
+    ...(ap.fs && +ap.fs !== 29 ? { fs: +ap.fs } : {}),
     ...(ap.uiName ? { uiName: ap.uiName } : {}),
     radius: +(+ap.radius || 6).toFixed(2),
   }));
@@ -3835,12 +3875,67 @@ function syncAudiopointUI(ap) {
   const vs = document.getElementById('apc-vol'); if (vs) vs.value = vv;
   const vl = document.getElementById('apc-vol-val'); if (vl) vl.textContent = vv + '%';
   const rr = document.getElementById('apc-radius'); if (rr) rr.value = ap.radius;
+  const ti = document.getElementById('apc-title'); if (ti) ti.value = ap.title || '';
+  const ic = document.getElementById('apc-img-clear'); if (ic) ic.style.display = ap.img ? '' : 'none';
+  const fs = document.getElementById('apc-fs'); if (fs) fs.value = +ap.fs || 29;
+  const fv = document.getElementById('apc-fs-val'); if (fv) fv.textContent = +ap.fs || 29;
+  const fg = document.getElementById('apc-fg'); if (fg) fg.value = ap.fg || '#f2f7ff';
+  const bg = document.getElementById('apc-bg'); if (bg) bg.value = ap.bg || '#0c101a';
 }
+let _apRebuildT = null;
+function scheduleAudiopointCard(ap) { clearTimeout(_apRebuildT); _apRebuildT = setTimeout(() => buildInfopointCard(ap), 250); }
 // ── Riproduzione: un solo audiopoint alla volta ──
 let _apAudio = null, _apPlayingAp = null;
+// Barra di riproduzione (in basso al centro): titolo · barra trascinabile · tempo · stop.
+// Creata pigra al primo uso; visibile solo mentre un audiopoint suona.
+let _apBarSeeking = false;
+function _apBarEl() {
+  let bar = document.getElementById('ap-bar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'ap-bar';
+  bar.innerHTML =
+    `<span class="apb-ico">${SVG_SPEAKER}</span>`
+    + `<span class="apb-title" style="display:none"></span>`
+    + `<input type="range" class="lp-slider apb-seek" min="0" max="1000" step="1" value="0" title="Avanzamento — trascina per spostarti">`
+    + `<span class="apb-time">0:00</span>`
+    + `<button class="apb-stop" title="Ferma l'audio"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>`;
+  document.body.appendChild(bar);
+  const seek = bar.querySelector('.apb-seek');
+  seek.addEventListener('pointerdown', () => { _apBarSeeking = true; });
+  seek.addEventListener('pointerup', () => { _apBarSeeking = false; });
+  seek.addEventListener('input', () => {
+    if (_apAudio && isFinite(_apAudio.duration)) _apAudio.currentTime = (seek.value / 1000) * _apAudio.duration;
+  });
+  // scrivere/trascinare sulla barra non deve muovere l'avatar né cliccare la scena
+  ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click'].forEach(ev => bar.addEventListener(ev, e => e.stopPropagation()));
+  bar.querySelector('.apb-stop').addEventListener('click', () => stopAudiopointAudio());
+  return bar;
+}
+const _apFmtT = t => isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '–:–';
+function _apBarShow(ap) {
+  const bar = _apBarEl();
+  const ti = bar.querySelector('.apb-title');
+  const nm = ap.title || ap.uiName || '';
+  ti.textContent = nm; ti.style.display = nm ? '' : 'none';
+  bar.querySelector('.apb-seek').value = 0;
+  bar.classList.add('on');
+  _apBarTick();
+}
+function _apBarHide() { const bar = document.getElementById('ap-bar'); if (bar) bar.classList.remove('on'); _apBarSeeking = false; }
+function _apBarTick() {
+  const bar = document.getElementById('ap-bar');
+  if (!bar || !bar.classList.contains('on') || !_apAudio) return;
+  const a = _apAudio, fin = isFinite(a.duration) && a.duration > 0;
+  const seek = bar.querySelector('.apb-seek');
+  seek.disabled = !fin;   // durata ignota (es. registrazioni appena fatte): niente trascinamento
+  if (!_apBarSeeking && fin) seek.value = Math.round((a.currentTime / a.duration) * 1000);
+  bar.querySelector('.apb-time').textContent = fin ? `${_apFmtT(a.currentTime)} / ${_apFmtT(a.duration)}` : _apFmtT(a.currentTime);
+}
 function stopAudiopointAudio() {
   if (_apAudio) { try { _apAudio.pause(); _apAudio.currentTime = 0; } catch {} }
   _apAudio = null;
+  _apBarHide();
   const prev = _apPlayingAp; _apPlayingAp = null;
   if (prev && _selAudiopoint === prev) syncAudiopointUI(prev);
 }
@@ -3853,8 +3948,11 @@ async function playAudiopoint(ap) {
   a.volume = (ap.volume != null) ? ap.volume : 1;
   a.loop = !!ap.loop;
   a.addEventListener('ended', () => { if (_apAudio === a) stopAudiopointAudio(); });
+  a.addEventListener('timeupdate', () => { if (_apAudio === a) _apBarTick(); });
+  a.addEventListener('durationchange', () => { if (_apAudio === a) _apBarTick(); });
   try { await a.play(); } catch { showNotification('⚠ Impossibile riprodurre l\'audio'); return; }
   _apAudio = a; _apPlayingAp = ap;
+  _apBarShow(ap);
   if (_selAudiopoint === ap) syncAudiopointUI(ap);
 }
 function toggleAudiopointAudio(ap) {
@@ -3918,6 +4016,15 @@ function checkAudiopoints() {
         const dt = (performance.now() - u.modeT) / 1000;
         m.scale.setScalar(0.5 * (1 + 0.25 * Math.exp(-3.5 * dt) + 0.05 * Math.sin(dt * 5)));
       } else if (m.scale.x !== 0.5) m.scale.setScalar(0.5);
+    }
+    // scheda titolo/immagine (se c'è): in play si accende entro il raggio, in editor sempre
+    if (u.card) {
+      let cardNear = near;
+      if (play && !ap.audio && (ap.title || ap.img)) {   // senza audio la scheda segue comunque il raggio
+        const p = ap.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
+        cardNear = (dx * dx + dz * dz) <= ap.radius * ap.radius;
+      }
+      u.card.visible = play ? cardNear : true;
     }
   }
 }
@@ -10681,6 +10788,54 @@ function setupCoordEditor() {
     if (ap.group.userData.ring) ap.group.userData.ring.scale.setScalar(r);
     saveAudiopoints(); markDirty();
   });
+  // Titolo + immagine della scheda dell'audiopoint (con colori e grandezza testo)
+  const apcTitle = document.getElementById('apc-title');
+  if (apcTitle) {
+    apcTitle.addEventListener('input', () => { const ap = _selAudiopoint; if (!ap) return; ap.title = apcTitle.value; scheduleAudiopointCard(ap); });
+    apcTitle.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); scheduleExtras(); } });
+    ['keydown', 'keyup'].forEach(ev => apcTitle.addEventListener(ev, e => e.stopPropagation()));   // WASD non deve muovere l'avatar
+  }
+  const apcImg = document.getElementById('apc-img'), apcImgIn = document.getElementById('apc-img-in'), apcImgClear = document.getElementById('apc-img-clear');
+  if (apcImg && apcImgIn) {
+    apcImg.addEventListener('click', () => { if (_selAudiopoint) apcImgIn.click(); });
+    apcImgIn.addEventListener('change', async () => {
+      const f = apcImgIn.files && apcImgIn.files[0]; apcImgIn.value = '';
+      if (!f || !_selAudiopoint) return;
+      if (!confirmHeavyFile('image', f)) return;
+      showNotification('⏳ Carico l\'immagine…');
+      const ap = _selAudiopoint;
+      ap.img = await storeUserFile(f);
+      await buildInfopointCard(ap);
+      saveAudiopoints(); markDirty(); syncAudiopointUI(ap);
+      showNotification('Immagine aggiunta alla scheda dell\'audiopoint');
+    });
+  }
+  if (apcImgClear) apcImgClear.addEventListener('click', () => {
+    const ap = _selAudiopoint; if (!ap) return;
+    ap.img = null;
+    buildInfopointCard(ap);
+    saveAudiopoints(); markDirty(); syncAudiopointUI(ap);
+  });
+  const apcFs = document.getElementById('apc-fs');
+  if (apcFs) {
+    apcFs.addEventListener('input', () => {
+      const ap = _selAudiopoint; if (!ap) return;
+      ap.fs = +apcFs.value;
+      const fv = document.getElementById('apc-fs-val'); if (fv) fv.textContent = apcFs.value;
+      scheduleAudiopointCard(ap);
+    });
+    apcFs.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); } });
+  }
+  const apcFg = document.getElementById('apc-fg');
+  if (apcFg) {
+    apcFg.addEventListener('input', () => { const ap = _selAudiopoint; if (!ap) return; ap.fg = apcFg.value; scheduleAudiopointCard(ap); });
+    apcFg.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); } });
+  }
+  const apcBg = document.getElementById('apc-bg');
+  if (apcBg) {
+    apcBg.addEventListener('input', () => { const ap = _selAudiopoint; if (!ap) return; ap.bg = apcBg.value; scheduleAudiopointCard(ap); });
+    apcBg.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); } });
+  }
   // Colori della scheda (testo / sfondo) + flag "modificabile dai visitatori"
   const ipcFg = document.getElementById('ipc-fg');
   if (ipcFg) {
@@ -12764,7 +12919,7 @@ function rebuildModelsList() {
   for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; after(buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } })); }
   for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); after(buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } })); }
   for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); after(buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } })); }
-  for (const ap of audiopoints) { const nm = ap.uiName || `Audiopoint ${ap.id}`; after(buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } })); }
+  for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); after(buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } })); }
   for (const q of quests) after(buildQuestRow(q));
   // Menu di scena: riga-titolo (rinominabile; cestino = elimina tutto il menu) + una riga per pulsante.
   // Niente oggetto 3D: il clic sulla riga fa l'ANTEPRIMA (camera sull'inquadratura/punto).
