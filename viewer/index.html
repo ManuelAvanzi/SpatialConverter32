@@ -12131,6 +12131,12 @@ async function addLight(kind) {
 function openLightMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
+  {   // Cartella sempre per prima in ogni menu ＋ (finisce nell'albero OGGETTI)
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico" style="color:#e0b34d">${SVG_FOLDER}</span>Cartella`;
+    row.addEventListener('click', () => { closePrimitiveMenu(); addEmpty(); });
+    menu.appendChild(row);
+  }
   for (const kind of ['point', 'spot', 'neon', 'directional']) {
     const row = document.createElement('div'); row.className = 'prim-row';
     row.innerHTML = `<span class="prim-ico">${LIGHT_ICON[kind]}</span>${LIGHT_LABEL[kind]}`;
@@ -12318,6 +12324,12 @@ function closePrimitiveMenu() {
 function openAmbienteMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
+  {   // Cartella sempre per prima in ogni menu ＋ (finisce nell'albero OGGETTI)
+    const crow = document.createElement('div'); crow.className = 'prim-row';
+    crow.innerHTML = `<span class="prim-ico" style="color:#e0b34d">${SVG_FOLDER}</span>Cartella`;
+    crow.addEventListener('click', () => { closePrimitiveMenu(); addEmpty(); });
+    menu.appendChild(crow);
+  }
   const has = !!(_waterMesh && _waterMesh.parent);
   const row = document.createElement('div'); row.className = 'prim-row';
   row.innerHTML = `<span class="prim-ico">${SVG_WAVE}</span>Mare` + (has ? `<span style="margin-left:auto;opacity:.5;font-size:.7rem">già presente</span>` : '');
@@ -12346,6 +12358,7 @@ function openSpatialMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
   const items = [
+    { ico: SVG_FOLDER,   label: 'Cartella',     fn: addEmpty, color: '#e0b34d' },   // sempre per prima in ogni menu ＋
     { ico: SVG_TELEPORT, label: 'Teleport',     fn: addTeleportInFront },
     { ico: SVG_HAND,     label: 'Interactable', fn: addInteractableInFront },
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
@@ -12355,7 +12368,7 @@ function openSpatialMenu(anchorBtn) {
   ];
   for (const it of items) {
     const row = document.createElement('div'); row.className = 'prim-row';
-    row.innerHTML = `<span class="prim-ico">${it.ico}</span>${it.label}`;
+    row.innerHTML = `<span class="prim-ico"${it.color ? ` style="color:${it.color}"` : ''}>${it.ico}</span>${it.label}`;
     row.addEventListener('click', () => { closePrimitiveMenu(); it.fn(); switchMenuTab('models'); scheduleExtras(); });
     menu.appendChild(row);
   }
