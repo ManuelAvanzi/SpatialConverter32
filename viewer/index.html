@@ -850,8 +850,9 @@
     #coord-editor .insp-head input[type=checkbox] { width: 15px; height: 15px; accent-color: #4a9eff; flex: none; cursor: pointer; }
     #coord-editor .insp-cube { width: 18px; height: 18px; color: #9fb2c8; flex: none; }
     /* Componente Transform */
+    /* testata dei pannelli componente (Teleport/Infopoint/Audiopoint/…): separatore + respiro dal Transform */
     #coord-editor .insp-comp-head { display: flex; align-items: center; gap: 7px; font-size: .74rem;
-      color: #cdd6e2; font-weight: 600; margin-bottom: 9px; }
+      color: #cdd6e2; font-weight: 600; margin: 14px 0 9px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); }
     #coord-editor .insp-comp-head svg { width: 15px; height: 15px; color: #9fb2c8; }
     #coord-editor .tr-row { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
     #coord-editor .tr-lbl { width: 56px; flex: none; font-size: .68rem; color: #9fb2c8; cursor: pointer; user-select: none; }
@@ -2808,6 +2809,7 @@ function buildSpatialPalette() {
     + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
     + featureCardHTML('trigger',      '⚡', 'Trigger', 'Entra nella zona → fa accadere qualcosa')
     + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
+    + featureCardHTML('audiopoint',   '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>', 'Audiopoint', 'Audio da file o registrato: parte al passaggio o al clic')
     + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare')
     + featureCardHTML('menu',         '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a8" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', 'Menu di scena', 'Pannello a schermo: pulsanti che inquadrano o teletrasportano');
 
@@ -2827,6 +2829,7 @@ function buildSpatialPalette() {
       else if (kind === 'entrance') addEntranceAtMe();
       else if (kind === 'trigger') addTriggerInFront();
       else if (kind === 'infopoint') addInfopointInFront();
+      else if (kind === 'audiopoint') addAudiopointInFront();
       else if (kind === 'quest') addQuestFromEditor();
       else if (kind === 'menu') addSceneMenuButton('view');   // ＋ = pulsante Camera con la vista attuale
       else addInteractableInFront();
@@ -2861,7 +2864,7 @@ function screenToScenePoint(clientX, clientY) {
 
 function onCanvasDrop(e) {
   const kind = _draggingFeature;
-  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint' && kind !== 'menu') return;
+  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint' && kind !== 'audiopoint' && kind !== 'menu') return;
   e.preventDefault();
   const pt = screenToScenePoint(e.clientX, e.clientY);
   _draggingFeature = null;
@@ -2875,6 +2878,13 @@ function onCanvasDrop(e) {
     switchMenuTab('spatial');
     selectGeneric(ip.group, 'Infopoint ' + ip.id);
     showNotification('Infopoint creato: scrivi titolo e testo nell\'Inspector');
+    return;
+  }
+  if (kind === 'audiopoint') {
+    const ap = addAudiopoint([pt.x, pt.y, pt.z], null, null, true);
+    switchMenuTab('spatial');
+    selectGeneric(ap.group, 'Audiopoint ' + ap.id);
+    showNotification('Audiopoint creato: carica o registra l\'audio nell\'Inspector');
     return;
   }
   if (kind === 'trigger') {
