@@ -3512,6 +3512,11 @@ function createInfopointVisual(radius) {
     new THREE.MeshBasicMaterial({ color: 0x8ab8ff, transparent: true, opacity: 0.3, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(radius);
   group.add(ring); group.userData.ring = ring;
+  // sfera-bersaglio invisibile: il raggio del controller VR non colpisce gli Sprite
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }));   // stesso pattern delle ⚡ (material visible:false NON è raycastabile)
+  hit.position.copy(marker.position);
+  group.add(hit); group.userData.hit = hit;
   group.userData.isInfopointPart = true;
   return group;
 }
@@ -3784,7 +3789,7 @@ function createAudiopointVisual(radius) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv);
-  const draw = mode => {   // 'idle' = altoparlante quieto · 'active' = cliccabile (alone) · 'playing' = quadrato ferma
+  const draw = (mode, prog) => {   // 'idle' = altoparlante quieto · 'active' = cliccabile (alone) · 'playing' = quadrato ferma (+anello avanzamento)
     g.clearRect(0, 0, 256, 256);
     g.beginPath(); g.arc(128, 128, 100, 0, Math.PI * 2);
     g.fillStyle = 'rgba(8,18,14,.85)'; g.fill();
@@ -3796,6 +3801,10 @@ function createAudiopointVisual(radius) {
     g.lineCap = 'round'; g.lineJoin = 'round';
     if (mode === 'playing') {   // in riproduzione: quadrato = ferma
       _roundRect(g, 95, 95, 66, 66, 10); g.fill();
+      if (prog != null) {   // anello di avanzamento (si vede anche nel visore, dove la barra DOM non esiste)
+        g.strokeStyle = '#7fd4a0'; g.lineWidth = 10;
+        g.beginPath(); g.arc(128, 128, 82, -Math.PI / 2, -Math.PI / 2 + Math.max(0.02, Math.min(1, prog)) * Math.PI * 2); g.stroke();
+      }
     } else {                    // altoparlante con le onde
       g.beginPath(); g.moveTo(76, 106); g.lineTo(104, 106); g.lineTo(134, 78); g.lineTo(134, 178); g.lineTo(104, 150); g.lineTo(76, 150); g.closePath(); g.fill();
       g.lineWidth = 13;
@@ -3810,17 +3819,25 @@ function createAudiopointVisual(radius) {
   marker.renderOrder = 940; marker.scale.setScalar(0.5); marker.position.y = 1.5;
   group.add(marker); group.userData.marker = marker;
   group.userData.apMode = 'idle';
-  group.userData.setMode = mode => {   // ridisegna solo al cambio di stato, mai per frame
-    if (group.userData.apMode === mode) return;
-    group.userData.apMode = mode;
-    group.userData.modeT = performance.now();
-    draw(mode);
+  group.userData._prog = null;
+  group.userData.setMode = (mode, prog) => {   // ridisegna al cambio di stato o quando l'anello avanza (mai per frame)
+    const u = group.userData;
+    const p = (mode === 'playing' && prog != null) ? Math.round(prog * 60) / 60 : null;   // quantizza: ~1 ridisegno/2s su audio lunghi
+    if (u.apMode === mode && u._prog === p) return;
+    if (u.apMode !== mode) u.modeT = performance.now();
+    u.apMode = mode; u._prog = p;
+    draw(mode, p);
   };
   // anello del raggio (solo in editor)
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 40),
     new THREE.MeshBasicMaterial({ color: 0x7fd4a0, transparent: true, opacity: 0.3, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(radius);
   group.add(ring); group.userData.ring = ring;
+  // sfera-bersaglio invisibile: il raggio del controller VR non colpisce gli Sprite
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }));   // stesso pattern delle ⚡ (material visible:false NON è raycastabile)
+  hit.position.copy(marker.position);
+  group.add(hit); group.userData.hit = hit;
   group.userData.isAudiopointPart = true;
   return group;
 }
@@ -4042,7 +4059,9 @@ function checkAudiopoints() {
     }
     if (u.setMode) {
       const mode = (_apPlayingAp === ap) ? 'playing' : (play && near ? 'active' : 'idle');
-      u.setMode(mode);
+      const prog = (mode === 'playing' && _apAudio && isFinite(_apAudio.duration) && _apAudio.duration > 0)
+        ? _apAudio.currentTime / _apAudio.duration : null;
+      u.setMode(mode, prog);
       const m = u.marker;
       if (u.apMode !== 'idle') {
         const dt = (performance.now() - u.modeT) / 1000;
@@ -4600,6 +4619,30 @@ function pickQuestTriggerFromController(ctrl) {
   const hits = _qRay.intersectObjects(meshes, false);
   _qRay.far = Infinity;
   return hits.length ? hits[0].object.userData.qtr : null;
+}
+// Raggio del controller su un marker ATTIVO (lente infopoint / altoparlante audiopoint):
+// si colpisce la sfera-bersaglio invisibile del gruppo (gli Sprite non sono raycastabili in VR).
+function _pickMarkerFromController(ctrl, entries) {
+  const meshes = entries.map(e => e.hit).filter(Boolean);
+  if (!meshes.length) return null;
+  const origin = new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld);
+  const dir = ctrl.getWorldDirection(new THREE.Vector3()).negate();
+  _qRay.set(origin, dir); _qRay.near = 0; _qRay.far = 40;
+  const hits = _qRay.intersectObjects(meshes, false);
+  _qRay.far = Infinity;
+  if (!hits.length) return null;
+  const e = entries.find(e => e.hit === hits[0].object);
+  return e ? e.item : null;
+}
+function pickInfopointFromController(ctrl) {
+  return _pickMarkerFromController(ctrl, infopoints
+    .filter(ip => ip.group.userData.lensOn && ip.group.userData.hit)
+    .map(ip => ({ hit: ip.group.userData.hit, item: ip })));
+}
+function pickAudiopointFromController(ctrl) {
+  return _pickMarkerFromController(ctrl, audiopoints
+    .filter(ap => ap.group.userData.apMode !== 'idle' && ap.group.userData.hit)
+    .map(ap => ({ hit: ap.group.userData.hit, item: ap })));
 }
 // Clic sull'icona ⊙ (sprite mano) di un interactable → ritorna l'interactable
 function pickInteractableSprite(clientX, clientY) {
@@ -6039,6 +6082,45 @@ function pollCustomButtons() {
 }
 // Il raggio del controller colpisce il pannello? Ritorna {zone} (zone:null = pannello
 // colpito ma fuori dai bottoni: il click NON deve passare al mondo dietro).
+// Scheda infopoint in 3D per il visore (il DOM #ip-overlay non si vede in XR):
+// titolo + testo a capo (+ immagine a destra, caricata dopo), colori della scheda, ✕ per chiudere.
+function renderInfopointVrPanel(ip) {
+  ensureUiVrPanel();
+  const ctx = _uiVr.ctx;
+  _uiVr.mode = 'infopoint'; _uiVr.ip = ip; _uiVr.zones = [];
+  const fg = ip.fg || '#f2f7ff';
+  ctx.clearRect(0, 0, UIVR_W, UIVR_H);
+  ctx.fillStyle = _ipRgba(ip.bg || '#0c101a', 0.97); _roundRect(ctx, 0, 0, UIVR_W, UIVR_H, 36); ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = _ipRgba(fg, 0.35); ctx.stroke();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = fg; ctx.font = 'bold 44px Segoe UI, sans-serif';
+  let title = ip.title || 'Infopoint';
+  while (ctx.measureText(title).width > UIVR_W - 180 && title.length > 4) title = title.slice(0, -2);
+  ctx.fillText(title, 40, 74);
+  _uiVrCloseButton(ctx, () => hideUiVrPanel('infopoint'));
+  const hasImg = !!ip.img;
+  const textW = hasImg ? Math.round(UIVR_W * 0.55) - 64 : UIVR_W - 80;
+  ctx.fillStyle = _ipRgba(fg, 0.85); ctx.font = '30px Segoe UI, sans-serif';
+  const lines = _wrapLines(ctx, ip.text || '', textW).slice(0, 15);
+  let y = 134;
+  for (const ln of lines) { ctx.fillText(ln, 40, y); y += 42; }
+  _uiVrCommit();
+  if (hasImg) {
+    resolveUoSrc(ip.img).then(url => new Promise(res => {
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => res(im); im.onerror = () => res(null); im.src = url;
+    })).then(im => {
+      if (!im || _uiVr.mode !== 'infopoint' || _uiVr.ip !== ip) return;   // pannello cambiato nel frattempo
+      const bx = Math.round(UIVR_W * 0.58), bw = UIVR_W - bx - 40;
+      const bh = Math.min(UIVR_H - 170, Math.round(bw * im.height / Math.max(1, im.width)));
+      const c2 = _uiVr.ctx;
+      c2.save(); _roundRect(c2, bx, 130, bw, bh, 18); c2.clip();
+      c2.drawImage(im, bx, 130, bw, bh); c2.restore();
+      _uiVrCommit();
+    }).catch(() => {});
+  }
+  placeUiVrPanel();
+}
 function pickUiVrZone(ctrl) {
   if (!_uiVr.mesh || !_uiVr.mesh.visible) return null;
   const origin = new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld);
@@ -6060,7 +6142,8 @@ function vrUiButtons() {
       const b = src.gamepad.buttons[4];   // X su Meta Quest
       const pressed = b ? b.pressed : false;
       if (pressed && !_vrXPrev) {
-        if (_uq.quiz) closeQuiz();
+        if (_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'infopoint') hideUiVrPanel('infopoint');
+        else if (_uq.quiz) closeQuiz();
         else if (_customMenu) {   // progetto custom: X apre/chiude il menu del progetto (es. 8 fasi del porto)
           if (_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'custom') hideUiVrPanel('custom');
           else { placeUiVrPanel(); renderCustomVrPanel(); }
@@ -13386,6 +13469,16 @@ function onVRInteract(e) {
     // e se colpito fuori dai bottoni assorbe il click (non passa al mondo dietro)
     const ui = pickUiVrZone(ctrl);
     if (ui) { if (ui.zone) ui.zone.cb(); return; }
+    // Lente infopoint puntata col raggio → scheda 3D nel visore (ri-clic sul marker = chiudi)
+    const ipl = pickInfopointFromController(ctrl);
+    if (ipl) {
+      if (_uiVr.mode === 'infopoint' && _uiVr.ip === ipl && _uiVr.mesh && _uiVr.mesh.visible) hideUiVrPanel('infopoint');
+      else renderInfopointVrPanel(ipl);
+      return;
+    }
+    // Altoparlante audiopoint puntato col raggio → avvia/ferma la narrazione
+    const apm = pickAudiopointFromController(ctrl);
+    if (apm) { toggleAudiopointAudio(apm); return; }
     // Oggetti utente: frecce PDF, controlli video MP4, bolle — puntabili col raggio
     const up = pickUserObjectFromController(ctrl);
     if (up && interactUserObject(up.o, up.hit, true)) return;
