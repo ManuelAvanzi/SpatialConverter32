@@ -2110,14 +2110,12 @@ async function loadSceneConfig() {
         SCENE_CONFIG = CURRENT_PROJECT.sceneConfig || { version: 1 };
         document.title = `${CURRENT_PROJECT.name} — MetaReality`;
         { const pt = document.getElementById('proj-title'); if (pt) pt.textContent = CURRENT_PROJECT.name || ''; }   // titolo in alto a sinistra
-        // "In costruzione": in play la pagina di cortesia la vedono TUTTI, anche la
-        // redazione loggata (il Play mostra quello che vede il visitatore). L'editor
-        // (?edit) resta apribile, altrimenti non si potrebbe più lavorare al progetto.
+        // "In costruzione": la pagina di cortesia è SOLO per i visitatori (il server
+        // manda la scena esclusivamente alla redazione loggata → se siamo qui con
+        // status construction, siamo redazione: si lavora e si vede il progetto vero).
+        // Una notifica ricorda che i visitatori vedono la pagina di cortesia.
         if (!EDIT_MODE && CURRENT_PROJECT.status === 'construction') {
-          showProjectConstruction({ name: CURRENT_PROJECT.name, cover: CURRENT_PROJECT.cover || '',
-            partnerLogo: (SCENE_CONFIG.settings && SCENE_CONFIG.settings.partnerLogo) || '' });
-          CURRENT_PROJECT.assetPrefix = null;    // niente download della scena dietro la pagina
-          SCENE_CONFIG = { version: 1 };
+          setTimeout(() => showNotification('🚧 Progetto in costruzione: tu lo vedi perché sei della redazione — i visitatori vedono la pagina di cortesia'), 4500);
         }
       } else if (!EDIT_MODE && (r.status === 403 || r.status === 404)) {
         // Visitatore su progetto privato/in costruzione o link morto: schermata cortese
