@@ -11945,13 +11945,14 @@ function applyCatCollapse(container) {
 // ── Primitive bianche (Cubo/Sfera/Toroide/Cono) aggiunte dalla categoria OGGETTI ──
 // Persistite come user-object di tipo 'shape' (riusa salvataggio/caricamento esistente),
 // ma mostrate nella sezione OGGETTI insieme ai mesh GLB.
-const PRIM_LABEL = { cube: 'Cubo', sphere: 'Sfera', torus: 'Toroide', cone: 'Cono' };
-const PRIM_ICON  = { cube: SVG_CUBE, sphere: SVG_SPHERE, torus: SVG_TORUS, cone: SVG_CONE };
+const PRIM_LABEL = { cube: 'Cubo', sphere: 'Sfera', torus: 'Toroide', cone: 'Cono', plane: 'Plane' };
+const PRIM_ICON  = { cube: SVG_CUBE, sphere: SVG_SPHERE, torus: SVG_TORUS, cone: SVG_CONE, plane: SVG_FLOOR };
 function makePrimitiveMesh(shape, spec) {
   let geo, y = 0.5;
   if (shape === 'sphere')      { geo = new THREE.SphereGeometry(0.5, 32, 24); y = 0.5; }
   else if (shape === 'torus')  { geo = new THREE.TorusGeometry(0.42, 0.16, 18, 40); y = 0.42; }
   else if (shape === 'cone')   { geo = new THREE.ConeGeometry(0.5, 1, 32); y = 0.5; }
+  else if (shape === 'plane')  { geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2); y = 0.02; }   // steso a terra, poco sopra il suolo
   else                         { geo = new THREE.BoxGeometry(0.8, 0.8, 0.8); y = 0.4; }
   // colore/roughness/metalness da extra (sezione Materiale) o default bianco
   const mat = new THREE.MeshStandardMaterial({
@@ -11959,6 +11960,7 @@ function makePrimitiveMesh(shape, spec) {
     roughness: (spec && spec.roughness != null) ? spec.roughness : 0.85,
     metalness: (spec && spec.metalness != null) ? spec.metalness : 0.0,
   });
+  if (shape === 'plane') mat.side = THREE.DoubleSide;   // visibile anche da sotto
   const mesh = new THREE.Mesh(geo, mat);
   if (shape === 'torus') mesh.rotation.x = Math.PI / 2;   // toroide disteso a terra
   mesh.position.y = y;
@@ -12260,21 +12262,47 @@ function _uniqueUoName(base) {
 function openPrimitiveMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
-  const addRow = (ico, label, fn, hint) => {
+  const addRow = (ico, label, fn, hint, icoColor) => {
     const row = document.createElement('div'); row.className = 'prim-row';
-    row.innerHTML = `<span class="prim-ico">${ico}</span>${label}` + (hint ? `<span style="margin-left:auto;opacity:.45;font-size:.62rem;padding-left:8px">${hint}</span>` : '');
+    row.innerHTML = `<span class="prim-ico"${icoColor ? ` style="color:${icoColor}"` : ''}>${ico}</span>${label}` + (hint ? `<span style="margin-left:auto;opacity:.45;font-size:.62rem;padding-left:8px">${hint}</span>` : '');
     row.addEventListener('click', () => { closePrimitiveMenu(); fn(); });
     menu.appendChild(row);
+    return row;
   };
+  // Ordine voluto: Cartella (GIALLA, come in outliner) · Modello 3D · Plane · Audio · Immagine · Mesh ▸ forme
+  addRow(SVG_FOLDER, 'Cartella', addEmpty, null, '#e0b34d');
   // Modello GLB: stesso flusso del pulsante "Carica contenuti" (upload sul progetto)
   addRow(SVG_CUBE, 'Modello 3D (.glb)', () => {
     const up = document.getElementById('btn-upload-model');
     if (up && up.style.display !== 'none') up.click();
     else showNotification('Per caricare GLB apri un progetto in modalità editor');
   });
-  for (const shape of ['cube', 'sphere', 'torus', 'cone']) addRow(PRIM_ICON[shape], PRIM_LABEL[shape], () => addPrimitive(shape));
-  addRow(SVG_FOLDER, 'Cartella', addEmpty);
+  addRow(SVG_FLOOR, 'Plane', () => addPrimitive('plane'));
   addRow(SVG_SPEAKER, 'Audio…', pickAudioFile, 'file leggero');
+  addRow(SVG_IMG, 'Immagine…', () => {
+    const inp = document.getElementById('uo-in-image');
+    if (inp) inp.click(); else showNotification('Per caricare immagini apri un progetto in modalità editor');
+  }, 'JPG / PNG');
+  // "Mesh" = sottomenu a fisarmonica con le forme del catalogo
+  const meshRow = document.createElement('div'); meshRow.className = 'prim-row';
+  meshRow.innerHTML = `<span class="prim-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18L12 4l8 14z"/><path d="M8 18l4-7 4 7"/></svg></span>Mesh`
+    + `<span class="prim-chev" style="margin-left:auto;opacity:.6;display:flex;transition:transform .15s">${SVG_CHEVRON}</span>`;
+  menu.appendChild(meshRow);
+  const sub = document.createElement('div'); sub.style.display = 'none';
+  for (const shape of ['cube', 'sphere', 'torus', 'cone']) {
+    const r2 = document.createElement('div'); r2.className = 'prim-row';
+    r2.style.paddingLeft = '28px';
+    r2.innerHTML = `<span class="prim-ico">${PRIM_ICON[shape]}</span>${PRIM_LABEL[shape]}`;
+    r2.addEventListener('click', () => { closePrimitiveMenu(); addPrimitive(shape); });
+    sub.appendChild(r2);
+  }
+  menu.appendChild(sub);
+  meshRow.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = sub.style.display !== 'none';
+    sub.style.display = open ? 'none' : 'block';
+    meshRow.querySelector('.prim-chev').style.transform = open ? '' : 'rotate(90deg)';
+  });
   document.body.appendChild(menu);
   const r = anchorBtn.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
