@@ -559,6 +559,36 @@
     }
     #vr-btn:hover { background: #4a9eff; }
 
+    /* ── Pannello VR ricco dei progetti custom (port fedele da custom.html, reso via HTMLMesh) ──
+       HTMLMesh legge SOLO stili semplici: niente gradient/backdrop-filter/ombre. Fuori schermo ma con layout. */
+    #vrpanel{position:fixed;left:-3000px;top:0;width:980px;box-sizing:border-box;background:#0e1a2c;border:2px solid #244a72;border-radius:20px;padding:32px 34px;color:#e8eef5;font-family:system-ui,sans-serif}
+    #vrpanel .vrp-title{color:#4aa3ff;font-size:34px;font-weight:700;margin-bottom:6px}
+    #vrpanel .vrp-subtitle{font-size:19px;color:#8ea8c4;margin:0 0 22px}
+    #vrpanel .vrp-chips{display:flex;flex-wrap:wrap;gap:11px;margin-bottom:22px}
+    #vrpanel .vrp-chip{font-size:19px;padding:11px 17px;border-radius:14px;border:2px solid #2e5b86;background:#16304c;color:#cfe2f5;cursor:pointer}
+    #vrpanel .vrp-chip.on{background:#2b6fb0;border-color:#54a0e0;color:#fff}
+    #vrpanel .vrp-cols{display:flex;gap:32px;align-items:flex-start}
+    #vrpanel .vrp-col-l{width:560px;flex:none}
+    #vrpanel .vrp-col-r{width:320px;flex:none}
+    #vrpanel .vrp-fase-tit{font-size:25px;font-weight:700;color:#7fd4a8;margin-bottom:12px}
+    #vrpanel .vrp-fase-desc{margin-bottom:16px}
+    #vrpanel .vrp-descline{font-size:19px;line-height:1.5;color:#cdd8e6}
+    #vrpanel .vrp-figs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+    #vrpanel .vrp-fig{font-size:16px;padding:7px 13px;border-radius:12px;background:#163a2c;border:2px solid #2f7a55;color:#9fe7c2}
+    #vrpanel .vrp-dati{background:#241f12;border:2px solid #5a4a22;border-radius:12px;padding:13px 16px;margin-bottom:16px}
+    #vrpanel .vrp-datiline{font-size:16px;line-height:1.5;color:#e6cf93}
+    #vrpanel .vrp-fase-stato{font-size:17px;color:#e0c98a;margin-bottom:4px}
+    #vrpanel .vrp-rbtn{display:block;width:100%;box-sizing:border-box;padding:15px 0;font-size:19px;font-weight:600;border-radius:14px;cursor:pointer;margin-bottom:12px;border:2px solid #2e5b86;background:#16304c;color:#dfeaf6;text-align:center}
+    #vrpanel .vrp-rbtn.go{background:#1f6fd4;border-color:#54a0e0;color:#fff}
+    #vrpanel .vrp-rbtn.spawn{border-color:#5a4a22;background:#241f12;color:#e6cf93}
+    #vrpanel .vrp-seclab{font-size:16px;text-transform:uppercase;letter-spacing:.07em;color:#7f97b3;margin:4px 0 12px}
+    #vrpanel .vrp-set{margin-bottom:18px}
+    #vrpanel .vrp-lab{font-size:19px;margin-bottom:8px;display:flex;justify-content:space-between;color:#dfeaf6}
+    #vrpanel .vrp-lab b{color:#4aa3ff;font-variant-numeric:tabular-nums}
+    #vrpanel input[type=range]{width:100%;height:36px;accent-color:#4aa3ff}
+    #vrpanel input[type=checkbox]{width:32px;height:32px;accent-color:#4aa3ff}
+    #vrpanel .vrp-sep{height:2px;background:#244a72;margin:18px 0}
+
     /* Toolbar in alto al centro */
     /* Barra superiore piena (stile Unity), a tutta larghezza */
     #toolbar {
@@ -1591,6 +1621,12 @@
   Click su 🖐 · Interagisci
 </div>
 <button id="vr-btn">🥽 Entra in VR</button>
+
+<!-- Pannello VR ricco dei progetti custom: fuori schermo, reso in 3D via HTMLMesh (vedi buildCustomVrPanel) -->
+<div id="vrpanel">
+  <div class="vrp-title">Impostazioni</div>
+  <div id="vrp-settings"></div>
+</div>
 <div id="cam-hud">X 0.00 &nbsp; Y 0.00 &nbsp; Z 0.00</div>
 
 <!-- Joystick movimento (mobile/touch) -->
@@ -1867,6 +1903,8 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
+import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -6022,143 +6060,193 @@ function renderQuizVrPanel() {
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   _uiVrCommit();
 }
-// Menu del progetto CUSTOM in 3D (ctx.ui.setMenu): titolo, pulsanti (es. le 8 fasi del porto),
-// corpo dinamico, controlli play/velocità, azioni/teletrasporti. Stessa meccanica zone+raggio del
-// resto del sistema _uiVr → il grilletto (onVRInteract→pickUiVrZone) attiva i callback dello spec.
+// ── Menu del progetto CUSTOM in VR: pannello RICCO stile HUD (port fedele da custom.html) ──
+// HTMLMesh mostra il VERO <div id="vrpanel"> (chip fasi, testi, slider) come superficie 3D;
+// InteractiveGroup inoltra il raggio dei controller (e il mouse) agli elementi DOM → click e
+// SLIDER funzionano in VR come sul desktop. Contenuto dallo spec ctx.ui.setMenu (_customMenu):
+// titolo/sottotitolo, chip fasi, corpo (titolo/descr/figure/dati/stato), Pausa/Ricomincia,
+// Punto di partenza, azioni (teletrasporti), Velocità, Impostazioni (Qualità + settings manifest).
 // Lo spec è di un bundle di terze parti: ogni callback è protetto da try/catch.
-function renderCustomVrPanel() {
-  const spec = _customMenu; if (!spec) return;
-  ensureUiVrPanel();
-  const ctx = _uiVr.ctx;
-  _uiVr.mode = 'custom'; _uiVr.zones = [];
-  _uiVrBg(ctx);
+const QUALITY_LABELS = { 1: 'Basso', 2: 'Medio', 3: 'Alto' };
+let QUALITY = 2;
+function applyQuality() {
+  const q = QUALITY;
+  const prMax = q <= 1 ? 1 : (q === 2 ? 1.5 : 2);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, prMax));
+  if (!renderer.xr.isPresenting) renderer.setSize(innerWidth, innerHeight);   // riapplica il pixel ratio sul drawing buffer
+  try { renderer.xr.setFramebufferScaleFactor(q <= 1 ? 0.8 : (q === 2 ? 1.0 : 1.25)); } catch {}   // vale dalla prossima sessione XR
+  try { localStorage.setItem('sc32-quality' + _KP, String(q)); } catch {}
+}
+const _cvr = { group: null, mesh: null, open: false, controllers: [] };
+// HTMLMesh NON manda a capo il testo (ogni nodo su una riga sola): spezziamo noi i paragrafi
+// in <div> a misura di colonna, misurando la larghezza col canvas (port di vrWrap)
+const _cvrMeas = document.createElement('canvas').getContext('2d');
+function _cvrWrap(parent, text, lineClass, maxW, font) {
+  _cvrMeas.font = font;
+  const words = String(text || '').split(/\s+/).filter(Boolean); let line = '';
+  const push = t => { const d = document.createElement('div'); d.className = lineClass; d.textContent = t; parent.appendChild(d); };
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (_cvrMeas.measureText(test).width > maxW && line) { push(line); line = w; } else line = test;
+  }
+  if (line) push(line);
+}
+function customGoToSpawn() {   // torna all'entrata del progetto custom (customSpawn salvato → entrata del bundle)
+  if (!_customCtx) return;
+  const cs = SCENE_CONFIG.customSpawn;
+  const ent = _customApi && Array.isArray(_customApi.entrances) && _customApi.entrances[0];
+  if (cs && cs.pos) _customCtx.player.teleport(cs.pos, cs.yaw);
+  else if (ent && ent.position) _customCtx.player.teleport(ent.position, ent.yaw);
+}
+function buildCustomVrPanel() {
+  const M = _customMenu;
+  const tt = document.querySelector('#vrpanel .vrp-title'); if (tt) tt.textContent = (M && M.title) ? M.title : 'Impostazioni';
+  const box = document.getElementById('vrp-settings'); box.innerHTML = '';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const COL_L = 560;                                              // larghezza colonna SX (testi) → spezza descrizione e dati
+  const FONT = px => px + 'px system-ui, "Segoe UI", sans-serif';
   const safe = (fn, d) => { try { return fn ? fn() : d; } catch { return d; } };
-
-  // — Header: titolo + sottotitolo + chiudi
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 38px Segoe UI, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  let title = spec.title || 'Menu';
-  while (ctx.measureText(title).width > UIVR_W - 180 && title.length > 4) title = title.slice(0, -2);
-  ctx.fillText(title, 36, 58);
-  if (spec.subtitle) {
-    ctx.fillStyle = '#8ea0b8'; ctx.font = '20px Segoe UI, sans-serif';
-    let sub = spec.subtitle;
-    while (ctx.measureText(sub).width > UIVR_W - 180 && sub.length > 4) sub = sub.slice(0, -2);
-    ctx.fillText(sub, 36, 88);
-  }
-  _uiVrCloseButton(ctx, () => hideUiVrPanel('custom'));
-
-  const colX = 36, colW = 470;                          // colonna SX: pulsanti + controlli
-  const rcolX = 540, rcolW = UIVR_W - rcolX - 36;       // colonna DX: corpo dinamico
-  let y = 124;
-
-  // — Pulsanti (es. fasi) in griglia 2 colonne; evidenzia l'attivo (spec.active())
-  if (Array.isArray(spec.buttons) && spec.buttons.length) {
-    const active = safe(spec.active, -1);
-    const cols = 2, bgap = 12, bw = (colW - bgap) / cols, bh = 50;
-    spec.buttons.forEach((b, i) => {
-      const cx = colX + (i % cols) * (bw + bgap);
-      const cy = y + Math.floor(i / cols) * (bh + bgap);
-      const on = i === active;
-      ctx.fillStyle = on ? 'rgba(74,158,255,0.30)' : 'rgba(255,255,255,0.06)';
-      _roundRect(ctx, cx, cy, bw, bh, 12); ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = on ? 'rgba(74,158,255,0.7)' : 'rgba(255,255,255,0.14)'; ctx.stroke();
-      ctx.fillStyle = on ? '#cfe6ff' : '#e8edf5'; ctx.font = (on ? 'bold ' : '') + '21px Segoe UI, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      let lab = b.label || ('#' + (i + 1));
-      while (ctx.measureText(lab).width > bw - 18 && lab.length > 3) lab = lab.slice(0, -2);
-      ctx.fillText(lab, cx + bw / 2, cy + bh / 2);
-      _uiVr.zones.push({ x: cx, y: cy, w: bw, h: bh, cb: () => { try { b.onSelect && b.onSelect(); } catch {} } });
+  // — intestazione + chip delle fasi a tutta larghezza —
+  if (M && M.subtitle) box.appendChild(el('div', 'vrp-subtitle', M.subtitle));
+  if (M && Array.isArray(M.buttons) && M.buttons.length) {
+    const activeIdx = safe(M.active, -1);
+    const grid = el('div', 'vrp-chips');
+    M.buttons.forEach((b, i) => {
+      const c = el('button', 'vrp-chip' + (i === activeIdx ? ' on' : ''), b.label || ('#' + (i + 1)));
+      c.addEventListener('click', () => { try { b.onSelect && b.onSelect(); } catch (e) { console.error(e); } refreshCustomVrMesh(); });
+      grid.appendChild(c);
     });
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    y += Math.ceil(spec.buttons.length / cols) * (bh + bgap) + 10;
+    box.appendChild(grid);
   }
-
-  // — Controlli: play/pausa, ricomincia, velocità (−/valore/+, niente slider su canvas)
-  if (spec.controls) {
-    const c = spec.controls, playing = safe(c.playing, false), bh = 54;
-    let bx = colX;
-    const ctlBtn = (label, w, cb, accent) => {
-      ctx.fillStyle = accent ? 'rgba(74,158,255,0.22)' : 'rgba(255,255,255,0.08)';
-      _roundRect(ctx, bx, y, w, bh, 12); ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = accent ? 'rgba(74,158,255,0.6)' : 'rgba(255,255,255,0.18)'; ctx.stroke();
-      ctx.fillStyle = '#e8edf5'; ctx.font = 'bold 21px Segoe UI, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, bx + w / 2, y + bh / 2);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      _uiVr.zones.push({ x: bx, y, w, h: bh, cb }); bx += w + 12;
-    };
-    if (c.onToggle) ctlBtn(playing ? '⏸ Pausa' : '▶ Riprendi', 156, () => { try { c.onToggle(); } catch {} }, true);
-    if (c.onRestart) ctlBtn('↻ Ricomincia', 170, () => { try { c.onRestart(); } catch {} });
-    y += bh + 14;
-    if (c.speed && c.speed.get) {
-      const sp = safe(c.speed.get, 1), step = c.speed.step || 0.1, mn = c.speed.min != null ? c.speed.min : 0, mx = c.speed.max != null ? c.speed.max : 3;
-      const setSp = v => { try { c.speed.onChange(Math.max(mn, Math.min(mx, +v.toFixed(2)))); } catch {} };
-      ctx.fillStyle = '#8ea0b8'; ctx.font = '20px Segoe UI, sans-serif'; ctx.fillText('Velocità', colX, y + 34);
-      const stepBtn = (label, sx, d) => {
-        ctx.fillStyle = 'rgba(255,255,255,0.08)'; _roundRect(ctx, sx, y, 50, 50, 12); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 30px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(label, sx + 25, y + 26); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-        _uiVr.zones.push({ x: sx, y, w: 50, h: 50, cb: () => setSp(sp + d) });
-      };
-      stepBtn('−', colX + 150, -step);
-      ctx.fillStyle = '#cfe6ff'; ctx.font = 'bold 26px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(sp.toFixed(1) + '×', colX + 250, y + 25); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      stepBtn('+', colX + 300, step);
-      y += 60;
-    }
+  // — corpo a due colonne: SX testo della fase · DX controlli + impostazioni —
+  const cols = el('div', 'vrp-cols'); const L = el('div', 'vrp-col-l'), R = el('div', 'vrp-col-r'); cols.append(L, R); box.appendChild(cols);
+  if (M && M.body) {
+    const d = safe(M.body, {}) || {};
+    if (d.titolo) L.appendChild(el('div', 'vrp-fase-tit', d.titolo));
+    if (d.descr) { const w = el('div', 'vrp-fase-desc'); _cvrWrap(w, d.descr, 'vrp-descline', COL_L * 0.96, FONT(19)); L.appendChild(w); }
+    if (Array.isArray(d.figure) && d.figure.length) { const f = el('div', 'vrp-figs'); d.figure.forEach(x => f.appendChild(el('span', 'vrp-fig', x))); L.appendChild(f); }
+    if (d.dati) { const dd = el('div', 'vrp-dati'); _cvrWrap(dd, d.dati, 'vrp-datiline', (COL_L - 40) * 0.96, FONT(16)); L.appendChild(dd); }
+    if (d.stato) L.appendChild(el('div', 'vrp-fase-stato', d.stato));
   }
-
-  // — Corpo dinamico (colonna DX): titolo, descrizione, figure/dati (chip), stato
-  if (spec.body) {
-    const body = safe(spec.body, {}) || {};
-    let by = 124;
-    if (body.titolo) {
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 27px Segoe UI, sans-serif';
-      for (const ln of _wrapLines(ctx, body.titolo, rcolW)) { ctx.fillText(ln, rcolX, by); by += 33; } by += 6;
-    }
-    if (body.descr) {
-      ctx.fillStyle = '#cdd8e6'; ctx.font = '21px Segoe UI, sans-serif';
-      for (const ln of _wrapLines(ctx, body.descr, rcolW).slice(0, 8)) { ctx.fillText(ln, rcolX, by); by += 28; } by += 8;
-    }
-    const chips = (arr, bg, fg) => {
-      if (!Array.isArray(arr) || !arr.length) return;
-      let cx = rcolX; ctx.font = '19px Segoe UI, sans-serif';
-      for (const t of arr.map(String)) {
-        const w = ctx.measureText(t).width + 24;
-        if (cx + w > rcolX + rcolW) { cx = rcolX; by += 38; }
-        ctx.fillStyle = bg; _roundRect(ctx, cx, by, w, 30, 8); ctx.fill();
-        ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.fillText(t, cx + 12, by + 16); ctx.textBaseline = 'alphabetic';
-        cx += w + 8;
-      }
-      by += 44;
-    };
-    chips(body.figure, 'rgba(74,158,255,0.18)', '#cfe6ff');
-    chips(body.dati, 'rgba(120,200,120,0.16)', '#cfeacf');
-    if (body.stato) {
-      ctx.fillStyle = '#9fb0c4'; ctx.font = 'italic 20px Segoe UI, sans-serif';
-      for (const ln of _wrapLines(ctx, body.stato, rcolW)) { ctx.fillText(ln, rcolX, by); by += 26; }
-    }
+  const C = M ? M.controls : null;
+  if (C && C.onToggle) {
+    const playing = !!safe(C.playing, true);
+    const pb = el('button', 'vrp-rbtn' + (playing ? '' : ' go'), playing ? '⏸ Pausa' : '▶ Riprendi');
+    pb.addEventListener('click', () => { try { C.onToggle(); } catch (e) { console.error(e); } refreshCustomVrMesh(); }); R.appendChild(pb);
   }
-
-  // — Azioni (es. teletrasporti panoramici) in fondo, su una riga
-  if (Array.isArray(spec.actions) && spec.actions.length) {
-    const bh = 52, agap = 12, n = spec.actions.length, aw = (UIVR_W - 72 - agap * (n - 1)) / n;
-    let ax = 36; const ay = UIVR_H - bh - 22;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    spec.actions.forEach(a => {
-      ctx.fillStyle = 'rgba(180,140,255,0.18)'; _roundRect(ctx, ax, ay, aw, bh, 12); ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(180,140,255,0.5)'; ctx.stroke();
-      ctx.fillStyle = '#e3d2ff'; ctx.font = 'bold 20px Segoe UI, sans-serif';
-      let lab = a.label || 'Vai';
-      while (ctx.measureText(lab).width > aw - 18 && lab.length > 3) lab = lab.slice(0, -2);
-      ctx.fillText(lab, ax + aw / 2, ay + bh / 2);
-      _uiVr.zones.push({ x: ax, y: ay, w: aw, h: bh, cb: () => { try { a.onSelect && a.onSelect(); } catch {} } });
-      ax += aw + agap;
+  if (C && C.onRestart) {
+    const rb = el('button', 'vrp-rbtn', '↺ Ricomincia');
+    rb.addEventListener('click', () => { try { C.onRestart(); } catch (e) { console.error(e); } refreshCustomVrMesh(); }); R.appendChild(rb);
+  }
+  { const sp = el('button', 'vrp-rbtn spawn', '↩ Punto di partenza');   // pulsante di piattaforma: torna all'entrata
+    sp.addEventListener('click', () => { customGoToSpawn(); closeCustomVrMenu(); }); R.appendChild(sp); }
+  if (M && Array.isArray(M.actions)) {
+    M.actions.forEach(a => {   // pulsanti di navigazione del progetto (es. Faro/Banchina) → ctx.player.teleport
+      const ab = el('button', 'vrp-rbtn go', a.label || 'Vai');
+      ab.addEventListener('click', () => { try { a.onSelect && a.onSelect(); } catch (e) { console.error(e); } closeCustomVrMenu(); }); R.appendChild(ab);
     });
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
-
-  _uiVrCommit();
+  if (C && C.speed && C.speed.get) {
+    const sv = safe(C.speed.get, 1);
+    const row = el('div', 'vrp-set');
+    row.innerHTML = `<div class="vrp-lab"><span>Velocità</span> <b>${sv}×</b></div><input type="range" min="${C.speed.min ?? 0.2}" max="${C.speed.max ?? 3}" step="${C.speed.step ?? 0.1}" value="${sv}">`;
+    const inp = row.querySelector('input'), b = row.querySelector('b');
+    inp.addEventListener('input', () => { const n = parseFloat(inp.value); b.textContent = n + '×'; try { C.speed.onChange(n); } catch {} });
+    inp.addEventListener('change', () => refreshCustomVrMesh());
+    R.appendChild(row);
+  }
+  R.appendChild(el('div', 'vrp-sep'));
+  R.appendChild(el('div', 'vrp-seclab', 'Impostazioni'));
+  { const row = el('div', 'vrp-set');
+    row.innerHTML = `<div class="vrp-lab"><span>Qualità grafica</span> <b>${QUALITY_LABELS[QUALITY]}</b></div><input type="range" min="1" max="3" step="1" value="${QUALITY}">`;
+    const inp = row.querySelector('input'), b = row.querySelector('b');
+    inp.addEventListener('input', () => { QUALITY = parseInt(inp.value, 10); b.textContent = QUALITY_LABELS[QUALITY]; applyQuality(); });
+    inp.addEventListener('change', () => refreshCustomVrMesh());
+    R.appendChild(row); }
+  const sets = (_customSource && _customSource.manifest && _customSource.manifest.settings) || [];
+  sets.forEach(s => {
+    if (!s || !s.key) return;
+    const val = _customCtx ? _customCtx.settings[s.key] : undefined;
+    const row = el('div', 'vrp-set');
+    const applySet = v => setCustomParam(s.key, v);   // stesso percorso del pannello desktop: persiste in SCENE_CONFIG.customSettings + rebuild debounced
+    if (s.type === 'int' || s.type === 'float') {
+      const step = s.type === 'int' ? 1 : 0.1;
+      row.innerHTML = `<div class="vrp-lab"><span>${s.label || s.key}</span> <b>${val}</b></div><input type="range" min="${s.min ?? 0}" max="${s.max ?? 100}" step="${step}" value="${val}">`;
+      const inp = row.querySelector('input'), b = row.querySelector('b');
+      inp.addEventListener('input', () => { const n = s.type === 'int' ? parseInt(inp.value, 10) : parseFloat(inp.value); b.textContent = n; applySet(n); });
+      inp.addEventListener('change', () => refreshCustomVrMesh());
+    } else if (s.type === 'bool') {
+      row.innerHTML = `<label class="vrp-lab"><span>${s.label || s.key}</span> <input type="checkbox" ${val ? 'checked' : ''}></label>`;
+      row.querySelector('input').addEventListener('change', e => { applySet(e.target.checked); refreshCustomVrMesh(); });
+    } else return;
+    R.appendChild(row);
+  });
+}
+function ensureCustomVrGroup() {
+  if (_cvr.group) return _cvr.group;
+  _cvr.group = new InteractiveGroup();
+  _cvr.group.listenToPointerEvents(renderer, camera);
+  for (const c of _cvr.controllers) _cvr.group.listenToXRControllerEvents(c);
+  scene.add(_cvr.group);
+  return _cvr.group;
+}
+// (ri)crea l'HTMLMesh dal pannello → cattura i valori correnti del DOM
+function ensureCustomVrMesh() {
+  buildCustomVrPanel();
+  ensureCustomVrGroup();
+  if (_cvr.mesh) { _cvr.group.remove(_cvr.mesh); try { _cvr.mesh.material.map.dispose(); _cvr.mesh.material.dispose(); _cvr.mesh.geometry.dispose(); } catch {} _cvr.mesh = null; }
+  _cvr.mesh = new HTMLMesh(document.getElementById('vrpanel'));
+  _cvr.mesh.scale.setScalar(1.2);                                 // pannello 980px ≈ 1.18 m: ben leggibile nel FOV
+  _cvr.group.add(_cvr.mesh);
+  return _cvr.mesh;
+}
+function refreshCustomVrMesh() { if (_cvr.open) ensureCustomVrMesh(); }
+const _cvrPos = new THREE.Vector3(), _cvrDir = new THREE.Vector3();
+function openCustomVrMenu() {
+  if (!_customApi && !_customMenu) return;
+  const m = ensureCustomVrMesh();
+  camera.getWorldPosition(_cvrPos); camera.getWorldDirection(_cvrDir);
+  _cvrDir.y = 0; if (_cvrDir.lengthSq() < 1e-4) _cvrDir.set(0, 0, -1); _cvrDir.normalize();
+  _cvr.group.position.copy(_cvrPos).addScaledVector(_cvrDir, 1.4);   // ~1.4 m davanti alla testa, all'altezza degli occhi
+  _cvr.group.position.y = _cvrPos.y;
+  _cvr.group.lookAt(_cvrPos.x, _cvr.group.position.y, _cvrPos.z);
+  m.visible = true; _cvr.open = true; _cvr.group.updateMatrixWorld(true);
+}
+function closeCustomVrMenu() {   // rimuove la mesh (niente pannello "invisibile" che cattura click)
+  if (_cvr.mesh && _cvr.group) { _cvr.group.remove(_cvr.mesh); try { _cvr.mesh.material.map.dispose(); _cvr.mesh.material.dispose(); _cvr.mesh.geometry.dispose(); } catch {} }
+  _cvr.mesh = null; _cvr.open = false;
+}
+function customVrMenuOpen() { return !!(_cvr.open && _cvr.mesh); }
+// il grilletto sul pannello NON deve passare al mondo dietro: il click lo gestisce InteractiveGroup
+const _cvrRay = new THREE.Raycaster();
+function customVrPanelHit(ctrl) {
+  if (!customVrMenuOpen()) return false;
+  const origin = new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld);
+  const dir = ctrl.getWorldDirection(new THREE.Vector3()).negate();
+  _cvrRay.set(origin, dir); _cvrRay.near = 0; _cvrRay.far = 8;
+  const hit = _cvrRay.intersectObject(_cvr.mesh, false);
+  _cvrRay.far = Infinity;
+  return hit.length > 0;
+}
+// Contenuto del pannello tenuto AGGIORNATO mentre la simulazione avanza: ~3 volte/s calcola una
+// firma dei valori dinamici dello spec (fase attiva, corpo, pausa, velocità) e ricrea l'HTMLMesh
+// SOLO se è cambiato qualcosa (il redraw per-frame del vecchio pannello canvas non esiste più).
+let _cvrSig = '', _cvrSigT = 0;
+function pollCustomVrPanel() {
+  if (!_cvr.open || !_customMenu) return;
+  const now = performance.now(); if (now - _cvrSigT < 350) return;
+  _cvrSigT = now;
+  const M = _customMenu, safe = (fn, d) => { try { return fn ? fn() : d; } catch { return d; } };
+  let sig = '';
+  try {
+    sig = JSON.stringify([
+      safe(M.active, -1),
+      M.body ? safe(M.body, null) : null,
+      M.controls && M.controls.playing ? !!safe(M.controls.playing, true) : null,
+      // NB: niente velocità nella firma — un rebuild a metà trascinamento dello slider romperebbe il drag
+    ]);
+  } catch {}
+  if (sig !== _cvrSig) { _cvrSig = sig; refreshCustomVrMesh(); }
 }
 // ctx.input.onButton: i bundle custom registrano callback sui tasti del controller VR.
 // Mappa nome→(mano, indice gamepad) su tasti LIBERI (X/Y sx=toggle menu, A dx=salto sono già usati;
@@ -6246,9 +6334,9 @@ function vrUiButtons() {
       if (pressed && !_vrXPrev) {
         if (_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'infopoint') hideUiVrPanel('infopoint');
         else if (_uq.quiz) closeQuiz();
-        else if (_customMenu) {   // progetto custom: X apre/chiude il menu del progetto (es. 8 fasi del porto)
-          if (_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'custom') hideUiVrPanel('custom');
-          else { placeUiVrPanel(); renderCustomVrPanel(); }
+        else if (_customApi || _customMenu) {   // progetto custom: X/Y apre/chiude il pannello ricco del progetto
+          if (customVrMenuOpen()) closeCustomVrMenu();
+          else openCustomVrMenu();
         }
         else if (_levels.length) openLevelsPanel(!(_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'levels'));
       }
@@ -6260,7 +6348,7 @@ function vrUiButtons() {
 // Rientro in XR con quiz/pannello già aperti dal desktop: ripristina il pannello 3D
 function restoreUiVrPanel() {
   if (_uq.quiz) { placeUiVrPanel(); renderQuizVrPanel(); }
-  else if (_customMenu) { placeUiVrPanel(); renderCustomVrPanel(); }   // progetto custom: mostra il menu del progetto all'ingresso in VR
+  else if (_customApi || _customMenu) openCustomVrMenu();   // progetto custom: pannello ricco del progetto all'ingresso in VR
   else {
     const p = document.getElementById('levels-panel');
     if (p && p.classList.contains('open')) { placeUiVrPanel(); renderLevelsVrPanel(); }
@@ -8430,6 +8518,9 @@ async function setupVR() {
     if (renderer.xr.isPresenting) {
       await renderer.xr.getSession()?.end();
     } else {
+      // In visore SEMPRE prima persona: la vista aerea (anche se è la visuale di default
+      // del progetto) non ha senso in XR e porterebbe il rig in cielo.
+      if (cameraMode === 'overhead') toggleOverhead();
       const session = await navigator.xr.requestSession('immersive-vr', {
         optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
       });
@@ -8444,6 +8535,7 @@ async function setupVR() {
       session.addEventListener('end', () => {
         vrBtn.textContent = '🥽 Entra in VR';
         hideUiVrPanel();   // il DOM (rimasto in sync) riprende il testimone fuori dal visore
+        closeCustomVrMenu();   // pannello ricco del progetto custom: via anche lui
         // riprendi la modalità FPS dove era il rig
         camera.position.set(playerRig.position.x, playerRig.position.y + PLAYER_HEIGHT, playerRig.position.z);
         cameraYaw = playerRig.rotation.y;
@@ -8466,6 +8558,9 @@ async function setupVR() {
     // Pannello quest 3D agganciato al controller sinistro (accesso alla lista in VR)
     controller.addEventListener('connected', e => { if (e.data && e.data.handedness === 'left') attachQuestVrPanel(controller); });
     playerRig.add(controller);
+    // pannello ricco dei progetti custom: il raggio del controller clicca il DOM via InteractiveGroup
+    _cvr.controllers.push(controller);
+    if (_cvr.group) _cvr.group.listenToXRControllerEvents(controller);
 
     const controllerGrip = renderer.xr.getControllerGrip(i);
     controllerGrip.add(controllerFactory.createControllerModel(controllerGrip));
@@ -8697,9 +8792,26 @@ function makeCustomCtx(resolve, base, manifest) {
     player: {
       teleport: (pos, yaw) => {
         const p = Array.isArray(pos) ? { x: pos[0], y: pos[1], z: pos[2] } : pos;
-        camera.position.set(p.x, p.y + PLAYER_HEIGHT, p.z);
-        if (yaw != null) { cameraYaw = yaw; cameraPitch = 0; camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = 0; }
-        velocityY = 0; isOnGround = true; _fallStartT = 0;
+        if (renderer.xr.isPresenting) {
+          // in VISORE la camera è la testa: si muove il RIG — prima ruota attorno alla testa, poi porta la testa sul punto
+          const head = camera.getWorldPosition(new THREE.Vector3());
+          if (yaw != null) {
+            const e = new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()), 'YXZ');
+            playerRig.rotation.y += (yaw - e.y);
+            playerRig.updateMatrixWorld(true);
+            const after = camera.getWorldPosition(new THREE.Vector3());
+            playerRig.position.add(head.clone().sub(after));
+            camera.getWorldPosition(head);
+          }
+          playerRig.position.x += p.x - head.x;
+          playerRig.position.z += p.z - head.z;
+          playerRig.position.y = p.y;
+          vrFloorY = p.y; velocityY = 0; isOnGround = true; jumpCount = 0;
+        } else {
+          camera.position.set(p.x, p.y + PLAYER_HEIGHT, p.z);
+          if (yaw != null) { cameraYaw = yaw; cameraPitch = 0; camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = 0; }
+          velocityY = 0; isOnGround = true; _fallStartT = 0;
+        }
       }
     },
     input: { onButton: (button, cb) => {                                        // tasti del controller VR (vedi _CUSTOM_BTN_MAP)
@@ -8709,7 +8821,7 @@ function makeCustomCtx(resolve, base, manifest) {
     } },
     get editing() { return !!EDIT_MODE && !_previewMode; },
     settings: Object.assign(_defs, SCENE_CONFIG.customSettings || {}),         // default + override salvati
-    ui: { setMenu: spec => { _customMenu = spec || null; if (renderer.xr.isPresenting && _uiVr.mode === 'custom' && _uiVr.mesh && _uiVr.mesh.visible) { try { renderCustomVrPanel(); } catch {} } } },   // menu VR del progetto: reso da renderCustomVrPanel (sistema _uiVr)
+    ui: { setMenu: spec => { _customMenu = spec || null; if (renderer.xr.isPresenting && _cvr.open) { try { refreshCustomVrMesh(); } catch {} } } },   // menu VR ricco del progetto (pannello HTMLMesh, vedi buildCustomVrPanel)
     events: (() => { const h = {}; return { on(e, cb) { (h[e] || (h[e] = [])).push(cb); }, emit(e, d) { (h[e] || []).forEach(cb => { try { cb(d); } catch {} }); } }; })(),
     log: (...a) => console.log('[custom]', ...a)
   };
@@ -8726,6 +8838,7 @@ function _hideLoaderSoon() {
 // Vale sia per il server/?dev (URL) sia per uno .zip caricato lato client (blob URL).
 async function runCustomBundle(src) {
   setProgress(15, 'Avvio progetto…');
+  const _wasVrPanelOpen = customVrMenuOpen();   // rebuild da settings in VR: il pannello riappare a fine ricarica
   _customSource = src;   // per il rebuild quando cambia un parametro
   // se c'era già un custom attivo (ricarico un altro zip): smonta il precedente
   if (_customApi) {
@@ -8736,7 +8849,7 @@ async function runCustomBundle(src) {
     _customApi = null; _customErrLogged = false;
     // reset menu VR + callback tasti del vecchio bundle (il nuovo createScene li ri-registra se vuole)
     _customMenu = null; _customButtons = {};
-    try { hideUiVrPanel('custom'); } catch {}
+    try { closeCustomVrMenu(); } catch {}
   }
   _customCtx = makeCustomCtx(src.resolve, src.base || '', src.manifest);
   let api;
@@ -8764,6 +8877,11 @@ async function runCustomBundle(src) {
   else if (ent && ent.position) _customCtx.player.teleport(ent.position, ent.yaw);
 
   renderCustomParams(src.manifest);   // pannello dei parametri regolabili (settings del manifest)
+  // qualità grafica salvata: la scelta LOCALE dell'utente vince; sceneConfig (era custom.html) fa da default alla prima visita
+  { let lq = 0; try { lq = parseInt(localStorage.getItem('sc32-quality' + _KP) || 0, 10); } catch {}
+    const q = (lq >= 1 && lq <= 3) ? lq : (parseInt(SCENE_CONFIG.customQuality, 10) || 0);
+    if (q >= 1 && q <= 3 && q !== QUALITY) { QUALITY = q; applyQuality(); } }
+  if (_wasVrPanelOpen && renderer.xr.isPresenting) { try { openCustomVrMenu(); } catch {} }
   setProgress(100, 'Pronto');
   return true;
 }
@@ -13593,6 +13711,8 @@ function onInteract() {
 function onVRInteract(e) {
   const ctrl = e && e.target;
   if (ctrl && ctrl.isObject3D) {
+    // Pannello ricco del progetto custom: se il raggio lo colpisce, il click lo gestisce InteractiveGroup
+    if (customVrPanelHit(ctrl)) return;
     // Il pannello UI 3D (Simulazioni/quiz) è davanti a te: ha priorità su tutto,
     // e se colpito fuori dai bottoni assorbe il click (non passa al mondo dietro)
     const ui = pickUiVrZone(ctrl);
@@ -13959,9 +14079,9 @@ function animate(timestamp, frame) {
   // Locomozione VR (rig: stick sx muovi, stick dx snap-turn, A salta, grip teleport)
   if (renderer.xr.isPresenting) {
     vrLocomotion(delta); updateVrTeleportArc();
-    vrUiButtons();   // X (sx) = apri/chiudi pannello (Simulazioni o menu del progetto custom)
+    vrUiButtons();   // X/Y (sx) = apri/chiudi pannello (Simulazioni o menu del progetto custom)
     pollCustomButtons();   // tasti controller → ctx.input.onButton (progetti custom)
-    if (_uiVr.mode === 'custom' && _uiVr.mesh && _uiVr.mesh.visible) renderCustomVrPanel();   // corpo dinamico (fase/stato/velocità): ridisegna ogni frame
+    pollCustomVrPanel();   // pannello custom aperto: contenuto al passo con la simulazione
     if (_uiVrRestoreFrames > 0 && --_uiVrRestoreFrames === 0) restoreUiVrPanel();
   }
 
