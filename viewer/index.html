@@ -11979,6 +11979,9 @@ function applySceneConfig(cfg) {
     const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
     if (ia) { if (sd.enabled === false) ia.enabled = false; if (Array.isArray(sd.actions)) ia.actions = sd.actions; if (sd.uiName) ia.uiName = sd.uiName; ia.on = ia.enabled !== false; if (typeof applyIaRuntimeVisibility === 'function') applyIaRuntimeVisibility(ia); }
   }
+  // 10-bis) infopoint (etichette descrittive): prima l'import li ignorava e al Salva andavano persi
+  for (const d of (cfg.infopoints || [])) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
+  if (cfg.infopoints && cfg.infopoints.length && typeof saveInfopoints === 'function') saveInfopoints();
   // 11) settings (floor/grid esistono solo nella scena vuota)
   const s = cfg.settings || {};
   if (s.floorRemoved && _sceneFloor) deleteFloor();
