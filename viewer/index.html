@@ -6161,7 +6161,8 @@ function renderCustomVrPanel() {
   _uiVrCommit();
 }
 // ctx.input.onButton: i bundle custom registrano callback sui tasti del controller VR.
-// Mappa nome→(mano, indice gamepad) su tasti LIBERI (X sx=toggle menu, A dx=salto sono già usati).
+// Mappa nome→(mano, indice gamepad) su tasti LIBERI (X/Y sx=toggle menu, A dx=salto sono già usati;
+// Y resta toggle solo finché il bundle NON registra 'primary' — vedi vrUiButtons).
 const _CUSTOM_BTN_MAP = { menu: ['right', 5], primary: ['left', 5], secondary: ['right', 4] };
 const _customBtnPrev = {};
 function pollCustomButtons() {
@@ -6230,14 +6231,18 @@ function pickUiVrZone(ctrl) {
   const z = _uiVr.zones.find(z => px >= z.x && px <= z.x + z.w && py >= z.y && py <= z.y + z.h);
   return { zone: z || null };
 }
-// Tasto X (controller sinistro): apre/chiude il pannello Simulazioni nel visore
+// Tasti X e Y (controller sinistro): aprono/chiudono il pannello Simulazioni/menu nel visore.
+// Y è anche il tasto 'primary' dei bundle custom (_CUSTOM_BTN_MAP): fa da toggle SOLO se il
+// bundle non lo ha registrato, così un progetto che usa 'primary' non riceve doppi effetti.
 let _vrXPrev = false;
 function vrUiButtons() {
   const session = renderer.xr.getSession(); if (!session) return;
   for (const src of session.inputSources) {
     if (src.handedness === 'left' && src.gamepad) {
-      const b = src.gamepad.buttons[4];   // X su Meta Quest
-      const pressed = b ? b.pressed : false;
+      const b = src.gamepad.buttons[4];    // X su Meta Quest
+      const bY = src.gamepad.buttons[5];   // Y su Meta Quest
+      const yLibero = !(_customButtons && _customButtons.primary && _customButtons.primary.length);
+      const pressed = !!(b && b.pressed) || (yLibero && !!(bY && bY.pressed));
       if (pressed && !_vrXPrev) {
         if (_uiVr.mesh && _uiVr.mesh.visible && _uiVr.mode === 'infopoint') hideUiVrPanel('infopoint');
         else if (_uq.quiz) closeQuiz();
