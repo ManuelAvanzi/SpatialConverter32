@@ -6379,6 +6379,7 @@ async function uoIdbDel(key) { try { const db = await uoIdb(); db.transaction('f
 function serializeUserObjects(ownOnly) {
   return userObjects.filter(o => (ownOnly ? o.own : !o.own) && o.type !== '_dead')
     .map(o => ({ id: o.id, type: o.type, name: o.name, src: o.src, locked: !!o.locked, extra: o.extra || {},
+      ...(o._pv === 2 ? { pv: 2 } : {}),   // perno al centro: la pos salvata è il CENTRO della geometria
       pos: o.group ? o.group.position.toArray() : [0, 0, 0],
       rot: o.group ? [o.group.rotation.x, o.group.rotation.y, o.group.rotation.z] : [0, 0, 0],
       scale: o.group ? o.group.scale.toArray() : [1, 1, 1] }));
@@ -6474,6 +6475,34 @@ function uoSpawnPose() {
   return { pos: p.toArray(), rot: [0, Math.atan2(head.x - p.x, head.z - p.z), 0], scale: [1, 1, 1] };
 }
 
+// ── Perno al CENTRO della geometria ─────────────────────────────────────────
+// Storicamente i contenuti nascevano col perno alla BASE del gruppo (le mesh hanno
+// l'offset in altezza): gizmo, rotazione e scala lavoravano dalla base. Dopo il build
+// la geometria viene RICENTRATA dentro al gruppo, così l'origine (il perno) coincide
+// col centro del bounding box. Migrazione trasparente: i dati vecchi (senza pv:2)
+// hanno pos = base → si compensa spostando il gruppo e il mondo resta IDENTICO;
+// i salvataggi nuovi scrivono pv:2 con pos = centro. Esclusi: luci, cartelle e audio
+// (il perno È il punto) e portal (la posizione è la zona d'ingresso).
+const _UO_PIVOT_SKIP = new Set(['light', 'empty', 'audio', 'portal', 'bg360']);
+function _recenterUoPivot(o, data) {
+  const g = o.group;
+  if (!g || !g.children.length || _UO_PIVOT_SKIP.has(o.type)) return;
+  g.updateMatrixWorld(true);
+  const wbox = new THREE.Box3().setFromObject(g);
+  if (wbox.isEmpty()) return;
+  const cWorld = wbox.getCenter(new THREE.Vector3());
+  const cLocal = g.worldToLocal(cWorld.clone());
+  if (cLocal.lengthSq() > 1e-8) {
+    for (const ch of [...g.children]) ch.position.sub(cLocal);
+    if (!(data && data.pv === 2)) {
+      // dati vecchi o oggetto appena creato (pos riferita alla base): compensa → il mondo non cambia
+      const gw = g.getWorldPosition(new THREE.Vector3());
+      g.position.add(cWorld.sub(gw));   // al build i gruppi sono figli diretti della scena
+    }
+  }
+  o._pv = 2;
+}
+
 // ── Builder per tipo ──
 async function addUserObject(data, opts = {}) {
   const o = { id: data.id || ('uo' + Date.now() + '_' + (_uoSeq++)), type: data.type, name: data.name || data.type,
@@ -6513,6 +6542,7 @@ async function addUserObject(data, opts = {}) {
     else if (o.type === 'portal') buildUoPortal(o);
   } catch (e) { console.warn('userObject build fallita', o.type, e); }
   o.meshes = []; group.traverse(m => { if (m.isMesh) { o.meshes.push(m); } });
+  _recenterUoPivot(o, data);   // perno di sposta/ruota/scala al CENTRO della geometria
   if (opts.fresh) saveUserObjects();
   if (EDIT_MODE) renderUserObjectList();
   // appena aggiunto → gizmo subito pronto (editor: selezione piena; play: pill)
@@ -7787,8 +7817,15 @@ function selectionTargets() {
   document.getElementById('uo-pill-move').onclick = () => {
     if (!_uoSelected || !_uoSelected.group) return;
     const p = uoSpawnPose();
-    _uoSelected.group.position.fromArray(p.pos);
-    _uoSelected.group.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+    const g = _uoSelected.group;
+    g.position.fromArray(p.pos);
+    g.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+    // perno al centro: rialza finché la BASE dell'oggetto torna al suolo (uoSpawnPose dà un punto a terra)
+    if (_uoSelected._pv === 2) {
+      g.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(g);
+      if (!box.isEmpty()) g.position.y += (p.pos[1] - box.min.y);
+    }
     saveUserObjects();
   };
   document.getElementById('uo-pill-del').onclick = () => { if (_uoSelected) { removeUserObject(_uoSelected); hideUoPill(); } };
@@ -10499,6 +10536,7 @@ function applySavedSceneEdits() {
 function uoToData(o) {
   const g = o.group;
   return { id: o.id, type: o.type, name: o.name, src: o.src, extra: o.extra, locked: o.locked,
+    ...(o._pv === 2 ? { pv: 2 } : {}),   // perno al centro: la pos è il CENTRO della geometria
     pos:   g ? g.position.toArray() : undefined,
     rot:   g ? [g.rotation.x, g.rotation.y, g.rotation.z] : undefined,
     scale: g ? g.scale.toArray() : undefined };
