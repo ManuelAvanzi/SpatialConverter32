@@ -1272,6 +1272,7 @@
   <button id="uo-pill-r" title="Ruota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
   <button id="uo-pill-s" title="Scala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
   <button id="uo-pill-swap" title="Sostituisci l'immagine (stessa posizione e misura)" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/><path d="M14 4h6v6" stroke-width="2.4"/></svg></button>
+  <button id="uo-pill-edit" title="Modifica il contenuto" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>
   <span class="uo-pill-sep"></span>
   <button id="uo-pill-lock" title="Blocca l'oggetto (resta fermo)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></button>
   <button id="uo-pill-move" title="Portalo davanti a me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -1694,6 +1695,7 @@
     <button id="ce-prop-wire" class="ce-prop" title="Mostra il modello in fil di ferro (wireframe) — salvato col progetto, si vede anche in play" style="display:none">Wireframe</button>
     <button id="ce-prop-lock" class="ce-prop" title="Blocca l'oggetto: resta selezionabile ma non si può più spostare (né gizmo né coordinate) finché non lo sblocchi">Blocca</button>
     <button id="ce-prop-swapimg" class="ce-prop" title="Sostituisci il file dell'immagine: posizione, rotazione e scala restano quelle" style="display:none">Sostituisci immagine</button>
+    <button id="ce-prop-edituo" class="ce-prop" title="Modifica titolo e testo dell'infopoint" style="display:none">Modifica contenuto</button>
   </div>
   <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
   <div id="mat-comp" style="display:none">
@@ -7551,6 +7553,7 @@ function showUoPill(o) {
   _uoSelected = o;
   document.getElementById('uo-pill').classList.add('open');
   const sw = document.getElementById('uo-pill-swap'); if (sw) sw.style.display = o.type === 'image' ? '' : 'none';
+  const ed = document.getElementById('uo-pill-edit'); if (ed) ed.style.display = (o.type === 'note' || o.type === 'portal') ? '' : 'none';
   const locked = !!o.locked;
   // lucchetto: icona/stato correnti; da bloccato niente gizmo, ma la pill resta (per sbloccare in place)
   const lk = document.getElementById('uo-pill-lock');
@@ -7614,22 +7617,48 @@ function _applyUoXyz() {
   persistGizmoTarget(g);
   updateUoXyz();
 }
+// Ricostruisce il CONTENUTO di un user-object in place (posizione/rotazione/scala intatte):
+// dispose del vecchio, builder nuovo, bersagli click aggiornati, perno ancora al centro.
+async function _rebuildUoContent(o, builder) {
+  for (const ch of [...o.group.children]) {
+    ch.traverse(m => { if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } if (m.geometry) m.geometry.dispose(); });
+    o.group.remove(ch);
+  }
+  await builder(o);
+  o.meshes = []; o.group.traverse(m => { if (m.isMesh) o.meshes.push(m); });
+  _recenterUoPivot(o, { pv: 2 });   // perno al centro del NUOVO contenuto, il gruppo non si muove
+}
 // ── Sostituisci l'immagine di un oggetto 'image': stesso gruppo (posizione/rotazione/scala), nuova texture ──
 async function swapUoImage(o, file) {
   if (!o || o.type !== 'image' || !file) return;
   if (!confirmHeavyFile('image', file)) return;
   showNotification('⏳ Sostituisco l\'immagine…');
   o.src = await storeUserFile(file);
-  for (const ch of [...o.group.children]) {   // via il vecchio pannello (texture e geometria comprese)
-    ch.traverse(m => { if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } if (m.geometry) m.geometry.dispose(); });
-    o.group.remove(ch);
-  }
-  await buildUoImage(o);
-  o.meshes = []; o.group.traverse(m => { if (m.isMesh) o.meshes.push(m); });
-  _recenterUoPivot(o, { pv: 2 });   // perno al centro del NUOVO pannello, il gruppo non si muove
+  await _rebuildUoContent(o, buildUoImage);
   saveUserObjects(); markDirty();
   if (EDIT_MODE) renderUserObjectList();
   showNotification('Immagine sostituita');
+}
+// ── Modifica di note (titolo/testo) e portal (nome/link/colore): riusa i modali del ＋ precompilati ──
+let _uoEditTarget = null;
+function openUoEditor(o) {
+  if (!o) return;
+  if (o.type === 'note') {
+    _uoEditTarget = o;
+    document.getElementById('uo-note-title').value = (o.extra && o.extra.title) || '';
+    const t = document.getElementById('uo-note-text'); t.value = (o.extra && o.extra.text) || '';
+    document.getElementById('uo-note-count').textContent = t.value.length + '/450';
+    document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
+    document.getElementById('uo-note-modal').classList.add('open');
+    setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
+  } else if (o.type === 'portal') {
+    _uoEditTarget = o;
+    document.getElementById('uo-portal-name').value = o.name || '';
+    document.getElementById('uo-portal-url').value = (o.extra && o.extra.url) || '';
+    document.getElementById('uo-portal-color').value = (o.extra && o.extra.color) || '#4fc3f7';
+    document.getElementById('uo-portal-ok').textContent = 'Salva modifiche';
+    document.getElementById('uo-portal-modal').classList.add('open');
+  }
 }
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
 const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', note: 'Infopoint', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma', light: 'Luce', empty: 'Cartella', audio: 'Audio' };
@@ -7787,11 +7816,20 @@ function selectionTargets() {
     fab.classList.remove('open'); menu.classList.remove('open');
     if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
     else if (t === 'youtube') { document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-modal').classList.add('open'); }
-    else if (t === 'portal') { document.getElementById('uo-portal-modal').classList.add('open'); }
+    else if (t === 'portal') {
+      _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
+      document.getElementById('uo-portal-name').value = '';
+      document.getElementById('uo-portal-url').value = '';
+      document.getElementById('uo-portal-color').value = '#4fc3f7';
+      document.getElementById('uo-portal-ok').textContent = 'Crea portal';
+      document.getElementById('uo-portal-modal').classList.add('open');
+    }
     else if (t === 'note') {
+      _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
       document.getElementById('uo-note-title').value = '';
       document.getElementById('uo-note-text').value = '';
       document.getElementById('uo-note-count').textContent = '0/450';
+      document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
       document.getElementById('uo-note-modal').classList.add('open');
       setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
     }
@@ -7836,7 +7874,7 @@ function selectionTargets() {
     await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE, fresh: true });
     showNotification('✅ Video aggiunto');
   };
-  document.getElementById('uo-portal-cancel').onclick = () => document.getElementById('uo-portal-modal').classList.remove('open');
+  document.getElementById('uo-portal-cancel').onclick = () => { document.getElementById('uo-portal-modal').classList.remove('open'); _uoEditTarget = null; };
   document.getElementById('uo-portal-ok').onclick = async () => {
     const name = document.getElementById('uo-portal-name').value.trim() || 'Portal';
     let url = document.getElementById('uo-portal-url').value.trim();
@@ -7844,11 +7882,23 @@ function selectionTargets() {
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     const color = document.getElementById('uo-portal-color').value;
     document.getElementById('uo-portal-modal').classList.remove('open');
+    // MODIFICA di un portal esistente: aggiorna e ricostruisci in place (posizione intatta)
+    if (_uoEditTarget && _uoEditTarget.type === 'portal') {
+      const o = _uoEditTarget; _uoEditTarget = null;
+      o.name = name; o.extra = o.extra || {}; o.extra.url = url; o.extra.color = color;
+      rebuildPortalVisual(o);
+      saveUserObjects();
+      if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+      if (_uoSelected === o) showUoPill(o);
+      if (typeof syncPortalUI === 'function' && typeof _selPortal !== 'undefined' && _selPortal === o) syncPortalUI(o);
+      showNotification('✅ Portal aggiornato');
+      return;
+    }
     await addUserObject(Object.assign({ type: 'portal', name, extra: { url, color } }, uoSpawnPose()), { own: !EDIT_MODE, fresh: true });
     showNotification('✅ Bolla creata');
   };
   // Infopoint semplice del menu ＋: titolo + testo, niente immagini
-  document.getElementById('uo-note-cancel').onclick = () => document.getElementById('uo-note-modal').classList.remove('open');
+  document.getElementById('uo-note-cancel').onclick = () => { document.getElementById('uo-note-modal').classList.remove('open'); _uoEditTarget = null; };
   {
     const noteTxt = document.getElementById('uo-note-text');
     noteTxt.addEventListener('input', () => { document.getElementById('uo-note-count').textContent = noteTxt.value.length + '/450'; });
@@ -7863,6 +7913,18 @@ function selectionTargets() {
     const text = document.getElementById('uo-note-text').value.trim().slice(0, IP_TEXT_MAX);
     if (!title && !text) { showNotification('Scrivi un titolo o un testo'); return; }
     document.getElementById('uo-note-modal').classList.remove('open');
+    // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
+    if (_uoEditTarget && _uoEditTarget.type === 'note') {
+      const o = _uoEditTarget; _uoEditTarget = null;
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text;
+      o.name = title || o.name || 'Infopoint';
+      await _rebuildUoContent(o, buildUoNote);
+      saveUserObjects();
+      if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+      if (_uoSelected === o) showUoPill(o);
+      showNotification('✅ Infopoint aggiornato');
+      return;
+    }
     await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text } }, uoSpawnPose()), { own: !EDIT_MODE, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
@@ -7929,6 +7991,7 @@ function selectionTargets() {
     }
     saveUserObjects();
   };
+  document.getElementById('uo-pill-edit').onclick = () => openUoEditor(_uoSelected);
   document.getElementById('uo-pill-lock').onclick = () => {
     const o = _uoSelected; if (!o) return;
     o.locked = !o.locked;
@@ -7949,6 +8012,8 @@ function selectionTargets() {
   document.getElementById('uo-pill-swap').onclick = () => _openSwap(_uoSelected);
   const ceSwap = document.getElementById('ce-prop-swapimg');
   if (ceSwap) ceSwap.addEventListener('click', () => _openSwap(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
+  const ceEdit = document.getElementById('ce-prop-edituo');
+  if (ceEdit) ceEdit.addEventListener('click', () => openUoEditor(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
   swapIn.addEventListener('change', async () => {
     const f = swapIn.files && swapIn.files[0]; swapIn.value = '';
     if (f && _swapTarget) await swapUoImage(_swapTarget, f);
@@ -10429,11 +10494,13 @@ function refreshInspectorProps() {
     lkbtn.style.display = isCustomEd ? 'none' : '';
     lkbtn.classList.toggle('active', _selIsLocked());
   }
-  // "Sostituisci immagine": solo quando è selezionato un oggetto immagine del ＋
+  // "Sostituisci immagine" / "Modifica contenuto": solo per gli oggetti del ＋ giusti
   const swbtn = document.getElementById('ce-prop-swapimg');
-  if (swbtn) {
+  const edbtn = document.getElementById('ce-prop-edituo');
+  if (swbtn || edbtn) {
     const uoSel = !_inspectorModel && gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null;
-    swbtn.style.display = (uoSel && uoSel.type === 'image') ? '' : 'none';
+    if (swbtn) swbtn.style.display = (uoSel && uoSel.type === 'image') ? '' : 'none';
+    if (edbtn) edbtn.style.display = (uoSel && uoSel.type === 'note') ? '' : 'none';   // i portal hanno già il loro pannello
   }
   // Pannello "Animazione": solo per i modelli con una clip
   const ch = _inspectorModel;
