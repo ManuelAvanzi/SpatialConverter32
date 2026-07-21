@@ -265,7 +265,7 @@
     #add-fab:hover { filter: brightness(1.12); }
     #add-fab svg { width: 22px; height: 22px; transition: transform .2s; }
     #add-fab.open svg { transform: rotate(45deg); }
-    #add-menu { position: fixed; right: 316px; top: 102px; z-index: 60; display: none;
+    #add-menu { position: fixed; right: 316px; top: 102px; z-index: 65; display: none;   /* sopra la lista ≡ (z 60) */
       background: rgba(16,20,28,.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.13);
       border-radius: 14px; padding: 7px; min-width: 215px; box-shadow: 0 14px 50px rgba(0,0,0,.55);
       max-height: calc(100vh - 120px); overflow-y: auto; }   /* mai fuori dallo schermo: scorre */
@@ -7756,7 +7756,10 @@ function selectionTargets() {
 (function setupUserObjectsUI() {
   const fab = document.getElementById('add-fab'), menu = document.getElementById('add-menu');
   if (!fab) return;
-  fab.addEventListener('click', () => { fab.classList.toggle('open'); menu.classList.toggle('open'); });
+  fab.addEventListener('click', () => {
+    fab.classList.toggle('open'); menu.classList.toggle('open');
+    if (menu.classList.contains('open')) { const l = document.getElementById('uo-list'); if (l) l.classList.remove('open'); }   // mai sotto la lista ≡
+  });
   document.querySelectorAll('#add-menu .am-row').forEach(rowEl => rowEl.addEventListener('click', () => {
     const t = rowEl.dataset.add;
     fab.classList.remove('open'); menu.classList.remove('open');
@@ -7878,7 +7881,13 @@ function selectionTargets() {
   document.getElementById('uo-list-btn').addEventListener('click', () => {
     const p = document.getElementById('uo-list');
     p.classList.toggle('open');
-    if (p.classList.contains('open')) renderUoPlayList();
+    if (p.classList.contains('open')) {
+      renderUoPlayList();
+      // un pannello alla volta: se il menu ＋ era aperto, si chiude
+      const fab2 = document.getElementById('add-fab'), menu2 = document.getElementById('add-menu');
+      if (menu2) menu2.classList.remove('open');
+      if (fab2) fab2.classList.remove('open');
+    }
   });
   // pill: gestione del proprio oggetto in play (gizmo + modalità)
   document.getElementById('uo-pill-t').onclick = () => setUoPillMode('translate');
