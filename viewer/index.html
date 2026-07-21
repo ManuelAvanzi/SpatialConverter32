@@ -348,6 +348,7 @@
     #uo-pill button:hover { background: rgba(74,158,255,.25); }
     #uo-pill button.active { background: #4a9eff; border-color: #4a9eff; color: #fff; }
     #uo-pill button.del:hover { background: rgba(255,90,90,.3); border-color: rgba(255,90,90,.5); color: #ffb0a8; }
+    #uo-pill button.lock-on { background: rgba(255,184,74,.28); border-color: rgba(255,184,74,.55); color: #ffce8a; }   /* oggetto bloccato */
     #uo-pill .uo-pill-sep { width: 1px; height: 22px; background: rgba(255,255,255,.16); flex-shrink: 0; }
     /* Transform compatto sopra la pill (play): valori live X/Y/Z del gizmo, editabili */
     #uo-xyz { position: fixed; bottom: 152px; left: 50%; transform: translateX(-50%); z-index: 60;
@@ -1266,6 +1267,7 @@
   <button id="uo-pill-s" title="Scala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
   <button id="uo-pill-swap" title="Sostituisci l'immagine (stessa posizione e misura)" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/><path d="M14 4h6v6" stroke-width="2.4"/></svg></button>
   <span class="uo-pill-sep"></span>
+  <button id="uo-pill-lock" title="Blocca l'oggetto (resta fermo)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></button>
   <button id="uo-pill-move" title="Portalo davanti a me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <button class="del" id="uo-pill-del" title="Elimina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
 </div>
@@ -6445,7 +6447,7 @@ function renderUoPlayList() {
     row.querySelector('.uol-name').textContent = o.name;
     // gizmo dalla lista: riaggancia l'oggetto per spostarlo/ruotarlo/scalarlo di nuovo
     row.querySelector('.uol-edit').onclick = () => {
-      if (o.locked) { showNotification('Oggetto bloccato — sbloccalo col lucchetto'); return; }
+      // da bloccato: la selezione/pill si apre comunque (senza gizmo) e si sblocca da lì
       document.getElementById('uo-list').classList.remove('open');
       if (EDIT_MODE && !_previewMode) selectUserObject(o); else showUoPill(o);
     };
@@ -7323,8 +7325,7 @@ function interactUserObject(o, hit, fromVR) {
   // immagini/modelli: pill di gestione per i MIEI oggetti in play, e per gli oggetti
   // del progetto in ANTEPRIMA (lì la redazione aggiunge/riposiziona i dettagli col ＋)
   if ((!EDIT_MODE && o.own) || (EDIT_MODE && _previewMode)) {
-    if (o.locked) { showNotification('Oggetto bloccato — sbloccalo dalla lista'); return true; }
-    showUoPill(o); return true;
+    showUoPill(o); return true;   // da bloccato la pill si apre SENZA gizmo: si sblocca col lucchetto
   }
   return false;
 }
@@ -7544,12 +7545,27 @@ function showUoPill(o) {
   _uoSelected = o;
   document.getElementById('uo-pill').classList.add('open');
   const sw = document.getElementById('uo-pill-swap'); if (sw) sw.style.display = o.type === 'image' ? '' : 'none';
-  if (o.group && transformControls) {
+  const locked = !!o.locked;
+  // lucchetto: icona/stato correnti; da bloccato niente gizmo, ma la pill resta (per sbloccare in place)
+  const lk = document.getElementById('uo-pill-lock');
+  if (lk) { lk.innerHTML = UO_LOCK_SVG(locked); lk.classList.toggle('lock-on', locked); lk.title = locked ? 'Sblocca l\'oggetto' : 'Blocca l\'oggetto (resta fermo)'; }
+  for (const id of ['uo-pill-t', 'uo-pill-r', 'uo-pill-s', 'uo-pill-move']) {
+    const b = document.getElementById(id);
+    if (b) { b.style.opacity = locked ? '.35' : ''; b.style.pointerEvents = locked ? 'none' : ''; }
+  }
+  if (o.group && transformControls && !locked) {
     captureUndo(o.group);
     transformControls.attach(o.group); gizmoTarget = o.group;
     setUoPillMode('translate');
+  } else if (locked && o.group && gizmoTarget === o.group) {
+    transformControls.detach(); gizmoTarget = null;
   }
-  const xyz = document.getElementById('uo-xyz'); if (xyz) { xyz.classList.add('open'); updateUoXyz(); }
+  const xyz = document.getElementById('uo-xyz');
+  if (xyz) {
+    xyz.classList.add('open');
+    for (const id of ['uox-x', 'uox-y', 'uox-z']) document.getElementById(id).disabled = locked;   // valori visibili ma non modificabili da bloccato
+    updateUoXyz();
+  }
 }
 function setUoPillMode(mode) {
   if (transformControls) transformControls.setMode(mode);
@@ -7581,7 +7597,7 @@ function updateUoXyz() {
   });
 }
 function _applyUoXyz() {
-  if (!_uoSelected || !_uoSelected.group) return;
+  if (!_uoSelected || !_uoSelected.group || _uoSelected.locked) return;
   const g = _uoSelected.group;
   const mode = transformControls ? transformControls.getMode() : 'translate';
   const num = (id, fb) => { const v = parseFloat(document.getElementById(id).value); return Number.isNaN(v) ? fb : v; };
@@ -7907,7 +7923,19 @@ function selectionTargets() {
     }
     saveUserObjects();
   };
-  document.getElementById('uo-pill-del').onclick = () => { if (_uoSelected) { removeUserObject(_uoSelected); hideUoPill(); } };
+  document.getElementById('uo-pill-lock').onclick = () => {
+    const o = _uoSelected; if (!o) return;
+    o.locked = !o.locked;
+    saveUserObjects();
+    if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+    showUoPill(o);   // risincronizza lucchetto, gizmo e campi X/Y/Z
+    showNotification(o.locked ? `🔒 ${o.name || 'Oggetto'} bloccato: resta fermo finché non lo sblocchi` : `🔓 ${o.name || 'Oggetto'} sbloccato`);
+  };
+  document.getElementById('uo-pill-del').onclick = () => {
+    if (!_uoSelected) return;
+    if (_uoSelected.locked) { showNotification('Oggetto bloccato — sbloccalo col lucchetto per eliminarlo'); return; }
+    removeUserObject(_uoSelected); hideUoPill();
+  };
   // Sostituisci immagine: dalla pill (play) o dalle Caratteristiche (editor) → stesso file input
   const swapIn = document.getElementById('uo-swap-in');
   let _swapTarget = null;
