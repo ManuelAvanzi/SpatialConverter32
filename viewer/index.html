@@ -14182,8 +14182,9 @@ function createPlaceholderEnvironment() {
   _gridShown = (SCENE_CONFIG.settings || {}).grid === true;   // default OFF: griglia solo se esplicitamente attivata
   applyGridVisibility();
 
-  if (PROJECT_SLUG) showNotification('🆕 Scena vuota — usa gli strumenti per costruirla');
-  else showNotification('Modalità demo — nessun GLB caricato');
+  // Niente toast all'apertura: "scena vuota" è la NORMA per i progetti costruiti con gli
+  // strumenti (e in play il visitatore non deve vedere messaggi da editor). Solo log dev.
+  console.log(PROJECT_SLUG ? '🆕 Nessun GLB d\'ambiente: scena costruita con gli strumenti' : 'Modalità demo — nessun GLB caricato');
 }
 
 // ─── Dati demo ─────────────────────────────────────────────────────────────
