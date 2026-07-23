@@ -2376,15 +2376,22 @@ function toggleCollider(root, btn, silent) {   // silent = ripristini automatici
     if (btn) { btn.classList.remove('active'); btn.title = 'Attiva mesh collider'; }
     if (!silent) showNotification(`⬡ Collider disattivato: ${root.userData.gizmoName || root.name}`);
   } else {
-    // AGGIUNGI collider
+    // AGGIUNGI collider — SOLO le mesh davvero visibili: i GLB da Unity/Spatial contengono
+    // spesso collision-helper NASCOSTI (in Blender sembrano empty) che il raycast colpirebbe
+    // comunque → "muri invisibili". Saltiamo anche materiali invisibili e helper marcati.
     colliderRoots.add(root);
-    let added = 0;
+    const _hiddenUpTo = o => { for (let n = o; n && n !== root.parent; n = n.parent) if (n.visible === false) return true; return false; };
+    let added = 0, skipped = 0;
     root.traverse(o => {
-      if (o.isMesh && o.geometry && !collidableMeshes.includes(o)) {
-        collidableMeshes.push(o);
-        added++;
-      }
+      if (!o.isMesh || !o.geometry || collidableMeshes.includes(o)) return;
+      if (o.userData.noCollider) { skipped++; return; }              // helper espliciti (croce delle Cartelle, marker…)
+      if (_hiddenUpTo(o)) { skipped++; return; }                     // mesh nascoste (anche via genitori)
+      const mt = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (mt && (mt.visible === false || (mt.transparent && mt.opacity === 0))) { skipped++; return; }   // materiale invisibile
+      collidableMeshes.push(o);
+      added++;
     });
+    if (skipped && !silent) console.log(`⬡ Collider: ${skipped} mesh invisibili ignorate (niente muri invisibili)`);
     if (btn) { btn.classList.add('active'); btn.title = 'Disattiva mesh collider'; }
     if (!silent) showNotification(`⬡ Collider attivo: ${root.userData.gizmoName || root.name} (${added} mesh)`);
   }
@@ -10311,7 +10318,7 @@ function selectedColliderRoot() {
   if (!g) return null;
   if (g.userData && g.userData.editId) return g;                    // editabile custom (cubo/anello/forma del bundle)
   const uo = userObjects.find(u => u.group === g);
-  if (uo && uo.type !== 'light' && uo.type !== 'bg360') return g;   // forma / pannello user-object
+  if (uo && uo.type !== 'light' && uo.type !== 'bg360' && uo.type !== 'empty') return g;   // forma / pannello user-object (MAI le Cartelle: gli empty non hanno collider)
   return null;                                                       // luci, mare, marker: niente collider
 }
 // Persiste il collider di un editabile custom in customEdits.solid (lista di editId). I modelli si salvano già per gizmoName.
@@ -12559,7 +12566,9 @@ function buildUoEmpty(o) {
   const bar = (w, h, d, col, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
       new THREE.MeshBasicMaterial({ color: col, toneMapped: false, depthTest: false, transparent: true, opacity: .95 }));
-    m.position.set(x, y, z); m.renderOrder = 900; return m;
+    m.position.set(x, y, z); m.renderOrder = 900;
+    m.userData.noCollider = true;   // la croce degli empty non deve MAI diventare un muro
+    return m;
   };
   const L = 0.44, T = 0.035;
   icon.add(bar(L, T, T, 0xff5a52, L / 2, 0, 0));
