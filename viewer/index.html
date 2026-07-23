@@ -1983,7 +1983,7 @@ let dirLight     = null;   // sole direzionale
 let _sky = null, _skyOn = false, _skyEnvScene = null, _skyRT = null, _skyEnvTimer = null, _skyPrevBg = null;
 let _lpBg360Tex = null;   // foto 360° (equirettangolare) caricata come sfondo dal pannello Illuminazione
 // Stato della foto 360: url = asset caricato sul progetto (persiste col Salva, vale anche in play).
-// La 360 ha la PRECEDENZA ASSOLUTA su cielo realistico e colore sfondo.
+// La 360 ha la PRECEDENZA ASSOLUTA su Cielo dinamico e colore sfondo.
 let _lpBg360State = { url: null, rot: 0, int: 1, blur: 0 };
 const _skyParams = { turbidity: 6, rayleigh: 1.5, mie: 0.005, mieG: 0.8 };
 let _sunElev = 60, _sunAzim = 45;   // direzione del sole (condivisa tra pannello e applyLighting)
@@ -11704,7 +11704,7 @@ function setupLightingPanel() {
     sunPad.addEventListener('pointercancel', padEnd);
   }
 
-  // Toggle "Cielo realistico" (atmosfera stile Twinmotion)
+  // Toggle "Cielo dinamico" (atmosfera stile Twinmotion)
   const skyCb = document.getElementById('lp-sky-on');
   if (skyCb) skyCb.addEventListener('change', () => { setSkyEnabled(skyCb.checked); markDirty(); });
 
@@ -11996,7 +11996,7 @@ function regenSkyEnv() {
   } catch (e) { console.warn('sky env', e); }
 }
 function setSkyEnabled(on) {
-  // La foto 360° ha la precedenza assoluta: finché è attiva il Cielo realistico non si accende
+  // La foto 360° ha la precedenza assoluta: finché è attiva il Cielo dinamico non si accende
   if (on && _lpBg360Tex) {
     const cb0 = document.getElementById('lp-sky-on'); if (cb0) cb0.checked = false;
     showNotification('C\'è una foto 360° attiva: ha la precedenza sul cielo. Rimuovila per usare il Cielo dinamico.');
@@ -12039,7 +12039,7 @@ function syncSunPad(elev, azim) {
 function captureLighting() {
   if (!scene || !ambientLight || !dirLight || !renderer) return SCENE_CONFIG.lighting || null;
   return {
-    // con uno sfondo 360 o il cielo realistico attivo background non è un colore: salva il colore originale
+    // con uno sfondo 360 o il Cielo dinamico attivo background non è un colore: salva il colore originale
     bg: (scene.background && scene.background.isColor) ? '#' + scene.background.getHexString()
         : (_skyOn && _skyPrevBg && _skyPrevBg.isColor) ? '#' + _skyPrevBg.getHexString()
         : ((_uoPrevBg && _uoPrevBg.isColor) ? '#' + _uoPrevBg.getHexString()
@@ -12087,7 +12087,7 @@ function applyLighting(L) {
     v('lp-sun-azim', Math.round(_lAz)); t('lp-sun-azim-val', Math.round(_lAz) + '°');
     syncSunPad(_lEl, _lAz);
   }
-  // Cielo realistico (Twinmotion): ripristina parametri + stato dal progetto.
+  // Cielo dinamico (Twinmotion): ripristina parametri + stato dal progetto.
   // Se il progetto ha una foto 360 salvata, IL CIELO NON SI ACCENDE: la 360 ha la precedenza.
   const _hasBg360 = !!(L.bg360 && L.bg360.url);
   if (L.sky) {
@@ -14235,7 +14235,7 @@ function animate(timestamp, frame) {
     const _ss = Math.max(450, camera.far * 0.9);
     if (Math.abs(_sky.scale.x - _ss) > 1) _sky.scale.setScalar(_ss);
   }
-  if (_sunSprite) _sunSprite.visible = !inPlay() && !_skyOn && _sunElev > 0;    // disco del sole: solo in editor, senza cielo realistico, e sopra l'orizzonte
+  if (_sunSprite) _sunSprite.visible = !inPlay() && !_skyOn && _sunElev > 0;    // disco del sole: solo in editor, senza Cielo dinamico, e sopra l'orizzonte
 
   // OrbitControls (vista aerea)
   if (cameraMode === 'overhead' && orbitControls) {
