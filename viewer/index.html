@@ -11494,7 +11494,10 @@ function setupLightingPanel() {
     night:   { bg:'#04060f', fogDens:0.012,  fogOn:true,  ambInt:0.16, ambCol:'#33415e', sunInt:0.10, sunCol:'#aebfdd', elev:-8, azim:180, exp:0.70, sky:{ turbidity:2,  rayleigh:0.4,  mie:0.002, mieG:0.70 } },   // sole SOTTO l'orizzonte: buio vero, luce residua "da luna"
     overcast:{ bg:'#a8b4bc', fogDens:0.022,  fogOn:true,  ambInt:0.95, ambCol:'#ccd4dc', sunInt:0.25, sunCol:'#dce4ec', elev:45, azim:90,  exp:1.00, sky:{ turbidity:14, rayleigh:0.5,  mie:0.020, mieG:0.75 } },
   };
-  // "Giorno" è il preset di default. Se l'utente l'ha ridefinito ("Imposta luce attuale come Giorno"), riprendilo.
+  // "Giorno" di FABBRICA: è il default di avvio delle scene senza luce salvata — sempre luminoso.
+  const FACTORY_DAY = Object.assign({}, PRESETS.day);
+  // Se l'utente ha ridefinito "Giorno" ("Imposta luce attuale come Giorno"), vale quando CLICCA il preset
+  // (non come default silenzioso di avvio: un Giorno ridefinito scuro rendeva buia ogni scena nuova).
   try { const _dj = localStorage.getItem('mr-day-preset'); if (_dj) PRESETS.day = Object.assign({}, PRESETS.day, JSON.parse(_dj)); } catch {}
 
   // Sole VISIBILE in scena (solo editor): disco luminoso che mostra dove punta la luce.
@@ -11753,11 +11756,12 @@ function setupLightingPanel() {
     if (scene.fog) scene.fog.density = +e.target.value;
   });
 
-  // Default: se la scena non ha un'illuminazione salvata, parte in "Giorno" (il 32 ha la sua resa)
+  // Default: se la scena non ha un'illuminazione salvata, parte nel "Giorno" DI FABBRICA
+  // (mai quello ridefinito dall'utente: deve essere garantito luminoso). Il 32 ha la sua resa.
   if (!SCENE_CONFIG.lighting && !usesStatic32()) {
     document.querySelectorAll('.preset-btn[data-preset]').forEach(b => b.classList.remove('active'));
     const dayBtn = document.querySelector('.preset-btn[data-preset="day"]'); if (dayBtn) dayBtn.classList.add('active');
-    applyPreset(PRESETS.day);
+    applyPreset(FACTORY_DAY);
   }
   // Posiziona il pallino del pad sulla direzione iniziale del sole
   syncSunPad(_sunElev, _sunAzim);
