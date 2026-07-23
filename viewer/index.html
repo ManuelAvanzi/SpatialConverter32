@@ -1700,6 +1700,14 @@
   <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
   <div id="mat-comp" style="display:none">
     <div class="ce-props-label">Materiale</div>
+    <div class="mat-row"><span>Preset</span><select id="mat-preset" style="flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.74rem" title="Materiale pronto: poi rifinisci con colore e slider">
+      <option value="">Standard</option>
+      <option value="mirror">Specchio</option>
+      <option value="metal">Metallo</option>
+      <option value="glass">Vetro</option>
+      <option value="neon">Neon (emissivo)</option>
+      <option value="water">Acqua</option>
+    </select></div>
     <div class="mat-row"><span>Colore</span><input type="color" id="mat-color" title="Colore del materiale"></div>
     <div class="mat-row"><span>Ruvidità</span><input type="range" id="mat-rough" min="0" max="100" step="1" title="Roughness"><span id="mat-rough-v" class="mat-val"></span></div>
     <div class="mat-row"><span>Metallo</span><input type="range" id="mat-metal" min="0" max="100" step="1" title="Metalness"><span id="mat-metal-v" class="mat-val"></span></div>
@@ -2014,12 +2022,17 @@ function ensureFarCoversSea() {
   }
   return false;
 }
+// Normal-map dell'acqua (condivisa da Mare e forme col preset "Acqua"): caricata una volta sola
+function ensureWaterNormals() {
+  if (!_waterNormals) _waterNormals = new THREE.TextureLoader().load(
+    'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/waternormals.jpg',
+    t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+  return _waterNormals;
+}
 function setSeaEnvironment(on) {
   if (on) {
     if (!_waterMesh) {
-      if (!_waterNormals) _waterNormals = new THREE.TextureLoader().load(
-        'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/waternormals.jpg',
-        t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+      ensureWaterNormals();
       _waterMesh = new Water(new THREE.PlaneGeometry(8000, 8000), {
         textureWidth: 512, textureHeight: 512, waterNormals: _waterNormals,
         sunDirection: new THREE.Vector3(), sunColor: 0xffffff,
@@ -10355,17 +10368,19 @@ function selectedMaterialTarget() {
   const meshesOf = () => { const a = []; g.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) a.push(o); }); return a; };
   if (g.userData && g.userData.editId) { const m = meshesOf(); return m.length ? { kind: 'editable', id: g.userData.editId, meshes: m } : null; }
   const uo = userObjects.find(u => u.group === g);
-  if (uo && uo.type === 'shape') { const m = meshesOf(); return m.length ? { kind: 'shape', uo, meshes: m } : null; }   // forma aggiunta col "+"
+  // forma aggiunta col "+": il pannello resta anche con materiale shader (es. preset Acqua),
+  // sennò non potresti più tornare a Standard — le mesh possono essere 0 in quel caso
+  if (uo && uo.type === 'shape') return { kind: 'shape', uo, meshes: meshesOf() };
   return null;
 }
 let _matSnap = null;   // stato materiale prima della modifica (per l'undo)
 function captureMatSnap() {
-  const tgt = selectedMaterialTarget(); if (!tgt) { _matSnap = null; return; }
+  const tgt = selectedMaterialTarget(); if (!tgt || !tgt.meshes.length) { _matSnap = null; return; }
   const m = tgt.meshes[0].material;
   _matSnap = { tgt, meshes: tgt.meshes, color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
 }
 function persistMaterial(tgt) {
-  if (!tgt || !tgt.meshes.length) return;
+  if (!tgt || !tgt.meshes.length || !tgt.meshes[0].material.color) return;   // shader (Acqua): persiste per la sua via
   const m = tgt.meshes[0].material;
   const data = { color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
   if (tgt.kind === 'editable') {
@@ -10379,6 +10394,15 @@ function persistMaterial(tgt) {
 function applyMat(prop, val) {   // niente needsUpdate: color/roughness/metalness sono uniform (no ricompilo shader)
   const tgt = selectedMaterialTarget(); if (!tgt) return;
   for (const mesh of tgt.meshes) { if (prop === 'color') mesh.material.color.set(val); else mesh.material[prop] = val; }
+  // forma col preset ACQUA: il colore pilota il waterColor dello shader (rough/metal non esistono lì)
+  if (tgt.kind === 'shape' && tgt.uo.extra && tgt.uo.extra.mat === 'water' && prop === 'color') {
+    const w = tgt.uo.group && tgt.uo.group.children.find(c => c.userData && c.userData.uoWater);
+    if (w) w.material.uniforms.waterColor.value.set(val);
+    tgt.uo.extra.color = val;
+    saveUserObjects();
+    if (typeof markDirty === 'function') markDirty();
+    return;
+  }
   persistMaterial(tgt);
   if (typeof markDirty === 'function') markDirty();
 }
@@ -10466,17 +10490,32 @@ function refreshInspectorProps() {
     ptComp.style.display = _selPortal ? 'block' : 'none';
     if (_selPortal) syncPortalUI(_selPortal);
   }
-  // Pannello "Materiale": colore/roughness/metalness degli editabili custom con materiale standard
+  // Pannello "Materiale": preset + colore/roughness/metalness (forme ed editabili custom)
   const matComp = document.getElementById('mat-comp');
   if (matComp) {
     const tgt = selectedMaterialTarget();
     if (tgt) {
       matComp.style.display = 'block';
-      const mat = tgt.meshes[0].material;
-      document.getElementById('mat-color').value = '#' + mat.color.getHexString();
-      const rv = Math.round((mat.roughness ?? 1) * 100), mv = Math.round((mat.metalness ?? 0) * 100);
-      document.getElementById('mat-rough').value = rv; document.getElementById('mat-rough-v').textContent = rv + '%';
-      document.getElementById('mat-metal').value = mv; document.getElementById('mat-metal-v').textContent = mv + '%';
+      const isShape = tgt.kind === 'shape';
+      const preset = (isShape && tgt.uo.extra && tgt.uo.extra.mat) || '';
+      const ps = document.getElementById('mat-preset');
+      if (ps) { ps.parentElement.style.display = isShape ? '' : 'none'; ps.value = preset; }   // preset solo per le forme
+      const isWater = preset === 'water';
+      const mat = tgt.meshes[0] && tgt.meshes[0].material;
+      const col = document.getElementById('mat-color'), ro = document.getElementById('mat-rough'), me = document.getElementById('mat-metal');
+      if (mat && mat.color) {
+        col.value = '#' + mat.color.getHexString();
+        const rv = Math.round((mat.roughness ?? 1) * 100), mv = Math.round((mat.metalness ?? 0) * 100);
+        ro.value = rv; document.getElementById('mat-rough-v').textContent = rv + '%';
+        me.value = mv; document.getElementById('mat-metal-v').textContent = mv + '%';
+      } else if (isWater) {   // Acqua: niente PBR — il colore pilota il waterColor, gli slider si spengono
+        col.value = (tgt.uo.extra && tgt.uo.extra.color) || '#06283c';
+        document.getElementById('mat-rough-v').textContent = '—';
+        document.getElementById('mat-metal-v').textContent = '—';
+      }
+      ro.disabled = isWater; me.disabled = isWater;
+      ro.parentElement.style.opacity = isWater ? '.45' : '';
+      me.parentElement.style.opacity = isWater ? '.45' : '';
     } else matComp.style.display = 'none';
   }
   const box = document.getElementById('ce-props');
@@ -11141,6 +11180,13 @@ function setupCoordEditor() {
   });
   // Pannello "Materiale": colore + ruvidità (roughness) + metallo (metalness). pointerdown=snapshot, input=live, change=undo
   {
+    const _mp = document.getElementById('mat-preset');
+    if (_mp) _mp.addEventListener('change', async () => {
+      const tgt = selectedMaterialTarget();
+      if (!tgt || tgt.kind !== 'shape') return;
+      await applyShapeMatPreset(tgt.uo, _mp.value || null);
+      showNotification(_mp.value ? '✨ Materiale applicato: ' + _mp.options[_mp.selectedIndex].text : 'Materiale standard ripristinato');
+    });
     const _mc = document.getElementById('mat-color'), _mr = document.getElementById('mat-rough'), _mm = document.getElementById('mat-metal');
     if (_mc) { _mc.addEventListener('pointerdown', captureMatSnap); _mc.addEventListener('input', e => applyMat('color', e.target.value)); _mc.addEventListener('change', pushMatUndo); }
     if (_mr) { _mr.addEventListener('pointerdown', captureMatSnap); _mr.addEventListener('input', e => { const v = +e.target.value; applyMat('roughness', v / 100); document.getElementById('mat-rough-v').textContent = v + '%'; }); _mr.addEventListener('change', pushMatUndo); }
@@ -12561,8 +12607,61 @@ function makePrimitiveMesh(shape, spec) {
   mesh.castShadow = true; mesh.receiveShadow = true;
   return mesh;
 }
+// ── Preset MATERIALE delle forme (Specchio/Metallo/Vetro/Neon/Acqua) ──
+// Le ricette scrivono i valori "da slider" (colore/ruvidità/metallo) in extra al momento
+// dell'applicazione — così l'utente può rifinirle e i ritocchi sopravvivono ai reload;
+// qui al build si aggiungono SOLO le proprietà extra (trasparenza, emissivo, riflessi).
+const _uoWaters = [];   // Water delle forme "Acqua": il loop ne fa scorrere le onde (come il Mare)
+function applyPresetToMaterial(m, key, extra) {
+  if (!key || key === 'water') return;
+  if (key === 'mirror') { m.envMapIntensity = 1.7; }
+  else if (key === 'glass') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; }
+  else if (key === 'neon') {
+    m.emissive = new THREE.Color((extra && extra.color != null) ? extra.color : '#4a9eff');
+    m.emissiveIntensity = 2.0;
+  }
+  m.needsUpdate = true;
+}
 function buildUoShape(o) {
-  o.group.add(makePrimitiveMesh((o.extra && o.extra.shape) || 'cube', o.extra));
+  const shape = (o.extra && o.extra.shape) || 'cube';
+  const preset = (o.extra && o.extra.mat) || null;
+  if (preset === 'water') {
+    // ACQUA vera: stesso shader del Mare sulla geometria della forma (perfetta sul Plane)
+    ensureWaterNormals();
+    const base = makePrimitiveMesh(shape, o.extra);
+    const w = new Water(base.geometry, {
+      textureWidth: 256, textureHeight: 256, waterNormals: _waterNormals,
+      sunDirection: (typeof dirLight !== 'undefined' && dirLight) ? dirLight.position.clone().normalize() : new THREE.Vector3(0, 1, 0),
+      sunColor: 0xffffff,
+      waterColor: new THREE.Color((o.extra && o.extra.color != null) ? o.extra.color : '#06283c').getHex(),
+      distortionScale: 2.4, fog: !!(scene && scene.fog) });
+    w.rotation.copy(base.rotation); w.position.copy(base.position);
+    w.userData.uoWater = true;
+    o.group.add(w);
+    _uoWaters.push(w);
+    return;
+  }
+  const mesh = makePrimitiveMesh(shape, o.extra);
+  applyPresetToMaterial(mesh.material, preset, o.extra);
+  o.group.add(mesh);
+}
+// Cambia il preset di una forma: scrive la ricetta in extra e ricostruisce il contenuto in place.
+async function applyShapeMatPreset(o, key) {
+  if (!o || o.type !== 'shape') return;
+  o.extra = o.extra || {};
+  o.extra.mat = key || null;
+  const R = {   // valori di partenza "da slider" per ogni ricetta (poi rifinibili)
+    mirror: { color: '#ffffff', roughness: 0.03, metalness: 1 },
+    metal:  { roughness: 0.3, metalness: 0.95 },
+    glass:  { roughness: 0.06, metalness: 0.05 },
+    neon:   {},
+    water:  {},
+  }[key];
+  if (R) { for (const [k, v] of Object.entries(R)) o.extra[k] = v; }
+  await _rebuildUoContent(o, buildUoShape);
+  saveUserObjects();
+  if (typeof markDirty === 'function') markDirty();
+  refreshInspectorProps();   // pannello Materiale riallineato (slider/valori del nuovo materiale)
 }
 
 // ── Empty (stile Unity): contenitore senza mesh, utile come genitore di altri oggetti. ──
@@ -14227,6 +14326,13 @@ function animate(timestamp, frame) {
     try { _customApi.update(_customTime.dt, t); } catch (e) { if (!_customErrLogged) { console.error('custom update:', e); _customErrLogged = true; } }
   }
   if (_waterMesh && _waterMesh.parent) _waterMesh.material.uniforms['time'].value += delta * _seaSpeed;   // onde del mare
+  // onde delle FORME col preset "Acqua" (pruning di quelle rimosse dalla scena)
+  for (let i = _uoWaters.length - 1; i >= 0; i--) {
+    const w = _uoWaters[i];
+    let n = w; while (n.parent) n = n.parent;
+    if (n !== scene) { _uoWaters.splice(i, 1); continue; }
+    w.material.uniforms['time'].value += delta;
+  }
   if (_sky && _skyOn) {   // il cielo segue la camera → appare infinito, sempre dentro il far plane
     camera.getWorldPosition(_sky.position);
     // …e SCALA col far: con scene/mari grandi una cupola fissa piccola (450, tarata sul vecchio far=500) veniva
