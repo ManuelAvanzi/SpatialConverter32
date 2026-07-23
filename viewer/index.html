@@ -1709,6 +1709,7 @@
       <option value="metal">Metallo</option>
       <option value="glass">Vetro</option>
       <option value="neon">Neon (emissivo)</option>
+      <option value="grass">Erba</option>
       <option value="water">Acqua</option>
     </select></div>
     <div class="mat-row"><span>Colore</span><input type="color" id="mat-color" title="Colore del materiale"></div>
@@ -10395,11 +10396,21 @@ function persistMaterial(tgt) {
   } else if (tgt.kind === 'shape') {
     tgt.uo.extra = tgt.uo.extra || {};
     tgt.uo.extra.color = data.color; tgt.uo.extra.roughness = data.roughness; tgt.uo.extra.metalness = data.metalness;   // salvato con l'userObject
+    // persistenza VERA (debounced: gli slider sparano molti input al secondo):
+    // prima i ritocchi materiale restavano solo in memoria fino al prossimo salvataggio qualunque
+    clearTimeout(_matSaveT); _matSaveT = setTimeout(() => saveUserObjects(), 250);
   }
 }
+let _matSaveT = null;
 function applyMat(prop, val) {   // niente needsUpdate: color/roughness/metalness sono uniform (no ricompilo shader)
   const tgt = selectedMaterialTarget(); if (!tgt) return;
-  for (const mesh of tgt.meshes) { if (prop === 'color') mesh.material.color.set(val); else mesh.material[prop] = val; }
+  const isNeon = tgt.kind === 'shape' && tgt.uo.extra && tgt.uo.extra.mat === 'neon';
+  for (const mesh of tgt.meshes) {
+    if (prop === 'color') {
+      mesh.material.color.set(val);
+      if (isNeon && mesh.material.emissive) mesh.material.emissive.set(val);   // il Neon cambia anche il bagliore
+    } else mesh.material[prop] = val;
+  }
   // forma col preset ACQUA: il colore pilota il waterColor dello shader (rough/metal non esistono lì)
   if (tgt.kind === 'shape' && tgt.uo.extra && tgt.uo.extra.mat === 'water' && prop === 'color') {
     const w = tgt.uo.group && tgt.uo.group.children.find(c => c.userData && c.userData.uoWater);
@@ -12651,15 +12662,44 @@ function makePrimitiveMesh(shape, spec) {
 // dell'applicazione — così l'utente può rifinirle e i ritocchi sopravvivono ai reload;
 // qui al build si aggiungono SOLO le proprietà extra (trasparenza, emissivo, riflessi).
 const _uoWaters = [];   // Water delle forme "Acqua": il loop ne fa scorrere le onde (come il Mare)
+// Texture ERBA (colore + normal map, tileable) — caricate una volta, clonate per oggetto
+// (il clone condivide l'immagine ma ha il SUO repeat: ogni prato può avere la sua trama)
+let _grassTexP = null;
+function ensureGrassTextures() {
+  if (!_grassTexP) {
+    const L = new THREE.TextureLoader();
+    const base = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/terrain/';
+    _grassTexP = Promise.all([L.loadAsync(base + 'grasslight-big.jpg'), L.loadAsync(base + 'grasslight-big-nm.jpg')])
+      .then(([map, nrm]) => {
+        map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
+        nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping;
+        return { map, nrm };
+      });
+  }
+  return _grassTexP;
+}
 function applyPresetToMaterial(m, key, extra) {
   if (!key || key === 'water') return;
   const ex = extra || {};
   if (key === 'mirror') { m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 1.7; }
   else if (key === 'metal') { m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 1.0; }
-  else if (key === 'glass') { m.transparent = true; m.opacity = (ex.opacity != null) ? +ex.opacity : 0.22; m.depthWrite = false; }
+  else if (key === 'glass') {
+    m.transparent = true; m.opacity = (ex.opacity != null) ? +ex.opacity : 0.22; m.depthWrite = false;
+    m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 0.8;   // un filo di riflessi: vetro credibile
+  }
   else if (key === 'neon') {
     m.emissive = new THREE.Color((ex.color != null) ? ex.color : '#4a9eff');
     m.emissiveIntensity = (ex.glow != null) ? +ex.glow : 2.0;
+  }
+  else if (key === 'grass') {
+    const rep = (ex.grassRep != null) ? +ex.grassRep : 6;
+    const bump = (ex.grassBump != null) ? +ex.grassBump : 1;
+    ensureGrassTextures().then(({ map, nrm }) => {
+      m.map = map.clone(); m.map.repeat.set(rep, rep); m.map.needsUpdate = true;
+      m.normalMap = nrm.clone(); m.normalMap.repeat.set(rep, rep); m.normalMap.needsUpdate = true;
+      m.normalScale.set(bump, bump);
+      m.needsUpdate = true;
+    }).catch(() => {});
   }
   m.needsUpdate = true;
 }
@@ -12667,8 +12707,11 @@ function applyPresetToMaterial(m, key, extra) {
 const MAT_PRESET_PARAMS = {
   mirror: [{ k: 'envInt',     lbl: 'Riflessi', min: 0,    max: 3,   def: 1.7,  fmt: v => v.toFixed(1) }],
   metal:  [{ k: 'envInt',     lbl: 'Riflessi', min: 0,    max: 3,   def: 1.0,  fmt: v => v.toFixed(1) }],
-  glass:  [{ k: 'opacity',    lbl: 'Opacità',  min: 0.05, max: 0.9, def: 0.22, fmt: v => Math.round(v * 100) + '%' }],
+  glass:  [{ k: 'opacity',    lbl: 'Opacità',  min: 0.05, max: 0.9, def: 0.22, fmt: v => Math.round(v * 100) + '%' },
+           { k: 'envInt',     lbl: 'Riflessi', min: 0,    max: 3,   def: 0.8,  fmt: v => v.toFixed(1) }],
   neon:   [{ k: 'glow',       lbl: 'Intensità', min: 0,   max: 5,   def: 2,    fmt: v => v.toFixed(1) }],
+  grass:  [{ k: 'grassRep',   lbl: 'Trama',    min: 1,    max: 16,  def: 6,    fmt: v => Math.round(v) + '×' },
+           { k: 'grassBump',  lbl: 'Rilievo',  min: 0,    max: 2,   def: 1,    fmt: v => v.toFixed(1) }],
   water:  [{ k: 'distort',    lbl: 'Onde',     min: 0,    max: 8,   def: 2.4,  fmt: v => v.toFixed(1) },
            { k: 'waterSpeed', lbl: 'Velocità', min: 0,    max: 3,   def: 1,    fmt: v => v.toFixed(2) }],
 };
@@ -12686,6 +12729,8 @@ function applyMatParamLive(o, k, v) {
     if (k === 'envInt') m.material.envMapIntensity = v;
     else if (k === 'opacity') m.material.opacity = v;
     else if (k === 'glow') m.material.emissiveIntensity = v;
+    else if (k === 'grassRep') { const r = Math.round(v); if (m.material.map) m.material.map.repeat.set(r, r); if (m.material.normalMap) m.material.normalMap.repeat.set(r, r); }
+    else if (k === 'grassBump') { if (m.material.normalScale) m.material.normalScale.set(v, v); }
   });
 }
 function buildUoShape(o) {
@@ -12723,6 +12768,7 @@ async function applyShapeMatPreset(o, key) {
     metal:  { roughness: 0.3, metalness: 0.95 },
     glass:  { roughness: 0.06, metalness: 0.05 },
     neon:   {},
+    grass:  { color: '#ffffff', roughness: 0.95, metalness: 0 },
     water:  {},
   }[key];
   if (R) { for (const [k, v] of Object.entries(R)) o.extra[k] = v; }
