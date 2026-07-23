@@ -1554,7 +1554,7 @@
     <div class="lp-section-title" style="display:flex;justify-content:space-between;align-items:center;">
       Sole &amp; cielo
       <label data-guide="sky" style="font-size:.72rem;font-weight:normal;cursor:pointer;">
-        <input type="checkbox" id="lp-sky-on"> Cielo realistico
+        <input type="checkbox" id="lp-sky-on"> Cielo dinamico
       </label>
     </div>
     <!-- Pad 2D del sole: trascina il punto per spostare il sole nel cielo (centro = mezzogiorno, bordo = orizzonte) -->
@@ -1586,7 +1586,7 @@
       <input type="range" id="lp-sun-azim" min="0" max="360" step="1" value="45" class="lp-slider">
       <span id="lp-sun-azim-val" class="lp-val">45°</span>
     </div>
-    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina il sole nel pad (o usa Elevazione/Azimut) per muovere luce e ombre dal vivo. Con <b>Cielo realistico</b> il cielo si colora e i materiali riflettono l'atmosfera. <b>Elevazione sotto 0°</b> = sole tramontato: è notte.</div>
+    <div style="font-size:.68rem;opacity:.5;margin-top:5px;line-height:1.45">Trascina il sole nel pad (o usa Elevazione/Azimut) per muovere luce e ombre dal vivo. Con <b>Cielo dinamico</b> il cielo si colora e i materiali riflettono l'atmosfera (all'orizzonte resta sempre un chiarore, mai buio totale). <b>Elevazione sotto 0°</b> = sole tramontato: è notte.</div>
   </div>
 
   <div class="lp-section">
@@ -8650,7 +8650,7 @@ async function init() {
       // Voci della gerarchia (data-guide)
       entrance: { t: 'Punto di partenza (Entrance)', d: 'Da qui parte il visitatore quando entra. Va messo SOPRA una superficie solida (pavimento o modello con collider): sul mare o nel vuoto non è valido e l\'editor lo riporta indietro.' },
       upload:   { t: 'Carica contenuti (.glb / .fbx)', d: 'Aggiungi modelli 3D in .GLB (texture incluse) o .FBX: l\'FBX viene convertito in GLB al volo — funziona bene se ha le texture INCORPORATE (Embed media all\'export). Tieni il file sotto i 40 MB: oltre, chi visita aspetta tempi lunghi. Per i personaggi animati con rig complessi meglio esportare GLB direttamente.' },
-      sky:      { t: 'Cielo realistico', d: 'Attiva un cielo atmosferico (stile Twinmotion): il sole illumina e colora il cielo, l\'orizzonte si scalda al tramonto e i materiali riflettono l\'atmosfera. Costa poco (un cielo + i riflessi si aggiornano solo quando fermi il sole). Se usi uno sfondo 360° o un colore piatto, lascialo spento.' },
+      sky:      { t: 'Cielo dinamico', d: 'Attiva un cielo atmosferico (stile Twinmotion): il sole illumina e colora il cielo, l\'orizzonte si scalda al tramonto e i materiali riflettono l\'atmosfera. All\'orizzonte resta sempre un chiarore (mai buio totale). Costa poco (un cielo + i riflessi si aggiornano solo quando fermi il sole). Se usi uno sfondo 360° o un colore piatto, lascialo spento.' },
       sunpad:   { t: 'Sole nel cielo', d: 'Trascina il pallino per spostare il sole: centro = mezzogiorno (sole alto), bordo = orizzonte; l\'angolo è la direzione (N/E/S/O). Luce e ombre si muovono dal vivo. Un sole molto basso allunga le ombre e scalda i colori.' },
       setday:   { t: 'Imposta come Giorno', d: 'Salva l\'illuminazione che hai ora (sole, colori, cielo, esposizione, nebbia) come nuovo preset "Giorno". Diventa anche il default con cui si aprono le scene nuove. Premilo quando hai trovato la resa che ti piace.' },
     };
@@ -11633,8 +11633,8 @@ function setupLightingPanel() {
           scene.backgroundRotation.set(0, THREE.MathUtils.degToRad(+rot.value), 0);
           scene.backgroundIntensity = +intg.value; scene.backgroundBlurriness = +blur.value;
           Object.assign(_lpBg360State, { rot: +rot.value, int: +intg.value, blur: +blur.value });
-          // PRECEDENZA: la foto 360 spegne il Cielo realistico (tornerà disponibile rimuovendola)
-          if (_skyOn) { setSkyEnabled(false); showNotification('La foto 360° ha la precedenza: Cielo realistico disattivato'); }
+          // PRECEDENZA: la foto 360 spegne il Cielo dinamico (tornerà disponibile rimuovendola)
+          if (_skyOn) { setSkyEnabled(false); showNotification('La foto 360° ha la precedenza: Cielo dinamico disattivato'); }
           params.style.display = ''; if (typeof markDirty === 'function') markDirty();
           showNotification('Sfondo 360° caricato');
           // La carico anche sul progetto: così persiste col Salva e la vedono i visitatori in play
@@ -11953,11 +11953,14 @@ function ensureSky() {
   return _sky;
 }
 function applySkyParamsTo(sky) {
+  // Range SANI: fuori da questi lo shader vira al bianco accecante o al nero pece
+  // (il cielo era "troppo sensibile"): i valori salvati/importati vengono riportati dentro.
+  const cl = (v, a, b) => Math.max(a, Math.min(b, +v || a));
   const u = sky.material.uniforms;
-  u.turbidity.value = _skyParams.turbidity;
-  u.rayleigh.value = _skyParams.rayleigh;
-  u.mieCoefficient.value = _skyParams.mie;
-  u.mieDirectionalG.value = _skyParams.mieG;
+  u.turbidity.value = cl(_skyParams.turbidity, 1.5, 20);
+  u.rayleigh.value = cl(_skyParams.rayleigh, 0.2, 4);
+  u.mieCoefficient.value = cl(_skyParams.mie, 0.0005, 0.05);
+  u.mieDirectionalG.value = cl(_skyParams.mieG, 0.5, 0.95);
 }
 function _sunVec(elev, azim) {
   const e = elev * Math.PI / 180, a = azim * Math.PI / 180;
@@ -11966,7 +11969,10 @@ function _sunVec(elev, azim) {
 function applySkyParams() { if (_sky) { applySkyParamsTo(_sky); if (_skyOn) scheduleSkyEnv(); } }
 function updateSkySun(elev, azim) {
   if (!_sky) return;
-  _sky.material.uniforms.sunPosition.value.copy(_sunVec(elev, azim));
+  // La CUPOLA non scende mai sotto ~2°: col sole all'orizzonte resta un chiarore
+  // d'alba (niente nero totale). La LUCE vera usa l'elevazione reale: ombre e
+  // notte dei preset restano com'erano.
+  _sky.material.uniforms.sunPosition.value.copy(_sunVec(Math.max(elev, 2), azim));
   if (_skyOn) scheduleSkyEnv();
 }
 // L'environment (riflessi/IBL dal cielo) si rigenera SOLO a fine trascinamento (debounce): leggero.
@@ -11993,7 +11999,7 @@ function setSkyEnabled(on) {
   // La foto 360° ha la precedenza assoluta: finché è attiva il Cielo realistico non si accende
   if (on && _lpBg360Tex) {
     const cb0 = document.getElementById('lp-sky-on'); if (cb0) cb0.checked = false;
-    showNotification('C\'è una foto 360° attiva: ha la precedenza sul cielo. Rimuovila per usare il Cielo realistico.');
+    showNotification('C\'è una foto 360° attiva: ha la precedenza sul cielo. Rimuovila per usare il Cielo dinamico.');
     return;
   }
   ensureSky();
