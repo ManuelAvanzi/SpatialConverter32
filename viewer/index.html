@@ -903,6 +903,9 @@
     #coord-editor .mat-row input[type=color] { width: 34px; height: 22px; flex: none; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 5px; background: none; cursor: pointer; }
     #coord-editor .mat-row input[type=range] { flex: 1; min-width: 0; accent-color: #4a9eff; cursor: pointer; }
     #coord-editor .mat-val { width: 38px; flex: none; text-align: right; font-size: .7rem; color: #aeb9c8; font-family: monospace; }
+    /* Tendine native: le <option> ereditano il testo chiaro sul menu BIANCO del browser
+       → regola dedicata scura, coerente con la palette (vale per tutti i select del viewer) */
+    select option { background: #141a24; color: #e8edf5; }
     /* Header oggetto: checkbox "attivo" + icona + nome (stile Unity) */
     #coord-editor .insp-head { display: flex; align-items: center; gap: 8px;
       padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 10px; }
@@ -1711,6 +1714,9 @@
     <div class="mat-row"><span>Colore</span><input type="color" id="mat-color" title="Colore del materiale"></div>
     <div class="mat-row"><span>Ruvidità</span><input type="range" id="mat-rough" min="0" max="100" step="1" title="Roughness"><span id="mat-rough-v" class="mat-val"></span></div>
     <div class="mat-row"><span>Metallo</span><input type="range" id="mat-metal" min="0" max="100" step="1" title="Metalness"><span id="mat-metal-v" class="mat-val"></span></div>
+    <!-- Parametri del PRESET attivo (variano per preset: riflessi, opacità, onde…) -->
+    <div class="mat-row" id="mat-p1-row" style="display:none"><span id="mat-p1-lbl">—</span><input type="range" id="mat-p1" min="0" max="100" step="1"><span id="mat-p1-v" class="mat-val"></span></div>
+    <div class="mat-row" id="mat-p2-row" style="display:none"><span id="mat-p2-lbl">—</span><input type="range" id="mat-p2" min="0" max="100" step="1"><span id="mat-p2-v" class="mat-val"></span></div>
   </div>
   <!-- Componente Animazione (solo modelli con clip) -->
   <div id="anim-comp" style="display:none">
@@ -10516,7 +10522,21 @@ function refreshInspectorProps() {
       ro.disabled = isWater; me.disabled = isWater;
       ro.parentElement.style.opacity = isWater ? '.45' : '';
       me.parentElement.style.opacity = isWater ? '.45' : '';
-    } else matComp.style.display = 'none';
+      // Slider extra del preset (P1/P2): riflessi, opacità, onde… — valori da extra o default
+      const defs = (isShape && preset && MAT_PRESET_PARAMS[preset]) || [];
+      _matParamDefs = { uo: isShape ? tgt.uo : null, defs };
+      for (const [id, i] of [['mat-p1', 0], ['mat-p2', 1]]) {
+        const row = document.getElementById(id + '-row'), d = defs[i];
+        if (!row) continue;
+        row.style.display = d ? '' : 'none';
+        if (d) {
+          const val = (tgt.uo.extra && tgt.uo.extra[d.k] != null) ? +tgt.uo.extra[d.k] : d.def;
+          document.getElementById(id + '-lbl').textContent = d.lbl;
+          document.getElementById(id).value = Math.round((val - d.min) / (d.max - d.min) * 100);
+          document.getElementById(id + '-v').textContent = d.fmt(val);
+        }
+      }
+    } else { matComp.style.display = 'none'; _matParamDefs = null; }
   }
   const box = document.getElementById('ce-props');
   const lbl = document.getElementById('ce-props-label');
@@ -11187,6 +11207,25 @@ function setupCoordEditor() {
       await applyShapeMatPreset(tgt.uo, _mp.value || null);
       showNotification(_mp.value ? '✨ Materiale applicato: ' + _mp.options[_mp.selectedIndex].text : 'Materiale standard ripristinato');
     });
+    // Slider extra del preset (P1/P2): applicazione LIVE + persistenza su extra al rilascio
+    for (const [pid, pidx] of [['mat-p1', 0], ['mat-p2', 1]]) {
+      const pel = document.getElementById(pid);
+      if (!pel) continue;
+      pel.addEventListener('input', () => {
+        const st = _matParamDefs; if (!st || !st.uo || !st.defs[pidx]) return;
+        const d = st.defs[pidx];
+        const v = d.min + (+pel.value / 100) * (d.max - d.min);
+        document.getElementById(pid + '-v').textContent = d.fmt(v);
+        st.uo.extra = st.uo.extra || {};
+        st.uo.extra[d.k] = +v.toFixed(3);
+        applyMatParamLive(st.uo, d.k, v);
+      });
+      pel.addEventListener('change', () => {
+        const st = _matParamDefs; if (!st || !st.uo) return;
+        saveUserObjects();
+        if (typeof markDirty === 'function') markDirty();
+      });
+    }
     const _mc = document.getElementById('mat-color'), _mr = document.getElementById('mat-rough'), _mm = document.getElementById('mat-metal');
     if (_mc) { _mc.addEventListener('pointerdown', captureMatSnap); _mc.addEventListener('input', e => applyMat('color', e.target.value)); _mc.addEventListener('change', pushMatUndo); }
     if (_mr) { _mr.addEventListener('pointerdown', captureMatSnap); _mr.addEventListener('input', e => { const v = +e.target.value; applyMat('roughness', v / 100); document.getElementById('mat-rough-v').textContent = v + '%'; }); _mr.addEventListener('change', pushMatUndo); }
@@ -12614,13 +12653,40 @@ function makePrimitiveMesh(shape, spec) {
 const _uoWaters = [];   // Water delle forme "Acqua": il loop ne fa scorrere le onde (come il Mare)
 function applyPresetToMaterial(m, key, extra) {
   if (!key || key === 'water') return;
-  if (key === 'mirror') { m.envMapIntensity = 1.7; }
-  else if (key === 'glass') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false; }
+  const ex = extra || {};
+  if (key === 'mirror') { m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 1.7; }
+  else if (key === 'metal') { m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 1.0; }
+  else if (key === 'glass') { m.transparent = true; m.opacity = (ex.opacity != null) ? +ex.opacity : 0.22; m.depthWrite = false; }
   else if (key === 'neon') {
-    m.emissive = new THREE.Color((extra && extra.color != null) ? extra.color : '#4a9eff');
-    m.emissiveIntensity = 2.0;
+    m.emissive = new THREE.Color((ex.color != null) ? ex.color : '#4a9eff');
+    m.emissiveIntensity = (ex.glow != null) ? +ex.glow : 2.0;
   }
   m.needsUpdate = true;
+}
+// Parametri regolabili per preset (slider generici P1/P2 del pannello Materiale)
+const MAT_PRESET_PARAMS = {
+  mirror: [{ k: 'envInt',     lbl: 'Riflessi', min: 0,    max: 3,   def: 1.7,  fmt: v => v.toFixed(1) }],
+  metal:  [{ k: 'envInt',     lbl: 'Riflessi', min: 0,    max: 3,   def: 1.0,  fmt: v => v.toFixed(1) }],
+  glass:  [{ k: 'opacity',    lbl: 'Opacità',  min: 0.05, max: 0.9, def: 0.22, fmt: v => Math.round(v * 100) + '%' }],
+  neon:   [{ k: 'glow',       lbl: 'Intensità', min: 0,   max: 5,   def: 2,    fmt: v => v.toFixed(1) }],
+  water:  [{ k: 'distort',    lbl: 'Onde',     min: 0,    max: 8,   def: 2.4,  fmt: v => v.toFixed(1) },
+           { k: 'waterSpeed', lbl: 'Velocità', min: 0,    max: 3,   def: 1,    fmt: v => v.toFixed(2) }],
+};
+let _matParamDefs = null;   // { uo, defs } della selezione corrente (per gli slider P1/P2)
+function applyMatParamLive(o, k, v) {
+  const g = o.group; if (!g) return;
+  if (k === 'distort' || k === 'waterSpeed') {
+    const w = g.children.find(c => c.userData && c.userData.uoWater); if (!w) return;
+    if (k === 'distort') w.material.uniforms.distortionScale.value = v;
+    else w.userData.speed = v;
+    return;
+  }
+  g.traverse(m => {
+    if (!m.isMesh || !m.material) return;
+    if (k === 'envInt') m.material.envMapIntensity = v;
+    else if (k === 'opacity') m.material.opacity = v;
+    else if (k === 'glow') m.material.emissiveIntensity = v;
+  });
 }
 function buildUoShape(o) {
   const shape = (o.extra && o.extra.shape) || 'cube';
@@ -12634,9 +12700,11 @@ function buildUoShape(o) {
       sunDirection: (typeof dirLight !== 'undefined' && dirLight) ? dirLight.position.clone().normalize() : new THREE.Vector3(0, 1, 0),
       sunColor: 0xffffff,
       waterColor: new THREE.Color((o.extra && o.extra.color != null) ? o.extra.color : '#06283c').getHex(),
-      distortionScale: 2.4, fog: !!(scene && scene.fog) });
+      distortionScale: (o.extra && o.extra.distort != null) ? +o.extra.distort : 2.4,
+      fog: !!(scene && scene.fog) });
     w.rotation.copy(base.rotation); w.position.copy(base.position);
     w.userData.uoWater = true;
+    w.userData.speed = (o.extra && o.extra.waterSpeed != null) ? +o.extra.waterSpeed : 1;
     o.group.add(w);
     _uoWaters.push(w);
     return;
@@ -14331,7 +14399,7 @@ function animate(timestamp, frame) {
     const w = _uoWaters[i];
     let n = w; while (n.parent) n = n.parent;
     if (n !== scene) { _uoWaters.splice(i, 1); continue; }
-    w.material.uniforms['time'].value += delta;
+    w.material.uniforms['time'].value += delta * (w.userData.speed != null ? w.userData.speed : 1);
   }
   if (_sky && _skyOn) {   // il cielo segue la camera → appare infinito, sempre dentro il far plane
     camera.getWorldPosition(_sky.position);
