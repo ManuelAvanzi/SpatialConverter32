@@ -12354,7 +12354,12 @@ function applySceneConfig(cfg) {
   for (const [id, k] of [['set-ui-first', 'first'], ['set-ui-third', 'third'], ['set-ui-overhead', 'overhead'], ['set-ui-add', 'add']]) {
     const el = document.getElementById(id); if (el) el.checked = _uiPerms[k] !== false;
   }
-  // 12) outliner + spawn + dirty
+  // 12) menu di scena (pulsanti) — l'import lo applica come le altre feature
+  if (cfg.sceneMenu && Array.isArray(cfg.sceneMenu.items) && cfg.sceneMenu.items.length) {
+    SCENE_CONFIG.sceneMenu = cfg.sceneMenu;
+    if (typeof initSceneMenuFromConfig === 'function') initSceneMenuFromConfig();
+  }
+  // 13) outliner + spawn + dirty
   if (typeof scheduleExtras === 'function') scheduleExtras();
   if (cfg.entrances && cfg.entrances.length) applySpawn();
   markDirty();
