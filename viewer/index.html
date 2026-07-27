@@ -1217,8 +1217,8 @@
   <h3>Infopoint</h3>
   <label>Titolo</label>
   <input type="text" id="uo-note-title" maxlength="60" placeholder="es. Benvenuti!">
-  <label>Testo <span id="uo-note-count" style="float:right;color:#8ea0b8">0/450</span></label>
-  <textarea id="uo-note-text" rows="5" maxlength="450" placeholder="Il messaggio che comparirà nella scena"></textarea>
+  <label>Testo <span id="uo-note-count" style="float:right;color:#8ea0b8">0/1000</span></label>
+  <textarea id="uo-note-text" rows="5" maxlength="1000" placeholder="Il messaggio che comparirà nella scena"></textarea>
   <div class="uo-actions"><button class="pri" id="uo-note-ok">Crea infopoint</button><button id="uo-note-cancel">Annulla</button></div>
 </div></div>
 
@@ -1319,7 +1319,7 @@
   <div id="ipo-text"></div>
   <div id="ipo-editbox">
     <input type="text" id="ipo-e-title" placeholder="Titolo">
-    <textarea id="ipo-e-text" rows="6" maxlength="450" placeholder="Testo"></textarea>
+    <textarea id="ipo-e-text" rows="6" maxlength="1000" placeholder="Testo"></textarea>
     <div class="ipo-row">
       <button class="ipo-act" id="ipo-e-img">Cambia immagine</button>
       <button class="ipo-act" id="ipo-e-noimg">Rimuovi immagine</button>
@@ -1837,8 +1837,8 @@
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Infopoint</div>
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo</span></div>
     <input type="text" id="ipc-title" placeholder="Es. Area Intermodale" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
-    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo</span><span id="ipc-count" style="font-size:.68rem;color:#7d8aa0">0/450</span></div>
-    <textarea id="ipc-text" rows="5" maxlength="450" placeholder="Il contenuto della scheda: descrizione, regole, curiosità…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo</span><span id="ipc-count" style="font-size:.68rem;color:#7d8aa0">0/1000</span></div>
+    <textarea id="ipc-text" rows="5" maxlength="1000" placeholder="Il contenuto della scheda: descrizione, regole, curiosità…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Immagine (opzionale, in cima alla scheda)</span></div>
     <div style="display:flex;gap:6px;margin-bottom:6px">
       <button class="ce-prop" id="ipc-img-btn">Carica immagine</button>
@@ -3660,7 +3660,7 @@ function defaultSceneSpawn() {
 // ═══ INFOPOINT (il "Point of Interest" di Spatial): marker nel mondo che, quando
 // ti avvicini entro il raggio, mostra una scheda 3D con titolo, testo e immagine. ═══
 const IP_STORE_KEY = 'sc32-infopoints' + _KP;
-const IP_TEXT_MAX = 450;   // tetto caratteri del testo della scheda (l'eccesso viene tagliato)
+const IP_TEXT_MAX = 1000;   // tetto caratteri del testo della scheda (l'eccesso viene tagliato)
 const infopoints = [];   // {id, group, title, text, img, radius, fg, bg, fs, editable}
 let _ipSeq = 0;
 function nextInfopointId() { return Math.max(_ipSeq, infopoints.reduce((a, i) => Math.max(a, i.id || 0), 0)) + 1; }
@@ -3743,7 +3743,10 @@ async function buildInfopointCard(ip) {
     return out;
   };
   const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
-  const textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2).slice(0, 20) : [];
+  // Con 1000 caratteri il testo può superare la scheda: fino a 24 righe poi "…"
+  // (il testo completo si legge sempre nell'overlay che si apre con la lente)
+  let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  if (textLines.length > 24) { textLines = textLines.slice(0, 24); textLines[23] += ' …'; }
   let img = null, imgH = 0;
   if (ip.img) {
     try {
@@ -6638,7 +6641,10 @@ function buildUoNote(o) {
     return out;
   };
   const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
-  const textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2).slice(0, 20) : [];
+  // Con 1000 caratteri il testo può superare la scheda: fino a 24 righe poi "…"
+  // (il testo completo si legge sempre nell'overlay che si apre con la lente)
+  let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  if (textLines.length > 24) { textLines = textLines.slice(0, 24); textLines[23] += ' …'; }
   const H = Math.max(120, PAD + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
   c.width = W; c.height = H;
   ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
@@ -7674,7 +7680,7 @@ function openUoEditor(o) {
     _uoEditTarget = o;
     document.getElementById('uo-note-title').value = (o.extra && o.extra.title) || '';
     const t = document.getElementById('uo-note-text'); t.value = (o.extra && o.extra.text) || '';
-    document.getElementById('uo-note-count').textContent = t.value.length + '/450';
+    document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
     document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
     document.getElementById('uo-note-modal').classList.add('open');
     setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
@@ -7855,7 +7861,7 @@ function selectionTargets() {
       _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
       document.getElementById('uo-note-title').value = '';
       document.getElementById('uo-note-text').value = '';
-      document.getElementById('uo-note-count').textContent = '0/450';
+      document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
       document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
       document.getElementById('uo-note-modal').classList.add('open');
       setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
@@ -7928,7 +7934,7 @@ function selectionTargets() {
   document.getElementById('uo-note-cancel').onclick = () => { document.getElementById('uo-note-modal').classList.remove('open'); _uoEditTarget = null; };
   {
     const noteTxt = document.getElementById('uo-note-text');
-    noteTxt.addEventListener('input', () => { document.getElementById('uo-note-count').textContent = noteTxt.value.length + '/450'; });
+    noteTxt.addEventListener('input', () => { document.getElementById('uo-note-count').textContent = noteTxt.value.length + '/' + IP_TEXT_MAX; });
     for (const id of ['uo-note-title', 'uo-note-text']) {   // scrivere non muove il personaggio
       const el = document.getElementById(id);
       el.addEventListener('keydown', e => e.stopPropagation());
