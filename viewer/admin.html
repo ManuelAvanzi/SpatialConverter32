@@ -427,13 +427,77 @@ function buildFilters() {
   row.appendChild(tog);
 }
 
+/* ── Ricerca permissiva ──
+   Maiuscole e accenti ignorati; la query è spezzata in parole e OGNI parola deve
+   trovarsi da qualche parte tra nome, slug e tag (in qualsiasi ordine: "hotel vr"
+   trova "57-Hotel Sicuro in VR"). Refusi tollerati (1 lettera per parole di 4+,
+   2 per 8+). I risultati sono ordinati per pertinenza: match nel nome prima di
+   match nei tag o approssimati. */
+const _norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function _editDist(a, b, max) {           // Levenshtein con soglia (oltre max esce subito)
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (cur[j] < best) best = cur[j];
+    }
+    if (best > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function _projectHay(p) {                 // indice di ricerca del progetto (cache sull'oggetto)
+  if (!p._hay) {
+    const name = _norm(p.name);
+    p._hay = { name, words: name.split(/[^a-z0-9]+/).filter(Boolean),
+               slug: _norm(p.slug + ' ' + (p.assetPrefix || '')),
+               tags: (p.tags || []).map(_norm) };
+  }
+  return p._hay;
+}
+function _tokenScore(tok, hay) {          // 0 = la parola non c'è; più alto = match migliore
+  if (hay.name === tok) return 60;
+  let s = 0;
+  for (const w of hay.words) {
+    if (w === tok) { s = 40; break; }
+    if (w.startsWith(tok)) s = Math.max(s, 30);
+  }
+  if (!s && hay.name.includes(tok)) s = 24;
+  for (const t of hay.tags) {
+    if (t === tok) s = Math.max(s, 20);
+    else if (t.includes(tok)) s = Math.max(s, 12);
+  }
+  if (hay.slug.includes(tok)) s = Math.max(s, 16);
+  if (!s && tok.length >= 4) {            // tolleranza refusi, solo se niente ha matchato
+    const max = tok.length >= 8 ? 2 : 1;
+    for (const w of hay.words.concat(hay.tags))
+      if (_editDist(tok, w, max) <= max) { s = 8; break; }
+  }
+  return s;
+}
 function render() {
-  const q = $('#search').value.trim().toLowerCase();
+  const tokens = _norm($('#search').value).split(/\s+/).filter(Boolean);
   const grid = $('#grid');
-  let items = PROJECTS.filter(p =>
-    (!activeTag || (p.tags || []).includes(activeTag)) &&
-    (!q || p.name.toLowerCase().includes(q) || p.slug.includes(q)));
-  if (!items.length) { grid.innerHTML = '<div class="empty">Nessun progetto. Creane uno con “＋ Nuovo progetto”.</div>'; return; }
+  let items = PROJECTS.filter(p => !activeTag || (p.tags || []).includes(activeTag));
+  if (tokens.length) {
+    items = items.map(p => {
+      const hay = _projectHay(p); let score = 0;
+      for (const tok of tokens) {
+        const s = _tokenScore(tok, hay);
+        if (!s) return null;
+        score += s;
+      }
+      return { p, score };
+    }).filter(Boolean).sort((a, b) => b.score - a.score).map(x => x.p);
+  }
+  if (!items.length) {
+    grid.innerHTML = (tokens.length || activeTag)
+      ? '<div class="empty">Nessun progetto corrisponde alla ricerca.</div>'
+      : '<div class="empty">Nessun progetto. Creane uno con “＋ Nuovo progetto”.</div>';
+    return;
+  }
   grid.innerHTML = '';
   for (const p of items) {
     const date = p.updatedAt ? new Date(p.updatedAt).toLocaleDateString('it-IT') : '';
