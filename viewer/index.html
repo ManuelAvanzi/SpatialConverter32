@@ -6616,9 +6616,39 @@ async function addUserObject(data, opts = {}) {
   if (opts.fresh) { if (EDIT_MODE && !_previewMode) selectUserObject(o); else showUoPill(o); }   // in anteprima/play: pill col gizmo
   return o;
 }
+// Pannello SEGNAPOSTO quando il file di un'immagine non c'è più o non si carica:
+// prima l'oggetto restava un gruppo VUOTO — in lista c'era ma in scena era invisibile
+// e sembrava sparito. Così invece si vede, si seleziona e si ripara con "Sostituisci immagine".
+function buildUoMissing(o, why) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 384;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(18,23,32,0.94)'; g.fillRect(0, 0, 512, 384);
+  g.strokeStyle = '#f2b544'; g.lineWidth = 9; g.setLineDash([26, 15]); g.strokeRect(13, 13, 486, 358);
+  g.setLineDash([]); g.strokeStyle = '#8ea0b8'; g.lineWidth = 7;
+  g.strokeRect(176, 84, 160, 116);
+  g.beginPath(); g.moveTo(192, 184); g.lineTo(238, 138); g.lineTo(272, 170); g.lineTo(298, 146); g.lineTo(320, 166); g.stroke();
+  g.beginPath(); g.arc(222, 116, 9, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#eef2f6'; g.font = 'bold 30px system-ui, Arial'; g.textAlign = 'center';
+  g.fillText(why, 256, 258);
+  g.fillStyle = '#9aa3b0'; g.font = '23px system-ui, Arial';
+  g.fillText('Selezionala e usa "Sostituisci immagine"', 256, 300);
+  g.fillText('per ricaricare il file', 256, 330);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const H = 1.3;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(H * 4 / 3, H),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+  mesh.position.y = H / 2 + 0.1;
+  mesh.userData.noCollider = true;   // il segnaposto non deve mai diventare un muro
+  o.group.add(mesh);
+  o._missing = true;
+  console.warn('[immagine] segnaposto per "' + (o.name || o.id) + '": ' + why + ' (src: ' + String(o.src).slice(0, 80) + ')');
+}
 async function buildUoImage(o) {
-  const url = await resolveUoSrc(o.src); if (!url) return;
-  const tex = await new Promise((res, rej) => new THREE.TextureLoader().load(url, res, undefined, rej));
+  const url = await resolveUoSrc(o.src);
+  if (!url) { buildUoMissing(o, 'File non trovato'); return; }
+  // niente reject: se il caricamento fallisce (rete/permessi) si mostra il segnaposto
+  const tex = await new Promise(res => new THREE.TextureLoader().load(url, res, undefined, () => res(null)));
+  if (!tex) { buildUoMissing(o, 'Immagine non caricabile'); return; }
   tex.colorSpace = THREE.SRGBColorSpace;
   const aspect = tex.image.width / tex.image.height, H = 1.3;
   // PNG/WebP con canale ALPHA: la trasparenza va rispettata (loghi ritagliati che
@@ -7119,12 +7149,16 @@ function removeUserObject(o, silent) {
 // ── Upload (redazione) o IndexedDB (visitatore / fallback) ──
 async function storeUserFile(file) {
   if (EDIT_MODE && PROJECT_SLUG) {
+    let why = 'rete assente';
     try {
       const fd = new FormData(); fd.append('file', file);
       const r = await fetch('/api/projects/' + encodeURIComponent(PROJECT_SLUG) + '/asset', { method: 'POST', body: fd });
       if (r.ok) { const j = await r.json(); if (j.url) return j.url; }
+      why = r.status === 401 ? 'sessione scaduta — ricarica la pagina e riaccedi' : 'errore ' + r.status;
     } catch {}
-    showNotification('⚠️ Upload non riuscito: oggetto salvato solo in locale');
+    // Fallback IndexedDB = TRAPPOLA in redazione: il file resta SOLO su questo browser
+    // e per gli altri (o dopo una pulizia del browser) l'oggetto mostra il segnaposto.
+    showNotification('⚠️ Upload sul server NON riuscito (' + why + '): il file resterà solo su questo browser e può sparire. Ricarica l\'immagine appena possibile.');
   }
   const key = 'f' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
   await uoIdbPut(key, file);
