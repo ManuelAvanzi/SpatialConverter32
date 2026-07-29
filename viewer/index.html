@@ -1711,6 +1711,7 @@
       <option value="neon">Neon (emissivo)</option>
       <option value="grass">Erba</option>
       <option value="water">Acqua</option>
+      <option value="invisible">Invisibile (solo collider)</option>
     </select></div>
     <div class="mat-row"><span>Colore</span><input type="color" id="mat-color" title="Colore del materiale"></div>
     <div class="mat-row"><span>Ruvidità</span><input type="range" id="mat-rough" min="0" max="100" step="1" title="Roughness"><span id="mat-rough-v" class="mat-val"></span></div>
@@ -3588,6 +3589,7 @@ function togglePreview() {
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
   for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); if (!inPlay()) o._triggered = false; }   // icone Empty/Audio: solo in editor; reset audio triggerati
+  if (typeof syncInvisibleShapes === 'function') syncInvisibleShapes();   // forme "Invisibile": fantasma in editor, sparite in play
   // Animazioni con "Parte da sola in play" spenta: ferme al primo frame in anteprima/play, libere in editor
   for (const c of gltfCharacters) if (c.action && c._auto === false) {
     if (inPlay()) { c.action.reset(); c.action.paused = true; }
@@ -12700,9 +12702,31 @@ function ensureGrassTextures() {
   }
   return _grassTexP;
 }
+// ── Preset "Invisibile": la mesh non si vede ma resta SOLIDA (muri di collider). ──
+// In editor è un fantasma azzurrino (si vede e si seleziona); in play/anteprima non
+// scrive pixel (colorWrite=false). NB: opacity resta > 0 e material.visible resta true,
+// così il filtro anti-"muri invisibili" di toggleCollider non la scarta: questa è
+// l'unica invisibilità INTENZIONALE.
+function applyInvisibleMat(m, play) {
+  m.transparent = true; m.depthWrite = false;
+  m.colorWrite = !play;
+  m.opacity = play ? 1 : 0.25;
+  if (!play) m.color.set('#4a9eff');
+  m.needsUpdate = true;
+}
+function syncInvisibleShapes() {
+  for (const o of userObjects) {
+    if (o.type !== 'shape' || !o.group || !(o.extra && o.extra.mat === 'invisible')) continue;
+    o.group.traverse(n => {
+      if (!n.isMesh || !n.material || n.userData.noCollider) return;
+      (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => applyInvisibleMat(m, inPlay()));
+    });
+  }
+}
 function applyPresetToMaterial(m, key, extra) {
   if (!key || key === 'water') return;
   const ex = extra || {};
+  if (key === 'invisible') { applyInvisibleMat(m, inPlay()); return; }
   if (key === 'mirror') { m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 1.7; }
   else if (key === 'metal') { m.envMapIntensity = (ex.envInt != null) ? +ex.envInt : 1.0; }
   else if (key === 'glass') {
@@ -12779,6 +12803,7 @@ function buildUoShape(o) {
   }
   const mesh = makePrimitiveMesh(shape, o.extra);
   applyPresetToMaterial(mesh.material, preset, o.extra);
+  if (preset === 'invisible') { mesh.castShadow = false; mesh.receiveShadow = false; }   // un muro invisibile non proietta ombre
   o.group.add(mesh);
   if (o.extra && o.extra.wireframe) applyModelWireframe(o.group, true);   // forma in fil di ferro (salvata)
 }
@@ -12794,6 +12819,7 @@ async function applyShapeMatPreset(o, key) {
     neon:   {},
     grass:  { color: '#ffffff', roughness: 0.95, metalness: 0 },
     water:  {},
+    invisible: {},
   }[key];
   if (R) { for (const [k, v] of Object.entries(R)) o.extra[k] = v; }
   await _rebuildUoContent(o, buildUoShape);
