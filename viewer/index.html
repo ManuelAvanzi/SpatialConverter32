@@ -6527,6 +6527,36 @@ async function resolveUoSrc(src) {
   }
   return src;
 }
+// ── RECUPERO AUTOMATICO dei contenuti rimasti solo su questo browser ──
+// Un src "idb:" su un oggetto della REDAZIONE = l'upload di allora era fallito e il
+// file vive solo nell'IndexedDB locale (su altri browser: segnaposto "File non trovato").
+// Al primo giro in editor, se il blob c'è, lo carichiamo sul server e aggiorniamo il
+// record: da quel momento il contenuto si vede ovunque, per sempre.
+const _HEAL_EXT = { 'image/png': '.png', 'image/webp': '.webp', 'image/jpeg': '.jpg', 'application/pdf': '.pdf', 'video/mp4': '.mp4', 'model/gltf-binary': '.glb' };
+const _HEAL_EXT_BY_TYPE = { image: '.jpg', bg360: '.jpg', pdf: '.pdf', mp4: '.mp4', model: '.glb' };
+async function healUoSrc(o) {
+  if (!EDIT_MODE || !PROJECT_SLUG || !o || o.own) return;
+  if (!o.src || !o.src.startsWith('idb:') || o._healTried) return;
+  o._healTried = true;
+  const blob = await uoIdbGet(o.src.slice(4));
+  if (!blob) return;
+  const ext = _HEAL_EXT[blob.type] || _HEAL_EXT_BY_TYPE[o.type];
+  if (!ext) return;
+  try {
+    const name = String(o.name || 'contenuto').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[a-z0-9]+$/i, '');
+    const fd = new FormData();
+    fd.append('file', new File([blob], name + ext, { type: blob.type || 'application/octet-stream' }));
+    const r = await fetch('/api/projects/' + encodeURIComponent(PROJECT_SLUG) + '/asset', { method: 'POST', body: fd });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j.url) return;
+    o.src = j.url;
+    saveUserObjects();
+    if (typeof markDirty === 'function') markDirty();
+    showNotification('🔧 "' + (o.name || 'contenuto') + '": file recuperato da questo browser e caricato sul server — ricordati di salvare il progetto');
+    console.log('[recupero] ' + (o.name || o.id) + ' → ' + j.url);
+  } catch {}
+}
 // Punto di spawn: 2 m davanti alla camera, rivolto verso il giocatore
 function uoSpawnPose() {
   const head = camera.getWorldPosition(new THREE.Vector3());
@@ -6644,6 +6674,7 @@ function buildUoMissing(o, why) {
   console.warn('[immagine] segnaposto per "' + (o.name || o.id) + '": ' + why + ' (src: ' + String(o.src).slice(0, 80) + ')');
 }
 async function buildUoImage(o) {
+  await healUoSrc(o);   // file rimasto solo su questo browser → lo carica sul server
   const url = await resolveUoSrc(o.src);
   if (!url) { buildUoMissing(o, 'File non trovato'); return; }
   // niente reject: se il caricamento fallisce (rete/permessi) si mostra il segnaposto
@@ -6718,6 +6749,7 @@ function fixTransparentMaterials(root) {
   });
 }
 async function buildUoModel(o, fresh) {
+  await healUoSrc(o);   // file rimasto solo su questo browser → lo carica sul server
   const url = await resolveUoSrc(o.src); if (!url) return;
   const g = await new Promise((res, rej) => new GLTFLoader().load(url, res, undefined, rej));
   const root = g.scene;
@@ -6857,6 +6889,7 @@ function buildUoYoutube(o) {
   o.group.add(mesh);
 }
 async function buildUoMp4(o) {
+  await healUoSrc(o);   // file rimasto solo su questo browser → lo carica sul server
   const url = await resolveUoSrc(o.src); if (!url) return;
   const v = document.createElement('video');
   // Modello "Spatial": POSTER subito visibile (mai schermi neri), AUTOPLAY MUTO in loop in
@@ -7067,6 +7100,7 @@ function ensurePdfJs() {
 }
 const UO_PDF_NAV = 84;   // altezza barra di navigazione sul canvas
 async function buildUoPdf(o) {
+  await healUoSrc(o);   // file rimasto solo su questo browser → lo carica sul server
   const url = await resolveUoSrc(o.src); if (!url) return;
   const lib = await ensurePdfJs();
   const doc = await lib.getDocument(url).promise;
@@ -7150,12 +7184,17 @@ function removeUserObject(o, silent) {
 async function storeUserFile(file) {
   if (EDIT_MODE && PROJECT_SLUG) {
     let why = 'rete assente';
-    try {
-      const fd = new FormData(); fd.append('file', file);
-      const r = await fetch('/api/projects/' + encodeURIComponent(PROJECT_SLUG) + '/asset', { method: 'POST', body: fd });
-      if (r.ok) { const j = await r.json(); if (j.url) return j.url; }
-      why = r.status === 401 ? 'sessione scaduta — ricarica la pagina e riaccedi' : 'errore ' + r.status;
-    } catch {}
+    // due tentativi: un singhiozzo di rete non deve più lasciare il file solo sul browser
+    for (let tent = 0; tent < 2; tent++) {
+      try {
+        const fd = new FormData(); fd.append('file', file);
+        const r = await fetch('/api/projects/' + encodeURIComponent(PROJECT_SLUG) + '/asset', { method: 'POST', body: fd });
+        if (r.ok) { const j = await r.json(); if (j.url) return j.url; }
+        why = r.status === 401 ? 'sessione scaduta — ricarica la pagina e riaccedi' : 'errore ' + r.status;
+        if (r.status === 401) break;                      // riprovare non serve: serve riaccedere
+      } catch {}
+      if (tent === 0) await new Promise(res => setTimeout(res, 900));
+    }
     // Fallback IndexedDB = TRAPPOLA in redazione: il file resta SOLO su questo browser
     // e per gli altri (o dopo una pulizia del browser) l'oggetto mostra il segnaposto.
     showNotification('⚠️ Upload sul server NON riuscito (' + why + '): il file resterà solo su questo browser e può sparire. Ricarica l\'immagine appena possibile.');

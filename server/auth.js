@@ -2,8 +2,14 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 
-// Secret stabile se impostato, altrimenti random per-avvio (logout a ogni redeploy)
-const SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+// Secret STABILE: JWT_SECRET se impostato; altrimenti derivato dalla password di
+// redazione — stabile tra i deploy. Prima era random per-avvio: OGNI deploy invalidava
+// i cookie di chi stava lavorando e upload/salvataggi fallivano con 401 a metà sessione
+// (immagini "salvate" solo sul browser). Random solo se manca anche la password.
+const SECRET = process.env.JWT_SECRET
+  || (process.env.EDITOR_PASSWORD
+    ? crypto.createHash('sha256').update('sct-jwt-v1:' + process.env.EDITOR_PASSWORD).digest('hex')
+    : crypto.randomBytes(32).toString('hex'));
 const COOKIE = 'sct';
 
 function makeToken() { return jwt.sign({ role: 'redazione' }, SECRET, { expiresIn: '7d' }); }
