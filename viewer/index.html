@@ -2026,6 +2026,8 @@ function ensureFarCoversSea() {
     camera.far = need;
     camera.near = Math.min(0.4, Math.max(camera.near, need / 5000));      // near ≤ 0.4: niente clip ravvicinato in 1ª persona
     camera.updateProjectionMatrix();
+    // la camera della terza persona segue lo stesso far (sennò lì il taglio resta)
+    if (typeof followCam !== 'undefined' && followCam) { followCam.far = camera.far; followCam.updateProjectionMatrix(); }
     return true;
   }
   return false;
@@ -5559,7 +5561,7 @@ function toggleThirdPerson() {
   if (!thirdPerson && cameraMode === 'overhead') toggleOverhead();
   thirdPerson = !thirdPerson;
   if (thirdPerson) {
-    if (!followCam) followCam = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 500);
+    if (!followCam) followCam = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, camera.far);   // stesso far della vista principale: niente tagli in terza persona
     loadAvatar();
     _tpPrevHead.copy(camera.position);
     _tpYaw = cameraYaw + Math.PI;        // l'avatar parte voltato come la vista
@@ -8136,8 +8138,10 @@ async function init() {
   scene.background = new THREE.Color(0x87CEEB);
   scene.fog = new THREE.FogExp2(0x87CEEB, 0.008);
 
-  // Camera
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
+  // Camera — far a 10 km: anche gli oggetti lontani della scena si vedono SEMPRE
+  // (prima era 500 m e le parti distanti dei progetti grandi sparivano di netto;
+  // col mare ensureFarCoversSea può alzarlo ulteriormente, mai abbassarlo)
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 10000);
   camera.position.set(0, 1.7, 0);
 
   // Luce ambiente
