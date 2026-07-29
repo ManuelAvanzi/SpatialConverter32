@@ -1380,6 +1380,7 @@
       </select></div>
     <div class="sf-hint">La griglia è un riferimento dell'editor: non compare in anteprima né per chi visita la scena pubblicata. Il pavimento è nella lista Oggetti, dove puoi nasconderlo o eliminarlo.</div>
     <label class="set-row"><input type="checkbox" id="set-clicktp" checked> Doppio click sul terreno = teletrasporto</label>
+    <label class="set-row" title="Indicizza le collisioni dei modelli (three-mesh-bvh): con modelli molto pesanti il movimento resta fluido. Si salva col progetto: i visitatori vedono l'ambiente con questa impostazione."><input type="checkbox" id="set-fastcol"> Collisioni veloci (modelli pesanti)</label>
     <div class="sf-hint">Fai doppio click (o doppio tap) su un punto con un collider per spostartici. Salvato col progetto.</div>
     <div class="set-row" style="cursor:default;margin-top:4px"><span style="flex:1;font-weight:600">Pulsanti del visitatore</span></div>
     <label class="set-row"><input type="checkbox" id="set-ui-first" checked> Prima persona</label>
@@ -1509,11 +1510,6 @@
       <button id="sp-av-donna" class="sp-av-btn"><img src="avatar/pam.png" alt="Pam" draggable="false">Pam</button>
     </div>
     <div class="sp-hint">L'avatar che vedi quando passi in terza persona (di base Jim).</div>
-  </div>
-  <div class="sp-sec">
-    <div class="sp-sec-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Prestazioni</div>
-    <button id="sp-bvh" class="sp-av-btn" style="width:100%">Collisioni veloci</button>
-    <div class="sp-hint">Per ambienti con modelli molto pesanti: indicizza le collisioni (qualche secondo all'attivazione) e rende movimento e camera fluidi. Di base è spento.</div>
   </div>
 </div>
 
@@ -5758,10 +5754,11 @@ const colliderRoots    = new Set(); // root Object3D con collider abilitato
 const colRaycaster     = new THREE.Raycaster();
 const _downVec         = new THREE.Vector3(0, -1, 0); // costante (evita allocazioni per frame)
 
-// ── Collisioni veloci (three-mesh-bvh) — toggle in Impostazioni → Prestazioni, default OFF.
-// Con modelli pesanti i 3 raycast per frame (pavimento, anti-muro, follow-cam) scandiscono
-// tutti i triangoli dei collidabili: su mesh da ~1M tri sono 100-250ms di CPU a frame.
-// Il BVH porta il raycast a O(log n); la scelta si ricorda per progetto.
+// ── Collisioni veloci (three-mesh-bvh) — impostazione DEL PROGETTO (editor → Impostazioni
+// scena, default OFF): chi crea la attiva sui progetti con modelli pesanti, si salva nella
+// scene-config e i visitatori la trovano applicata. Con modelli pesanti i 3 raycast per frame
+// (pavimento, anti-muro, follow-cam) scandiscono tutti i triangoli dei collidabili: su mesh
+// da ~1M tri sono 100-250ms di CPU a frame. Il BVH porta il raycast a O(log n).
 let _bvhOn = false;
 function _bvhBuild(m) {
   try {
@@ -5776,9 +5773,9 @@ function setFastCollisions(on, silent) {
   else collidableMeshes.forEach(m => { if (m.geometry && m.geometry.boundsTree) m.geometry.disposeBoundsTree(); });
   colRaycaster.firstHitOnly = _bvhOn;   // pavimento + anti-muro usano solo il primo hit
   _tpRay.firstHitOnly = _bvhOn;         // follow-cam terza persona idem
-  const b = document.getElementById('sp-bvh');
-  if (b) b.classList.toggle('on', _bvhOn);
-  try { localStorage.setItem('sc32-fastcol' + _KP, _bvhOn ? '1' : '0'); } catch {}
+  const b = document.getElementById('set-fastcol');
+  if (b) b.checked = _bvhOn;
+  if (_bvhOn) console.log(`⚡ Collisioni veloci: ${collidableMeshes.length} mesh indicizzate in ${Math.round(performance.now() - t0)}ms`);
   if (_bvhOn && !silent) showNotification(`⚡ Collisioni veloci attive (${collidableMeshes.length} mesh, ${Math.round(performance.now() - t0)}ms)`);
 }
 
@@ -8660,6 +8657,14 @@ async function init() {
   _clickTeleport = (SCENE_CONFIG.settings || {}).clickTeleport !== false;   // default ON: teleport al click salvo disattivazione esplicita
   _ctpCb.checked = _clickTeleport;
   _ctpCb.addEventListener('change', () => { _clickTeleport = _ctpCb.checked; });
+  // Collisioni veloci (BVH): impostazione DEL PROGETTO (default OFF), applicata subito
+  // e salvata con la scena — i visitatori vedono l'ambiente con questa impostazione.
+  if ((SCENE_CONFIG.settings || {}).fastCollisions === true && !_bvhOn) setFastCollisions(true, true);
+  const _fcCb = document.getElementById('set-fastcol');
+  if (_fcCb) {
+    _fcCb.checked = _bvhOn;
+    _fcCb.addEventListener('change', () => { setFastCollisions(_fcCb.checked); markDirty(); });
+  }
   // Menu di scena aperto all'avvio (in play il pannello parte espanso)
   const _smoCb = document.getElementById('set-scenemenu-open');
   if (_smoCb) {
@@ -9654,6 +9659,7 @@ async function loadScene() {
     await loadCustomBundle();
     migrateCustomEnv();   // config "era custom.html" (customEnv/customClickTeleport) → chiavi native dell'editor unificato
     _clickTeleport = (SCENE_CONFIG.settings || {}).clickTeleport !== false;   // default ON: teleport al click salvo disattivazione esplicita
+    if ((SCENE_CONFIG.settings || {}).fastCollisions === true && !_bvhOn) setFastCollisions(true, true);
     // Mare: il bundle porto NON crea il proprio mare (lo aggiunge l'editor) → senza questo le navi galleggiano sul vuoto.
     if (SCENE_CONFIG.environment === 'sea') {
       if (SCENE_CONFIG.environmentParams) Object.assign(_seaParams, SCENE_CONFIG.environmentParams);
@@ -12165,11 +12171,6 @@ function setupSettingsPanel() {
   if (avU) avU.addEventListener('click', () => setAvatarGender('uomo'));
   if (avD) avD.addEventListener('click', () => setAvatarGender('donna'));
   updateAvatarChoiceUI();
-  // Collisioni veloci (BVH): default OFF; se attivato in passato su questo progetto, si riattiva.
-  // Se le mesh collider non sono ancora caricate, l'indicizzazione avviene man mano che arrivano.
-  const bvhBtn = document.getElementById('sp-bvh');
-  if (bvhBtn) bvhBtn.addEventListener('click', () => setFastCollisions(!_bvhOn));
-  try { if (localStorage.getItem('sc32-fastcol' + _KP) === '1') setFastCollisions(true, true); } catch {}
 }
 
 // Avvia l'audio di sottofondo SOLO quando la scena è caricata (con fallback al gesto)
@@ -12484,7 +12485,7 @@ function buildSceneConfigObject() {
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
     description:    _sceneDesc || undefined,
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
     ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
         // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
@@ -12543,6 +12544,7 @@ function applySceneConfig(cfg) {
   _gridShown = s.grid === true; applyGridVisibility();
   const _gcb = document.getElementById('set-grid'); if (_gcb) _gcb.checked = _gridShown;
   _clickTeleport = s.clickTeleport !== false;
+  if (s.fastCollisions === true && !_bvhOn) setFastCollisions(true, true);
   _defaultView = s.defaultView || 'fps';
   const _dvb = document.getElementById('set-defview'); if (_dvb) _dvb.value = _defaultView;
   _uiPerms = Object.assign({ first: true, third: true, overhead: true, add: true }, s.ui || {});
