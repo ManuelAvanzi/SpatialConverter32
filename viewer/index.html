@@ -6566,8 +6566,10 @@ function _recenterUoPivot(o, data) {
 
 // ── Builder per tipo ──
 async function addUserObject(data, opts = {}) {
+  // extra sempre COPIATO in profondità: il duplicato di un oggetto non deve condividere
+  // il record col suo originale (il preset "vetro" su uno diventava vetro anche sull'altro)
   const o = { id: data.id || ('uo' + Date.now() + '_' + (_uoSeq++)), type: data.type, name: data.name || data.type,
-    src: data.src || null, extra: data.extra || {}, own: !!opts.own, locked: !!data.locked, group: null, meshes: [] };
+    src: data.src || null, extra: JSON.parse(JSON.stringify(data.extra || {})), own: !!opts.own, locked: !!data.locked, group: null, meshes: [] };
   if (o.type === 'bg360') {
     const url = await resolveUoSrc(o.src); if (!url) return null;
     // un solo sfondo: rimuovi l'eventuale precedente
@@ -6604,6 +6606,8 @@ async function addUserObject(data, opts = {}) {
   } catch (e) { console.warn('userObject build fallita', o.type, e); }
   o.meshes = []; group.traverse(m => { if (m.isMesh) { o.meshes.push(m); } });
   _recenterUoPivot(o, data);   // perno di sposta/ruota/scala al CENTRO della geometria
+  // Mesh collider salvato col record (extra.solid): si riattiva a ogni ricostruzione
+  if (o.extra && o.extra.solid && o.group && !colliderRoots.has(o.group)) toggleCollider(o.group, null, true);
   if (opts.fresh) saveUserObjects();
   if (EDIT_MODE) renderUserObjectList();
   // appena aggiunto → gizmo subito pronto (editor: selezione piena; play: pill)
@@ -7086,8 +7090,10 @@ function removeUserObject(o, silent) {
   userObjects.splice(i, 1);
   if (o.type === 'bg360') { scene.background = _uoPrevBg; if (o._tex) o._tex.dispose(); }
   if (o.group) {
+    // via il collider insieme all'oggetto (le sue mesh non devono restare muri fantasma)
+    if (typeof colliderRoots !== 'undefined' && colliderRoots.has(o.group)) toggleCollider(o.group, null, true);
     if (gizmoTarget === o.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
-    scene.remove(o.group);
+    o.group.removeFromParent();   // funziona anche se sta DENTRO una Cartella (scene.remove no)
   }
   if (o._yt) stopUoYoutube(o);
   if (o._video) {
@@ -10348,9 +10354,17 @@ function selectedColliderRoot() {
   return null;                                                       // luci, marker: niente collider
 }
 // Persiste il collider di un editabile custom in customEdits.solid (lista di editId). I modelli si salvano già per gizmoName.
-// Il Mare persiste in environmentParams.solid (viaggia con i parametri del mare).
+// Il Mare persiste in environmentParams.solid; gli oggetti del menu ＋ (forme, GLB, immagini…)
+// in extra.solid del loro record — PRIMA non si salvava affatto e al reload andava rimesso.
 function persistColliderState(root) {
   if (_waterMesh && root === _waterMesh) { _seaParams.solid = colliderRoots.has(root); scheduleExtras(); return; }
+  const uo = root ? userObjects.find(u => u.group === root) : null;
+  if (uo) {
+    uo.extra = uo.extra || {};
+    uo.extra.solid = colliderRoots.has(root);
+    saveUserObjects();
+    return;
+  }
   const id = root && root.userData && root.userData.editId;
   if (!id) return;
   if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
@@ -10903,10 +10917,22 @@ function uniqueCharName(base) {
 function duplicateGltfCharacter(ch) {
   const parent = ch.root.parent || scene;
   const clone = SkeletonUtils.clone(ch.root);
+  // Materiali PROPRI per la copia: SkeletonUtils.clone li CONDIVIDE con l'originale,
+  // e ogni ritocco (trasparenza, colore) cambierebbe entrambi. Un clone per materiale
+  // (mappa condivisa: i sotto-mesh che usavano lo stesso materiale continuano a farlo).
+  const _matClones = new Map();
+  const _ownMat = m => { if (!_matClones.has(m)) _matClones.set(m, m.clone()); return _matClones.get(m); };
+  clone.traverse(n => {
+    if (!n.isMesh || !n.material) return;
+    n.material = Array.isArray(n.material) ? n.material.map(_ownMat) : _ownMat(n.material);
+  });
   clone.name = uniqueCharName(`${ch.name} (copia)`);
   clone.userData.gizmoName = clone.name;
   clone.position.x += 1;          // piccolo offset per distinguere la copia
   parent.add(clone);
+  // Se l'originale sta in una Cartella, anche la copia ne fa parte (mappa parenting)
+  const _pmap = SCENE_CONFIG.parenting || {};
+  if (_pmap['m:' + ch.name]) (SCENE_CONFIG.parenting = _pmap)['m:' + clone.name] = _pmap['m:' + ch.name];
   let action = null, mixer = null;
   if (ch.action) {                // ricrea mixer+clip sul clone così si anima da solo
     const clip = ch.action.getClip();
@@ -10969,8 +10995,24 @@ function duplicateRef(ref) {
     const data = uoToData(ref.uo); data.id = null;       // nuovo id
     if (data.pos) data.pos = [data.pos[0] + 1, data.pos[1], data.pos[2]];
     const wasOwn = ref.uo.own;
+    // Se l'originale sta in una Cartella, la copia nasce NELLA STESSA cartella:
+    // stessa posa locale (+1) e mappa parenting aggiornata — non più "in punti lontani".
+    const parentKey = (SCENE_CONFIG.parenting || {})['u:' + ref.uo.id] || null;
     addUserObject(data, { own: wasOwn, fresh: true }).then(copy => {
-      if (copy) { undoStack.push(() => removeUserObject(copy)); if (undoStack.length > 60) undoStack.shift(); }
+      if (!copy) return;
+      if (parentKey && copy.group) {
+        const parent = _resolveHierKey(parentKey);
+        if (parent) {
+          parent.add(copy.group);   // add (non attach): data.pos è già la posa LOCALE dell'originale
+          (SCENE_CONFIG.parenting = SCENE_CONFIG.parenting || {})['u:' + copy.id] = parentKey;
+          markDirty(); scheduleExtras();
+        }
+      }
+      undoStack.push(() => {
+        const m = SCENE_CONFIG.parenting; if (m) delete m['u:' + copy.id];
+        removeUserObject(copy);
+      });
+      if (undoStack.length > 60) undoStack.shift();
     });
     showNotification(`⧉ ${ref.name} duplicato`);
     return true;
@@ -13634,6 +13676,7 @@ function renderFundamentals() { rebuildModelsList(); }   // outliner unico (via 
 function rebuildSceneExtras() {
   const list = document.getElementById('scene-extras');
   if (!list) return;
+  _wireListContainerDnd(list);   // drop nel vuoto della lista = sgancia dalla cartella
   list.innerHTML = '';
 
   // Ambiente/Illuminazione/Spatial features/Oggetti vivono nell'outliner principale
@@ -13793,6 +13836,20 @@ function _wireHeaderDnd(head) {
   head.addEventListener('dragleave', () => head.classList.remove('drop-hover'));
   head.addEventListener('drop', e => { e.preventDefault(); head.classList.remove('drop-hover'); if (_dragKey) reparentManyByKeys(_dragKeysFor(_dragKey), null); });
 }
+// Anche il VUOTO della lista è un bersaglio: trascini una riga fuori dalla cartella
+// (verso il basso, dove non ci sono righe) e la molli lì → si sgancia, posa nel
+// mondo conservata. Le righe/testate fermano la propagazione, quindi qui si arriva
+// solo droppando davvero nel vuoto. Wiring una volta sola per contenitore.
+function _wireListContainerDnd(el) {
+  if (!el || el._mrDndOut) return;
+  el._mrDndOut = true;
+  el.addEventListener('dragover', e => { if (_dragKey) e.preventDefault(); });
+  el.addEventListener('drop', e => {
+    if (!_dragKey) return;
+    e.preventDefault(); e.stopPropagation();
+    reparentManyByKeys(_dragKeysFor(_dragKey), null);
+  });
+}
 // ═══ Rinomina con doppio clic sul nome (Enter conferma, Esc annulla, Ctrl+Z ripristina) ═══
 function wireRename(item, getName, commit) {
   const span = item.querySelector('.model-name');
@@ -13828,6 +13885,7 @@ function wireRename(item, getName, commit) {
 function rebuildModelsList() {
   const list = document.getElementById('models-list');
   if (!list) return;
+  _wireListContainerDnd(list);   // drop nel vuoto della lista = sgancia dalla cartella
   [...list.children].forEach(c => { if (c.id !== 'models-legend') c.remove(); });
   let ref = document.getElementById('models-legend');
   const after = el => { if (ref) ref.after(el); else list.appendChild(el); ref = el; };
@@ -14577,12 +14635,18 @@ function animate(timestamp, frame) {
           playerGroundY = fh[0].point.y + PLAYER_HEIGHT;
           camera.position.y = playerGroundY;
         } else {
-          // Nessun pavimento sotto (bordo scala, precipizio) → CADE
-          isOnGround    = false;
-          velocityY     = 0;
-          // scena vuota: si cade nel vuoto (no suolo piatto di sicurezza); negli
-          // altri progetti resta il fallback a y=1.7 per non rompere la navigazione.
-          playerGroundY = _emptyScene ? -Infinity : PLAYER_HEIGHT;
+          // Nessun pavimento sotto (bordo scala, precipizio). Il disco dell'entrance
+          // è un'ISOLA solida in OGNI progetto (l'entrata ora può stare anche su punti
+          // senza collider): sopra di lui si sta in piedi — niente caduta/avatar a scatti.
+          const eg = entranceGroundY(camera.position.x, camera.position.z);
+          if (eg != null) { playerGroundY = eg; camera.position.y = eg; }
+          else {
+            isOnGround    = false;
+            velocityY     = 0;
+            // scena vuota: si cade nel vuoto (no suolo piatto di sicurezza); negli
+            // altri progetti resta il fallback a y=1.7 per non rompere la navigazione.
+            playerGroundY = _emptyScene ? -Infinity : PLAYER_HEIGHT;
+          }
         }
       } else if (_emptyScene) {
         // scena vuota senza pavimento: si sta in piedi solo sopra un entrance, sennò si cade
@@ -14604,8 +14668,8 @@ function animate(timestamp, frame) {
       // Controlla atterraggio: piano di default OPPURE mesh sotto i piedi
       let landed  = camera.position.y <= playerGroundY;
       let landedY = playerGroundY;
-      // nelle scene vuote: atterra sul disco di un entrance
-      if (_emptyScene && velocityY < 0) {
+      // il disco di un entrance è un'isola su cui si atterra (in OGNI progetto)
+      if (velocityY < 0) {
         const eg = entranceGroundY(camera.position.x, camera.position.z);
         if (eg != null && camera.position.y <= eg) { landed = true; landedY = eg; }
       }
