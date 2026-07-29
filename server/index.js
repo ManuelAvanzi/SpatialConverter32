@@ -244,7 +244,10 @@ app.post('/api/projects/:slug/upload', requireAuth, upload.single('model'), asyn
 
 // Asset degli oggetti utente del menu + (immagini, PDF, MP4, 360°, GLB) — solo redazione
 const ASSET_EXT = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
-  '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
+  '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary',
+  // audio: senza queste OGNI audio della redazione (oggetto Audio, audiopoint, registrazioni
+  // microfono .webm) veniva rifiutato con 400 e restava per sempre solo sul browser di chi lo caricava
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.webm': 'audio/webm' };
 app.post('/api/projects/:slug/asset', requireAuth, upload.single('file'), async (req, res) => {
   try {
     const slug = req.params.slug;
