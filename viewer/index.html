@@ -6502,7 +6502,10 @@ async function initUserObjects() {
   if (EDIT_MODE) { try { published = JSON.parse(localStorage.getItem(UO_KEY)); } catch {} }
   // copia-lavoro locale vuota → usa quella pubblicata sul server (evita di mascherarla)
   if (!published || !published.length) published = SCENE_CONFIG.userObjects || [];
+  _uoLoading = true;
   for (const d of published) await addUserObject(d, { own: false, fresh: false });
+  _uoLoading = false;
+  if (_uoHealedDuringLoad) { _uoHealedDuringLoad = false; saveUserObjects(); }   // un solo save, a lista COMPLETA
   if (!EDIT_MODE) {
     // Portal "editabili": applica i ritocchi locali del visitatore (nome/link) fatti in play
     const edits = _uoReadEdits();
@@ -6532,30 +6535,41 @@ async function resolveUoSrc(src) {
 // file vive solo nell'IndexedDB locale (su altri browser: segnaposto "File non trovato").
 // Al primo giro in editor, se il blob c'è, lo carichiamo sul server e aggiorniamo il
 // record: da quel momento il contenuto si vede ovunque, per sempre.
-const _HEAL_EXT = { 'image/png': '.png', 'image/webp': '.webp', 'image/jpeg': '.jpg', 'application/pdf': '.pdf', 'video/mp4': '.mp4', 'model/gltf-binary': '.glb' };
-const _HEAL_EXT_BY_TYPE = { image: '.jpg', bg360: '.jpg', pdf: '.pdf', mp4: '.mp4', model: '.glb' };
-async function healUoSrc(o) {
-  if (!EDIT_MODE || !PROJECT_SLUG || !o || o.own) return;
-  if (!o.src || !o.src.startsWith('idb:') || o._healTried) return;
-  o._healTried = true;
-  const blob = await uoIdbGet(o.src.slice(4));
-  if (!blob) return;
-  const ext = _HEAL_EXT[blob.type] || _HEAL_EXT_BY_TYPE[o.type];
-  if (!ext) return;
+const _HEAL_EXT = { 'image/png': '.png', 'image/webp': '.webp', 'image/jpeg': '.jpg', 'application/pdf': '.pdf', 'video/mp4': '.mp4', 'model/gltf-binary': '.glb',
+  'audio/mpeg': '.mp3', 'audio/ogg': '.ogg', 'audio/wav': '.wav', 'audio/mp4': '.m4a', 'audio/webm': '.webm' };
+const _HEAL_EXT_BY_TYPE = { image: '.jpg', bg360: '.jpg', pdf: '.pdf', mp4: '.mp4', model: '.glb', audio: '.mp3' };
+// Core riusabile: dato un src "idb:" il cui blob esiste su QUESTO browser, lo carica sul
+// server e ritorna il nuovo URL stabile (o null). Usato da user-object, infopoint, audiopoint.
+async function healSrcValue(src, name, typeHint) {
+  if (!EDIT_MODE || !PROJECT_SLUG || !src || !String(src).startsWith('idb:')) return null;
+  const blob = await uoIdbGet(String(src).slice(4));
+  if (!blob) return null;
+  const ext = _HEAL_EXT[blob.type] || _HEAL_EXT_BY_TYPE[typeHint];
+  if (!ext) return null;
   try {
-    const name = String(o.name || 'contenuto').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[a-z0-9]+$/i, '');
+    const nm = String(name || 'contenuto').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[a-z0-9]+$/i, '');
     const fd = new FormData();
-    fd.append('file', new File([blob], name + ext, { type: blob.type || 'application/octet-stream' }));
+    fd.append('file', new File([blob], nm + ext, { type: blob.type || 'application/octet-stream' }));
     const r = await fetch('/api/projects/' + encodeURIComponent(PROJECT_SLUG) + '/asset', { method: 'POST', body: fd });
-    if (!r.ok) return;
+    if (!r.ok) return null;
     const j = await r.json();
-    if (!j.url) return;
-    o.src = j.url;
-    saveUserObjects();
-    if (typeof markDirty === 'function') markDirty();
-    showNotification('🔧 "' + (o.name || 'contenuto') + '": file recuperato da questo browser e caricato sul server — ricordati di salvare il progetto');
-    console.log('[recupero] ' + (o.name || o.id) + ' → ' + j.url);
-  } catch {}
+    return j.url || null;
+  } catch { return null; }
+}
+// Durante il LOAD della scena il recupero NON deve salvare subito: scriverebbe in
+// localStorage una lista ancora PARZIALE (gli oggetti si costruiscono in sequenza)
+// e un reload a metà perderebbe i successivi. Si salva UNA volta a load finito.
+let _uoLoading = false, _uoHealedDuringLoad = false;
+async function healUoSrc(o) {
+  if (!o || o.own || o._healTried || !o.src || !String(o.src).startsWith('idb:')) return;
+  o._healTried = true;
+  const url = await healSrcValue(o.src, o.name, o.type);
+  if (!url) return;
+  o.src = url;
+  if (_uoLoading) _uoHealedDuringLoad = true; else saveUserObjects();
+  if (typeof markDirty === 'function') markDirty();
+  showNotification('🔧 "' + (o.name || 'contenuto') + '": file recuperato da questo browser e caricato sul server — ricordati di salvare il progetto');
+  console.log('[recupero] ' + (o.name || o.id) + ' → ' + url);
 }
 // Punto di spawn: 2 m davanti alla camera, rivolto verso il giocatore
 function uoSpawnPose() {
@@ -6603,6 +6617,7 @@ async function addUserObject(data, opts = {}) {
   const o = { id: data.id || ('uo' + Date.now() + '_' + (_uoSeq++)), type: data.type, name: data.name || data.type,
     src: data.src || null, extra: JSON.parse(JSON.stringify(data.extra || {})), own: !!opts.own, locked: !!data.locked, group: null, meshes: [] };
   if (o.type === 'bg360') {
+    await healUoSrc(o);   // sfondo 360 rimasto solo su questo browser → sul server
     const url = await resolveUoSrc(o.src); if (!url) return null;
     // un solo sfondo: rimuovi l'eventuale precedente
     const prev = userObjects.find(x => x.type === 'bg360'); if (prev) removeUserObject(prev, true);
@@ -12991,6 +13006,7 @@ async function buildUoAudio(o) {
     new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
   hit.position.y = 0.5; hit.visible = !inPlay();
   o._hit = hit; o.group.add(hit);
+  await healUoSrc(o);   // audio rimasto solo su questo browser → sul server (ora accetta i formati audio)
   const url = await resolveUoSrc(o.src);
   if (url) {
     const a = new Audio(); a.src = url; a.loop = true; a.preload = 'auto';
