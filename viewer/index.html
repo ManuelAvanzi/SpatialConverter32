@@ -1510,6 +1510,11 @@
     </div>
     <div class="sp-hint">L'avatar che vedi quando passi in terza persona (di base Jim).</div>
   </div>
+  <div class="sp-sec">
+    <div class="sp-sec-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Prestazioni</div>
+    <button id="sp-bvh" class="sp-av-btn" style="width:100%">Collisioni veloci</button>
+    <div class="sp-hint">Per ambienti con modelli molto pesanti: indicizza le collisioni (qualche secondo all'attivazione) e rende movimento e camera fluidi. Di base è spento.</div>
+  </div>
 </div>
 
 <!-- Pannello illuminazione -->
@@ -1936,7 +1941,8 @@
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js"
   }
 }
 </script>
@@ -1950,6 +1956,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+// Collisioni veloci (Impostazioni → Prestazioni, default OFF): il raycast accelerato usa il
+// BVH solo sulle geometrie indicizzate (geometry.boundsTree) — senza indice tutto resta com'è.
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -2415,6 +2427,7 @@ function toggleCollider(root, btn, silent) {   // silent = ripristini automatici
       const mt = Array.isArray(o.material) ? o.material[0] : o.material;
       if (mt && (mt.visible === false || (mt.transparent && mt.opacity === 0))) { skipped++; return; }   // materiale invisibile
       collidableMeshes.push(o);
+      if (_bvhOn) _bvhBuild(o);
       added++;
     });
     if (skipped && !silent) console.log(`⬡ Collider: ${skipped} mesh invisibili ignorate (niente muri invisibili)`);
@@ -5318,7 +5331,7 @@ function setNodeCollision(node, on) {
     if (!o.isMesh || !o.geometry) return;
     const idx = collidableMeshes.indexOf(o);
     if (!on && idx !== -1) collidableMeshes.splice(idx, 1);
-    else if (on && idx === -1 && _underColliderRoot(o)) collidableMeshes.push(o);
+    else if (on && idx === -1 && _underColliderRoot(o)) { collidableMeshes.push(o); if (_bvhOn) _bvhBuild(o); }
   });
 }
 function execActions(actions) {
@@ -5744,6 +5757,30 @@ const collidableMeshes = [];   // meshes con collider attivo
 const colliderRoots    = new Set(); // root Object3D con collider abilitato
 const colRaycaster     = new THREE.Raycaster();
 const _downVec         = new THREE.Vector3(0, -1, 0); // costante (evita allocazioni per frame)
+
+// ── Collisioni veloci (three-mesh-bvh) — toggle in Impostazioni → Prestazioni, default OFF.
+// Con modelli pesanti i 3 raycast per frame (pavimento, anti-muro, follow-cam) scandiscono
+// tutti i triangoli dei collidabili: su mesh da ~1M tri sono 100-250ms di CPU a frame.
+// Il BVH porta il raycast a O(log n); la scelta si ricorda per progetto.
+let _bvhOn = false;
+function _bvhBuild(m) {
+  try {
+    if (m.geometry && !m.geometry.boundsTree && m.geometry.attributes && m.geometry.attributes.position)
+      m.geometry.computeBoundsTree({ maxLeafTris: 8 });
+  } catch (e) { console.warn('Collisioni veloci: indicizzazione fallita su', m.name, e); }
+}
+function setFastCollisions(on, silent) {
+  _bvhOn = !!on;
+  const t0 = performance.now();
+  if (_bvhOn) collidableMeshes.forEach(_bvhBuild);
+  else collidableMeshes.forEach(m => { if (m.geometry && m.geometry.boundsTree) m.geometry.disposeBoundsTree(); });
+  colRaycaster.firstHitOnly = _bvhOn;   // pavimento + anti-muro usano solo il primo hit
+  _tpRay.firstHitOnly = _bvhOn;         // follow-cam terza persona idem
+  const b = document.getElementById('sp-bvh');
+  if (b) b.classList.toggle('on', _bvhOn);
+  try { localStorage.setItem('sc32-fastcol' + _KP, _bvhOn ? '1' : '0'); } catch {}
+  if (_bvhOn && !silent) showNotification(`⚡ Collisioni veloci attive (${collidableMeshes.length} mesh, ${Math.round(performance.now() - t0)}ms)`);
+}
 
 // ─── Teleport (Spatial Avatar Teleporter) ───────────────────────────────────
 const TP_STORE_KEY = 'sc32-teleports' + _KP;   // localStorage: [{id, pad:[x,y,z], target:[x,y,z]}]
@@ -9230,7 +9267,7 @@ async function runCustomBundle(src) {
   // Sfondo opzionale dichiarato dal bundle (es. "spazio" scuro): evita che l'azzurro
   // di default dell'host traspaia, p.es. in vista aerea. Opt-in: chi non lo dichiara (porto) resta com'è.
   if (api.background != null) scene.background = new THREE.Color(api.background);
-  if (Array.isArray(api.colliders)) for (const m of api.colliders) { if (m && !collidableMeshes.includes(m)) collidableMeshes.push(m); }
+  if (Array.isArray(api.colliders)) for (const m of api.colliders) { if (m && !collidableMeshes.includes(m)) { collidableMeshes.push(m); if (_bvhOn) _bvhBuild(m); } }
   _customEditables = Array.isArray(api.editables) ? api.editables : [];
   await applyCustomEdits();   // ricrea gli aggiunti, rimuove gli eliminati, riapplica le pose
   _emptyScene = false;
@@ -12128,6 +12165,11 @@ function setupSettingsPanel() {
   if (avU) avU.addEventListener('click', () => setAvatarGender('uomo'));
   if (avD) avD.addEventListener('click', () => setAvatarGender('donna'));
   updateAvatarChoiceUI();
+  // Collisioni veloci (BVH): default OFF; se attivato in passato su questo progetto, si riattiva.
+  // Se le mesh collider non sono ancora caricate, l'indicizzazione avviene man mano che arrivano.
+  const bvhBtn = document.getElementById('sp-bvh');
+  if (bvhBtn) bvhBtn.addEventListener('click', () => setFastCollisions(!_bvhOn));
+  try { if (localStorage.getItem('sc32-fastcol' + _KP) === '1') setFastCollisions(true, true); } catch {}
 }
 
 // Avvia l'audio di sottofondo SOLO quando la scena è caricata (con fallback al gesto)
