@@ -6692,7 +6692,7 @@ async function addUserObject(data, opts = {}) {
   if (opts.fresh) saveUserObjects();
   if (EDIT_MODE) renderUserObjectList();
   // appena aggiunto → gizmo subito pronto (editor: selezione piena; play: pill)
-  if (opts.fresh) { if (EDIT_MODE && !_previewMode) selectUserObject(o); else showUoPill(o); }   // in anteprima/play: pill col gizmo
+  if (opts.fresh) { if (EDIT_MODE && !_previewMode) selectExclusive(() => selectUserObject(o)); else showUoPill(o); }   // in anteprima/play: pill col gizmo — oggetto nuovo: selezione mai additiva
   return o;
 }
 // Pannello SEGNAPOSTO quando il file di un'immagine non c'è più o non si carica:
@@ -11041,6 +11041,15 @@ function deleteSelected() {
 }
 
 // Nome univoco per le copie (i nomi sono chiavi di posizione/collider)
+// Nome della copia: "base (N)" col primo numero libero fra gli oggetti in scena
+// (es. "sedia" → "sedia (1)", poi "sedia (2)"; duplicando "sedia (2)" si continua dal base).
+function copyNumberName(name, existsFn) {
+  const base = String(name || 'oggetto').replace(/ \(copia\)( \d+)?$/, '').replace(/ \(\d+\)$/, '');
+  let n = 1;
+  while (existsFn(`${base} (${n})`)) n++;
+  return `${base} (${n})`;
+}
+
 function uniqueCharName(base) {
   const exists = nm => gltfCharacters.some(c => c.name === nm);
   if (!exists(base)) return base;
@@ -11061,7 +11070,7 @@ function duplicateGltfCharacter(ch) {
     if (!n.isMesh || !n.material) return;
     n.material = Array.isArray(n.material) ? n.material.map(_ownMat) : _ownMat(n.material);
   });
-  clone.name = uniqueCharName(`${ch.name} (copia)`);
+  clone.name = copyNumberName(ch.name, nm => gltfCharacters.some(c => c.name === nm));
   clone.userData.gizmoName = clone.name;
   clone.position.x += 1;          // piccolo offset per distinguere la copia
   parent.add(clone);
@@ -11080,7 +11089,7 @@ function duplicateGltfCharacter(ch) {
   const copy = { name: clone.name, root: clone, action, _cloneOf: ch._cloneOf || ch.name, _mixer: mixer, _clips: ch._clips || (action ? [ch.action.getClip()] : []) };
   gltfCharacters.push(copy);
   updateModelsHeader();           // ricostruisce l'outliner (include la copia appena creata)
-  selectProjectModel(copy);       // la copia nasce già selezionata, pronta da spostare
+  selectExclusive(() => selectProjectModel(copy));   // SOLO la copia selezionata (Ctrl+V tiene Ctrl premuto: niente additiva)
   markDirty();
   showNotification(`⧉ ${ch.name} duplicato`);
   undoStack.push(() => {
@@ -11128,6 +11137,7 @@ function duplicateRef(ref) {
   if (ref.kind === 'uo') {
     if (!userObjects.includes(ref.uo)) return false;     // copiato ma poi eliminato
     const data = uoToData(ref.uo); data.id = null;       // nuovo id
+    data.name = copyNumberName(ref.uo.name || 'oggetto', nm => userObjects.some(o => o.name === nm));
     if (data.pos) data.pos = [data.pos[0] + 1, data.pos[1], data.pos[2]];
     const wasOwn = ref.uo.own;
     // Se l'originale sta in una Cartella, la copia nasce NELLA STESSA cartella:
@@ -11162,39 +11172,39 @@ function duplicateRef(ref) {
     const t = ref.tp; if (!teleports.includes(t)) return false;
     const pad = t.padGroup.position, tgt = t.targetGroup.position;
     const copy = addTeleport([pad.x + 1, pad.y, pad.z], [tgt.x + 1, tgt.y, tgt.z], null, true);
-    copy.label = t.label || ''; copy.destLabel = t.destLabel || ''; if (t.uiName) copy.uiName = t.uiName + ' (copia)'; updateTeleportLabel(copy); saveTeleports();
+    copy.label = t.label || ''; copy.destLabel = t.destLabel || ''; if (t.uiName) copy.uiName = copyNumberName(t.uiName, nm => teleports.some(x => x.uiName === nm)); updateTeleportLabel(copy); saveTeleports();
     _undoRemove(() => removeTeleport(copy));
-    selectGeneric(copy.padGroup, 'Teleport ' + copy.id);
+    selectExclusive(() => selectGeneric(copy.padGroup, 'Teleport ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   if (ref.kind === 'interactable') {
     const a = ref.ia; if (!interactables.includes(a)) return false;
     const p = a.group.position;
     const copy = addInteractable([p.x + 1, p.y, p.z], a.text, a.radius, a.anim, a.showRing, null, true, null, a.taskLink, a.vis);
-    copy.desc = a.desc || ''; copy.enabled = a.enabled; if (a.uiName) copy.uiName = a.uiName + ' (copia)';
+    copy.desc = a.desc || ''; copy.enabled = a.enabled; if (a.uiName) copy.uiName = copyNumberName(a.uiName, nm => interactables.some(x => x.uiName === nm));
     if (Array.isArray(a.actions)) copy.actions = JSON.parse(JSON.stringify(a.actions));
     saveInteractables();
     _undoRemove(() => removeInteractable(copy));
-    selectGeneric(copy.group, 'Interactable ' + copy.id);
+    selectExclusive(() => selectGeneric(copy.group, 'Interactable ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   if (ref.kind === 'trigger') {
     const t = ref.trg; if (!questTriggers.includes(t)) return false;
     const p = t.group.position;
     const copy = addQuestTrigger([p.x + 1, p.y, p.z], t.questId, t.taskId, t.radius, null, true, t.name);
-    if (t.uiName) copy.uiName = t.uiName + ' (copia)';
+    if (t.uiName) copy.uiName = copyNumberName(t.uiName, nm => questTriggers.some(x => x.uiName === nm));
     if (Array.isArray(t.actions)) copy.actions = JSON.parse(JSON.stringify(t.actions));
     saveQuestTriggers();
     _undoRemove(() => removeQuestTrigger(copy));
-    selectGeneric(copy.group, 'Trigger ' + copy.id);
+    selectExclusive(() => selectGeneric(copy.group, 'Trigger ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   if (ref.kind === 'infopoint') {
     const ip = ref.ip; if (!infopoints.includes(ip)) return false;
     const p = ip.group.position;
-    const copy = addInfopoint([p.x + 1, p.y, p.z], ip.title, ip.text, ip.img, ip.radius, null, true, { fg: ip.fg, bg: ip.bg, fs: ip.fs, editable: ip.editable, uiName: ip.uiName ? ip.uiName + ' (copia)' : '' });
+    const copy = addInfopoint([p.x + 1, p.y, p.z], ip.title, ip.text, ip.img, ip.radius, null, true, { fg: ip.fg, bg: ip.bg, fs: ip.fs, editable: ip.editable, uiName: ip.uiName ? copyNumberName(ip.uiName, nm => infopoints.some(x => x.uiName === nm)) : '' });
     _undoRemove(() => removeInfopoint(copy));
-    selectGeneric(copy.group, 'Infopoint ' + copy.id);
+    selectExclusive(() => selectGeneric(copy.group, 'Infopoint ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   return false;
@@ -11221,7 +11231,7 @@ function duplicateCustomEditable(ed) {
   clone.position.x += 1;                            // sfalsa un po' così la vedi
   const newId = (ed.kind || 'obj').replace(/\.glb$/, '') + '#a' + Date.now().toString(36);
   clone.userData.editId = newId;
-  const label = (ed.label || ed.kind || 'Oggetto') + ' (copia)';
+  const label = copyNumberName(ed.label || ed.kind || 'Oggetto', nm => _customEditables.some(x => x.label === nm));
   (_customApi && _customApi.root ? _customApi.root : scene).add(clone);
   _customEditables.push({ id: newId, object: clone, label, kind: ed.kind });
   if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
@@ -11229,7 +11239,7 @@ function duplicateCustomEditable(ed) {
   (ce.added = ce.added || []).push({ id: newId, label, cloneOf: ed.id, kind: ed.kind });
   if (typeof saveCustomEdit === 'function') saveCustomEdit(clone);
   if (typeof markDirty === 'function') markDirty();
-  if (typeof selectGeneric === 'function') selectGeneric(clone, label);
+  if (typeof selectGeneric === 'function') selectExclusive(() => selectGeneric(clone, label));
   if (typeof scheduleExtras === 'function') scheduleExtras();
   showNotification('⧉ ' + (ed.label || 'oggetto') + ' duplicato');
 }
@@ -13502,6 +13512,8 @@ const _multiSel = new Set();      // Object3D "root" selezionati (2+ = modalità
 let _multiPivot = null;           // Group invisibile al centroide (gizmoTarget in modalità gruppo)
 let _multiStart = null;           // baseline del drag: {pivotInv, items:[{o, world}]}
 let _ctrlHeld = false;            // Ctrl/Cmd premuto (per il click additivo)
+let _suppressAdditive = false;    // selezione programmatica in corso: mai additiva (es. incolla con Ctrl+V ancora premuto)
+function selectExclusive(fn) { _suppressAdditive = true; try { fn(); } finally { _suppressAdditive = false; } }
 window.addEventListener('keydown', e => { if (e.key === 'Control' || e.key === 'Meta') _ctrlHeld = true; });
 window.addEventListener('keyup',   e => { if (e.key === 'Control' || e.key === 'Meta') _ctrlHeld = false; });
 window.addEventListener('blur',    () => { _ctrlHeld = false; });
@@ -13512,7 +13524,7 @@ function _multiEligible(obj) {
 }
 // Ctrl+click su un oggetto: entra/esce dalla selezione. Ritorna true se gestito.
 function additiveSelect(obj) {
-  if (!EDIT_MODE || _previewMode || !_ctrlHeld || !_multiEligible(obj)) return false;
+  if (!EDIT_MODE || _previewMode || !_ctrlHeld || _suppressAdditive || !_multiEligible(obj)) return false;
   if (_multiSel.has(obj)) {
     _multiSel.delete(obj);
   } else {
