@@ -2005,7 +2005,7 @@ let _sunElev = 60, _sunAzim = 45;   // direzione del sole (condivisa tra pannell
 let _sunSprite   = null;   // disco del SOLE visibile in scena (solo editor) — mostra dove punta la luce
 let _waterMesh = null, _waterNormals = null;   // preset ambiente "Mare"
 let _seaSpeed = 1;                              // moltiplicatore velocità onde (slider)
-const SEA_DEFAULTS = { level: 0, color: '#06283c', distortion: 3.6, size: 1, speed: 1, posX: 0, posZ: 0 };
+const SEA_DEFAULTS = { level: 0, color: '#06283c', distortion: 3.6, size: 1, speed: 1, posX: 0, posZ: 0, solid: false };
 let _seaParams = Object.assign({}, SEA_DEFAULTS);   // parametri correnti del mare (persistiti nel progetto)
 // Preset ambiente "Mare": aggiunge/toglie il piano d'acqua animato, come nel demo porto.
 // I parametri regolabili (livello, colore, increspatura, scala onde, velocità) vivono in _seaParams.
@@ -2048,14 +2048,17 @@ function setSeaEnvironment(on) {
         fog: !!(scene && scene.fog) });
       _waterMesh.rotation.x = -Math.PI / 2;
       _waterMesh.renderOrder = -1;
-      _waterMesh.userData.isSea = true;   // escluso da selezione/collider/export
+      _waterMesh.userData.isSea = true;   // escluso da selezione di gruppo/export (il collider si attiva dalla riga Mare o dall'Inspector)
     }
     if (dirLight) _waterMesh.material.uniforms['sunDirection'].value.copy(dirLight.position).normalize();
     if (scene && !_waterMesh.parent) scene.add(_waterMesh);
     applySeaParams();
+    // Mare "Solido" (persistito in environmentParams.solid): ci si cammina/teleporta sopra
+    if (_seaParams.solid && !colliderRoots.has(_waterMesh)) toggleCollider(_waterMesh, null, true);
     ensureFarCoversSea();   // il mare 8000² non dev'essere tagliato dal far-clip (→ "quadrato azzurro")
   } else if (_waterMesh && _waterMesh.parent) {
     if (gizmoTarget === _waterMesh) deselectAll();   // evita il gizmo orfano se il Mare era selezionato
+    if (colliderRoots.has(_waterMesh)) toggleCollider(_waterMesh, null, true);   // mare via → via anche il suo collider (niente pavimento invisibile)
     scene.remove(_waterMesh);
   }
   const sp = document.getElementById('sea-params');
@@ -3416,8 +3419,10 @@ function addEntrance(posArr, yaw, radius, id, save) {
   return ep;
 }
 
-// L'entrance point sta SOLO su una superficie solida (pavimento/oggetto con collider):
-// si appoggia al suolo che ha sotto; se sotto non c'è nulla torna all'ultima posizione valida.
+// L'entrance point si appoggia al suolo solido (collider) che ha sotto; se sotto
+// non c'è nulla RESTA DOV'È (spostamento libero, anche in più manovre) — l'avviso
+// che manca il pavimento lo dà il rilascio del gizmo. lastGoodPos ricorda comunque
+// l'ultima posizione appoggiata (utile come riferimento, non forza più il ritorno).
 function settleEntranceOnGround(group) {
   const targets = collidableMeshes.filter(m => m.visible !== false);
   if (targets.length) {
@@ -3430,13 +3435,7 @@ function settleEntranceOnGround(group) {
       return true;
     }
   }
-  if (group.userData.lastGoodPos) {
-    group.position.copy(group.userData.lastGoodPos);
-    if (gizmoTarget === group) try { updateCoordEditorFields(group); } catch {}
-    showNotification("L'entrance point va appoggiato su un pavimento o un oggetto solido");
-    return false;
-  }
-  return true;   // nessun collider in scena e nessuna posizione precedente: lascialo dov'è
+  return false;   // niente suolo qui: l'entrata resta dov'è, la si appoggia con calma
 }function removeEntrance(ep) {
   // Ogni progetto ha SEMPRE un entrance point: l'ultimo rimasto non si elimina, si sposta soltanto
   if (entrances.length <= 1) { showNotification("L'entrance point non si può eliminare: si può solo spostare"); return; }
@@ -8160,8 +8159,9 @@ async function init() {
   _gizmoScene = new THREE.Scene();
   // compat: nelle versioni recenti il gizmo si aggiunge via getHelper()
   _gizmoScene.add(transformControls.getHelper ? transformControls.getHelper() : transformControls);
-  // L'entrata è valida solo SOPRA una superficie solida (collider): il mare/vuoto non lo è.
-  let _entrPrePos = null;
+  // L'entrata va lasciata SOPRA una superficie solida (collider), ma lo SPOSTAMENTO
+  // è libero: niente più "riportata indietro" a ogni manovra (spostarla in più tappe
+  // era impossibile) — se il punto non ha un collider sotto, solo un avviso.
   const _isEntrance = obj => entrances.some(en => en.group === obj);
   const _colliderBelow = pos => {
     const r = new THREE.Raycaster(new THREE.Vector3(pos.x, pos.y + 0.5, pos.z), new THREE.Vector3(0, -1, 0), 0, 200);
@@ -8176,13 +8176,10 @@ async function init() {
       else { applyMultiDelta(); persistMultiSel(); _multiBaseline(); }
       return;
     }
-    if (e.value && gizmoTarget) { captureUndo(gizmoTarget); if (_isEntrance(gizmoTarget)) _entrPrePos = gizmoTarget.position.clone(); }   // snapshot
+    if (e.value && gizmoTarget) captureUndo(gizmoTarget);   // snapshot
     if (!e.value && gizmoTarget) {
-      // entrata su un punto senza collider (es. sul mare) → riportala dove stava
       if (_isEntrance(gizmoTarget) && collidableMeshes.length && !_colliderBelow(gizmoTarget.position)) {
-        if (_entrPrePos) gizmoTarget.position.copy(_entrPrePos);
-        updateCoordEditorFields(gizmoTarget);
-        showNotification('⚠ L\'entrata deve stare su una superficie solida — riportata indietro');
+        showNotification('⚠ Qui sotto non c\'è una superficie solida: l\'avatar cadrebbe allo spawn. Puoi continuare a spostare l\'entrata e appoggiarla alla fine.');
       }
       persistGizmoTarget(gizmoTarget);  // al rilascio: salva
     }
@@ -8674,7 +8671,7 @@ async function init() {
       geotex: { t: 'Geometrie · Texture', d: 'Geometrie e texture in memoria GPU. Texture grandi o numerose pesano molto: ridimensionale (≤ 2K) e riusale tra i modelli.' },
       heap:   { t: 'Memoria JS', d: 'RAM usata dalla pagina. Se cresce di continuo senza scendere c\'è una perdita (memory leak): ricarica o togli oggetti che non usi.' },
       // Voci della gerarchia (data-guide)
-      entrance: { t: 'Punto di partenza (Entrance)', d: 'Da qui parte il visitatore quando entra. Va messo SOPRA una superficie solida (pavimento o modello con collider): sul mare o nel vuoto non è valido e l\'editor lo riporta indietro.' },
+      entrance: { t: 'Punto di partenza (Entrance)', d: 'Da qui parte il visitatore quando entra. Puoi spostarlo liberamente, anche in più manovre: se lo lasci su un punto senza superficie solida (collider) l\'editor ti avvisa — appoggialo su un pavimento (o rendi solido il Mare/il modello) prima di pubblicare, altrimenti l\'avatar cade.' },
       upload:   { t: 'Carica contenuti (.glb / .fbx)', d: 'Aggiungi modelli 3D in .GLB (texture incluse) o .FBX: l\'FBX viene convertito in GLB al volo — funziona bene se ha le texture INCORPORATE (Embed media all\'export). Tieni il file sotto i 40 MB: oltre, chi visita aspetta tempi lunghi. Per i personaggi animati con rig complessi meglio esportare GLB direttamente.' },
       sky:      { t: 'Cielo dinamico', d: 'Attiva un cielo atmosferico (stile Twinmotion): il sole illumina e colora il cielo, l\'orizzonte si scalda al tramonto e i materiali riflettono l\'atmosfera. All\'orizzonte resta sempre un chiarore (mai buio totale). Costa poco (un cielo + i riflessi si aggiornano solo quando fermi il sole). Se usi uno sfondo 360° o un colore piatto, lascialo spento.' },
       sunpad:   { t: 'Sole nel cielo', d: 'Trascina il pallino per spostare il sole: centro = mezzogiorno (sole alto), bordo = orizzonte; l\'angolo è la direzione (N/E/S/O). Luce e ombre si muovono dal vivo. Un sole molto basso allunga le ombre e scalda i colori.' },
@@ -10343,12 +10340,15 @@ function selectedColliderRoot() {
   const g = gizmoTarget;
   if (!g) return null;
   if (g.userData && g.userData.editId) return g;                    // editabile custom (cubo/anello/forma del bundle)
+  if (_waterMesh && g === _waterMesh) return g;                     // Mare (categoria Ambiente): "Solido" = ci si cammina sopra
   const uo = userObjects.find(u => u.group === g);
   if (uo && uo.type !== 'light' && uo.type !== 'bg360' && uo.type !== 'empty') return g;   // forma / pannello user-object (MAI le Cartelle: gli empty non hanno collider)
-  return null;                                                       // luci, mare, marker: niente collider
+  return null;                                                       // luci, marker: niente collider
 }
 // Persiste il collider di un editabile custom in customEdits.solid (lista di editId). I modelli si salvano già per gizmoName.
+// Il Mare persiste in environmentParams.solid (viaggia con i parametri del mare).
 function persistColliderState(root) {
+  if (_waterMesh && root === _waterMesh) { _seaParams.solid = colliderRoots.has(root); scheduleExtras(); return; }
   const id = root && root.userData && root.userData.editId;
   if (!id) return;
   if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
@@ -13960,7 +13960,7 @@ function buildShapeRow(o) {
   item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteUserObjectWithUndo(o); });
   return item;
 }
-// Riga del Mare (categoria Ambiente): occhio (mostra/nascondi) + cestino (rimuove l'ambiente).
+// Riga del Mare (categoria Ambiente): collider (ci si cammina sopra) + occhio + cestino.
 function buildSeaRow() {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row';
@@ -13970,9 +13970,19 @@ function buildSeaRow() {
   item.innerHTML =
     `<span class="out-ico" style="color:#3fb6e6">${SVG_WAVE}</span>`
     + `<span class="model-name">Mare</span>`
+    + `<button class="collider-btn" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">${SVG_WALL}</button>`
     + `<button class="vis-btn" title="Mostra / nascondi nella scena">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectSea(); });
+  const cb = item.querySelector('.collider-btn');
+  if (colliderRoots.has(_waterMesh)) cb.classList.add('active');
+  cb.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleCollider(_waterMesh, cb);
+    _seaParams.solid = colliderRoots.has(_waterMesh);   // persistito in environmentParams
+    markDirty();
+    if (typeof refreshInspectorProps === 'function') try { refreshInspectorProps(); } catch {}
+  });
   const vb = item.querySelector('.vis-btn');
   if (!visible) vb.classList.add('off');
   vb.addEventListener('click', e => { e.stopPropagation(); _waterMesh.visible = !_waterMesh.visible; vb.classList.toggle('off', !_waterMesh.visible); vb.innerHTML = _waterMesh.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
