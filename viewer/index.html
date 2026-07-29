@@ -10564,11 +10564,12 @@ function refreshInspectorProps() {
   box.style.display = 'flex'; if (lbl) lbl.style.display = 'block';
   const cbtn = document.getElementById('ce-prop-collider');
   if (cbtn) cbtn.classList.toggle('active', colliderRoots.has(colRoot));
-  // Spunta "Wireframe": solo per i modelli GLB (non forme/editabili custom)
+  // Spunta "Wireframe": modelli GLB e forme semplici (Cubo/Sfera/… — user-object 'shape')
   const wbtn = document.getElementById('ce-prop-wire');
   if (wbtn) {
-    wbtn.style.display = _inspectorModel ? '' : 'none';
-    wbtn.classList.toggle('active', !!(_inspectorModel && _inspectorModel._wireframe));
+    const shUo = !_inspectorModel && gizmoTarget ? userObjects.find(u => u.group === gizmoTarget && u.type === 'shape') : null;
+    wbtn.style.display = (_inspectorModel || shUo) ? '' : 'none';
+    wbtn.classList.toggle('active', !!(_inspectorModel ? _inspectorModel._wireframe : (shUo && shUo.extra && shUo.extra.wireframe)));
   }
   // Pulsante "Blocca": modelli GLB e user-object (non gli editabili dei bundle custom)
   const lkbtn = document.getElementById('ce-prop-lock');
@@ -11200,13 +11201,23 @@ function setupCoordEditor() {
     persistColliderState(root);
     markDirty(); refreshInspectorProps();
   });
-  // Spunta "Wireframe" del modello selezionato: applica subito + si salva col progetto (vale in play)
+  // Spunta "Wireframe": applica subito + si salva col progetto (vale in play).
+  // Modelli GLB → flag _wireframe (lista `wireframes` per nome); forme semplici
+  // (Cubo/Sfera/…) → extra.wireframe, che viaggia col record dello user-object.
   document.getElementById('ce-prop-wire').addEventListener('click', () => {
     const ch = _inspectorModel;
-    if (!ch || !ch.root) return;
-    ch._wireframe = !ch._wireframe;
-    applyModelWireframe(ch.root, ch._wireframe);
-    markDirty(); refreshInspectorProps();
+    if (ch && ch.root) {
+      ch._wireframe = !ch._wireframe;
+      applyModelWireframe(ch.root, ch._wireframe);
+      markDirty(); refreshInspectorProps();
+      return;
+    }
+    const uo = gizmoTarget ? userObjects.find(u => u.group === gizmoTarget && u.type === 'shape') : null;
+    if (!uo || !uo.group) return;
+    uo.extra = uo.extra || {};
+    uo.extra.wireframe = !uo.extra.wireframe;
+    applyModelWireframe(uo.group, !!uo.extra.wireframe);
+    saveUserObjects(); refreshInspectorProps();
   });
   // Pulsante "Blocca": l'oggetto resta selezionabile ma niente gizmo/coordinate finché non lo sblocchi
   document.getElementById('ce-prop-lock').addEventListener('click', () => {
@@ -12763,11 +12774,13 @@ function buildUoShape(o) {
     w.userData.speed = (o.extra && o.extra.waterSpeed != null) ? +o.extra.waterSpeed : 1;
     o.group.add(w);
     _uoWaters.push(w);
+    if (o.extra && o.extra.wireframe) applyModelWireframe(o.group, true);   // forma in fil di ferro (salvata)
     return;
   }
   const mesh = makePrimitiveMesh(shape, o.extra);
   applyPresetToMaterial(mesh.material, preset, o.extra);
   o.group.add(mesh);
+  if (o.extra && o.extra.wireframe) applyModelWireframe(o.group, true);   // forma in fil di ferro (salvata)
 }
 // Cambia il preset di una forma: scrive la ricetta in extra e ricostruisce il contenuto in place.
 async function applyShapeMatPreset(o, key) {
