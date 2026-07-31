@@ -1886,6 +1886,7 @@
     <div class="lp-row"><label>Volume</label><input type="range" id="apc-vol" class="lp-slider" min="0" max="100" step="1" value="100" style="min-width:0" title="Volume della riproduzione"><span id="apc-vol-val" style="font-size:.72rem;color:#9fb0c8;width:34px;text-align:right">100%</span></div>
     <div class="lp-row"><label>Raggio (m)</label><input type="number" id="apc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="lp-row"><label>Grandezza testo</label><input type="range" id="apc-fs" class="lp-slider" min="18" max="60" step="1" value="29" style="min-width:0" title="Dimensione del titolo nella scheda"><span id="apc-fs-val" style="font-size:.72rem;color:#9fb0c8;width:22px;text-align:right">29</span></div>
+    <div class="lp-row"><label>Spazio</label><input type="range" id="apc-pad" class="lp-slider" min="12" max="60" step="1" value="26" style="min-width:0" title="Margine interno della scheda attorno al titolo"><span id="apc-pad-val" style="font-size:.72rem;color:#9fb0c8;width:22px;text-align:right">26</span></div>
     <div class="lp-row"><label>Colore testo</label><input type="color" id="apc-fg" value="#f2f7ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <div class="lp-row"><label>Colore sfondo</label><input type="color" id="apc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <div class="sf-hint" style="margin-top:6px">In play l'audio parte da solo quando il visitatore entra nel raggio (se "al passaggio") oppure cliccando l'<b>altoparlante</b>; uscendo dal raggio si ferma. Mentre suona compare la <b>barra di riproduzione</b> (durata e avanzamento, trascinabile). Titolo e immagine, se presenti, appaiono in una scheda sopra il marker entro il raggio. "Registra" usa il microfono del browser.</div>
@@ -3800,11 +3801,14 @@ async function buildInfopointCard(ip) {
   const title = (ip.title || '').trim(), text = (ip.text || '').trim().slice(0, IP_TEXT_MAX);
   if (!title && !text && !ip.img) return;
   // grandezza font regolabile (ip.fs = px del testo, default 29); il titolo scala in proporzione.
-  // Scheda di un AUDIOPOINT (ip.audio): c'è solo il titolo → CENTRATO e più contenuto
-  // (a sinistra, sopra l'altoparlante centrale, sembrava fuori posto e troppo grande).
-  const isAudioCard = !!ip.audio;
+  // Scheda di un AUDIOPOINT (riconosciuto dalla lista, NON da ip.audio: il titolo si scrive
+  // spesso prima di caricare l'audio): titolo CENTRATO, più contenuto, scheda che si adatta
+  // in larghezza al testo e "Spazio" (margine interno, ip.pad) regolabile dall'Inspector.
+  const isAudioCard = (typeof audiopoints !== 'undefined') && audiopoints.includes(ip);
   const FS = Math.max(18, Math.min(60, +ip.fs || 29));
-  const W = 660, PAD = 34, FT = Math.round((isAudioCard ? 33 : 42) * FS / 29), LH = Math.round(FS * 1.42);
+  let W = 660;
+  const PAD = isAudioCard ? Math.max(12, Math.min(60, +ip.pad || 26)) : 34;
+  const FT = Math.round((isAudioCard ? 33 : 42) * FS / 29), LH = Math.round(FS * 1.42);
   const c = document.createElement('canvas'); const ctx = c.getContext('2d');
   const wrap = (s, font, maxW) => {
     ctx.font = font; const out = [];
@@ -3839,7 +3843,13 @@ async function buildInfopointCard(ip) {
       imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
     } catch { img = null; imgH = 0; }
   }
-  const H = Math.max(120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
+  // Card audiopoint senza immagine: larghezza adattiva al titolo (niente scheda enorme per due parole)
+  if (isAudioCard && !img && titleLines.length) {
+    ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
+    const maxLn = Math.max(...titleLines.map(l => ctx.measureText(l).width));
+    W = Math.round(Math.max(200, Math.min(660, maxLn + PAD * 2)));
+  }
+  const H = Math.max(isAudioCard ? 60 : 120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD - (isAudioCard && !textLines.length ? 10 : 0));
   c.width = W; c.height = H;
   const fg = ip.fg || '#f2f7ff';
   ctx.fillStyle = _ipRgba(ip.bg || '#0c101a', 0.9); _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
@@ -4129,6 +4139,7 @@ function addAudiopoint(posArr, extra, id, save) {
     title: (extra && extra.title) || '', text: '',   // text vuoto: la scheda (riusa buildInfopointCard) mostra titolo+immagine
     img: (extra && extra.img) || null,
     fg: (extra && extra.fg) || null, bg: (extra && extra.bg) || null, fs: (extra && +extra.fs) || null,
+    pad: (extra && +extra.pad) || null,
     uiName: (extra && extra.uiName) || '' };
   audiopoints.push(ap);
   if (ap.title || ap.img) buildInfopointCard(ap);   // scheda sopra il marker (visibile entro il raggio, come gli infopoint)
@@ -4166,6 +4177,7 @@ function saveAudiopoints() {
     ...(ap.fg ? { fg: ap.fg } : {}),
     ...(ap.bg ? { bg: ap.bg } : {}),
     ...(ap.fs && +ap.fs !== 29 ? { fs: +ap.fs } : {}),
+    ...(ap.pad && +ap.pad !== 26 ? { pad: +ap.pad } : {}),
     ...(ap.uiName ? { uiName: ap.uiName } : {}),
     radius: +(+ap.radius || 6).toFixed(2),
   }));
@@ -4201,6 +4213,8 @@ function syncAudiopointUI(ap) {
   const ic = document.getElementById('apc-img-clear'); if (ic) ic.style.display = ap.img ? '' : 'none';
   const fs = document.getElementById('apc-fs'); if (fs) fs.value = +ap.fs || 29;
   const fv = document.getElementById('apc-fs-val'); if (fv) fv.textContent = +ap.fs || 29;
+  const pd = document.getElementById('apc-pad'); if (pd) pd.value = +ap.pad || 26;
+  const pv = document.getElementById('apc-pad-val'); if (pv) pv.textContent = +ap.pad || 26;
   const fg = document.getElementById('apc-fg'); if (fg) fg.value = ap.fg || '#f2f7ff';
   const bg = document.getElementById('apc-bg'); if (bg) bg.value = ap.bg || '#0c101a';
 }
@@ -11860,6 +11874,16 @@ function setupCoordEditor() {
       scheduleAudiopointCard(ap);
     });
     apcFs.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); } });
+  }
+  const apcPad = document.getElementById('apc-pad');
+  if (apcPad) {
+    apcPad.addEventListener('input', () => {
+      const ap = _selAudiopoint; if (!ap) return;
+      ap.pad = +apcPad.value;
+      const pv = document.getElementById('apc-pad-val'); if (pv) pv.textContent = apcPad.value;
+      scheduleAudiopointCard(ap);
+    });
+    apcPad.addEventListener('change', () => { if (_selAudiopoint) { saveAudiopoints(); markDirty(); } });
   }
   const apcFg = document.getElementById('apc-fg');
   if (apcFg) {
