@@ -10275,6 +10275,22 @@ async function loadGltfCharacters() {
     if (!usesStatic32()) { console.log('📂 Nessun models.json: progetto non-32 → niente personaggi di default'); return; }   // evita i 404 sui personaggi del cantiere 32 per progetti che non li hanno
     fileList = CHARACTER_GLTF_FILES.map(f => `${ASSET_BASE}/gltfModels/` + f);
   }
+  // Modelli CANCELLATI dall'editor (scene-config "removed"): NON scaricarli affatto — prima
+  // venivano scaricati e montati per intero (anche centinaia di MB di versioni vecchie) e
+  // rimossi solo a fine caricamento. Restano in lista solo se servono come sorgente di un
+  // duplicato salvato (clones). Il 32 storico non è toccato (lì i nomi sono dei personaggi).
+  {
+    const _short = u => decodeURIComponent(u.split('/').pop().split('?')[0]).replace(/\.(glb|gltf)$/i, '');
+    const _removed = new Set(SCENE_CONFIG.removed || []);
+    const _cloneSrcs = new Set((SCENE_CONFIG.clones || []).map(c => c && c.src).filter(Boolean));
+    if (_removed.size) {
+      const skipped = fileList.filter(u => _removed.has(_short(u)) && !_cloneSrcs.has(_short(u)));
+      if (skipped.length) {
+        fileList = fileList.filter(u => !skipped.includes(u));
+        console.log(`📂 ${skipped.length} modelli cancellati: download saltato →`, skipped.map(_short));
+      }
+    }
+  }
   console.log(`📂 glTF personaggi da caricare (${fileList.length}):`, fileList);
 
   const _mb = b => (b / 1048576).toFixed(1);
