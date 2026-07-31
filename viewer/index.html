@@ -1842,6 +1842,7 @@
   <!-- Componente Infopoint — marker che mostra una scheda (titolo/testo/foto) avvicinandosi -->
   <div id="infopoint-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Infopoint</div>
+    <button class="ce-prop" id="ipc-place" title="Clicca un punto della scena con collider: l'infopoint si sposta lì" style="width:100%;margin-bottom:7px;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px;height:13px"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Riposiziona (clic sulla scena)</button>
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo</span></div>
     <input type="text" id="ipc-title" placeholder="Es. Area Intermodale" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo</span><span id="ipc-count" style="font-size:.68rem;color:#7d8aa0">0/1000</span></div>
@@ -1863,6 +1864,7 @@
   <!-- Componente Audiopoint — punto audio: carica/registra, al passaggio o al clic, volume -->
   <div id="audiopoint-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Audiopoint</div>
+    <button class="ce-prop" id="apc-place" title="Clicca un punto della scena con collider: l'audiopoint si sposta lì" style="width:100%;margin-bottom:7px;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px;height:13px"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Riposiziona (clic sulla scena)</button>
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Audio</span></div>
     <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
       <button class="ce-prop" id="apc-file">Carica audio</button>
@@ -2874,6 +2876,37 @@ function placeSmAt(clientX, clientY) {
   if (it._marker) selectGeneric(it._marker, 'Menu · ' + it.label);
   showNotification(`✅ Punto di arrivo di "${it.label}" posizionato`);
 }
+// "Riposiziona" di infopoint/audiopoint: clicca un punto con collider e il marker si sposta lì
+// (stesso meccanismo del punto-avatar dei pulsanti del Menu: marker verde/rosso sui collider).
+let _pointPlacing = null;   // { group, label, save }
+function enterPointPlaceMode(target) {
+  if (gizmoTarget) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  if (cameraMode !== 'overhead') toggleOverhead();
+  _pointPlacing = target;
+  ensureEntranceMarker();
+  renderer.domElement.style.cursor = 'crosshair';
+  showPlaceBanner(`${target.label}: clicca dove va posizionato — verde = superficie solida · ESC per annullare`);
+}
+function exitPointPlaceMode() {
+  _pointPlacing = null;
+  if (_entranceMarker) _entranceMarker.visible = false;
+  renderer.domElement.style.cursor = '';
+  hidePlaceBanner();
+}
+function placePointAt(clientX, clientY) {
+  const t = _pointPlacing; if (!t) return;
+  updateEntranceMarker(clientX, clientY);
+  if (!_entranceMarker || !_entranceMarker.visible) { showNotification('Clic fuori dalla scena — riprova'); return; }
+  if (!_entranceValid) { showNotification('❌ Qui non c\'è una superficie solida (collider): scegli un punto verde.'); return; }
+  const p = _entranceMarker.position;
+  t.group.position.set(p.x, p.y, p.z);
+  t.save();
+  markDirty();
+  exitPointPlaceMode();
+  selectGeneric(t.group, t.label);
+  showNotification(`✅ ${t.label} riposizionato`);
+}
+
 // sincronizza il pannello Inspector "Pulsante del menu" col pulsante selezionato
 function syncSmUI(it) {
   const li = document.getElementById('smc-label'); if (li && document.activeElement !== li) li.value = it.label;
@@ -3914,8 +3947,9 @@ function syncInfopointUI(ip) {
 let _ipRebuildT = null;
 function scheduleInfopointCard(ip) { clearTimeout(_ipRebuildT); _ipRebuildT = setTimeout(() => buildInfopointCard(ip), 250); }
 function addInfopointInFront() {
-  const p = _spawnPoint();
-  const ip = addInfopoint([p[0], 0, p[2]], '', '', null, 8, null, true);
+  // nasce all'ORIGINE (non "davanti a me": in vista aerea finiva in punti a caso);
+  // si sistema col gizmo o col pulsante "Riposiziona" dell'Inspector
+  const ip = addInfopoint([0, 0, 0], '', '', null, 8, null, true);
   switchMenuTab('spatial');
   selectGeneric(ip.group, 'Infopoint ' + ip.id);   // pannello subito aperto per scrivere titolo/testo
   showNotification('Infopoint creato: scrivi titolo e testo nell\'Inspector');
@@ -4146,8 +4180,8 @@ function loadSavedAudiopoints() {
   return SCENE_CONFIG.audiopoints || [];
 }
 function addAudiopointInFront() {
-  const p = _spawnPoint();
-  const ap = addAudiopoint([p[0], 0, p[2]], null, null, true);
+  // come gli infopoint: nasce all'ORIGINE, poi gizmo o "Riposiziona"
+  const ap = addAudiopoint([0, 0, 0], null, null, true);
   switchMenuTab('spatial');
   selectGeneric(ap.group, 'Audiopoint ' + ap.id);
   showNotification('Audiopoint creato: carica o registra l\'audio nell\'Inspector');
@@ -8382,7 +8416,7 @@ async function init() {
   const canvas = renderer.domElement;
 
   // Modalità "posiziona entrata": il marker verde/rosso segue il cursore
-  canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget || _smPlacing) updateEntranceMarker(e.clientX, e.clientY); });
+  canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget || _smPlacing || _pointPlacing) updateEntranceMarker(e.clientX, e.clientY); });
 
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
@@ -8428,6 +8462,12 @@ async function init() {
     // Modalità "scegli il punto" di un pulsante del Menu di scena
     if (_smPlacing && !dragMoved && e.target === renderer.domElement) {
       placeSmAt(e.clientX, e.clientY);
+      isDragging = false;
+      return;
+    }
+    // Modalità "Riposiziona" di un infopoint/audiopoint
+    if (_pointPlacing && !dragMoved && e.target === renderer.domElement) {
+      placePointAt(e.clientX, e.clientY);
       isDragging = false;
       return;
     }
@@ -8566,6 +8606,7 @@ async function init() {
     if (e.code === 'Escape' && placingTarget) { exitPlaceTargetMode(); return; }
     if (e.code === 'Escape' && _placingEntrance) { exitPlaceEntranceMode(); return; }
     if (e.code === 'Escape' && _smPlacing) { exitSmPlaceMode(); return; }
+    if (e.code === 'Escape' && _pointPlacing) { exitPointPlaceMode(); return; }
 
     // ESC: deseleziona soltanto (NON cancella — la cancellazione è su Canc)
     if (e.code === 'Escape') {
@@ -11722,6 +11763,17 @@ function setupCoordEditor() {
     _selInfopoint.img = null;
     buildInfopointCard(_selInfopoint);
     saveInfopoints(); markDirty(); syncInfopointUI(_selInfopoint);
+  });
+  // ── Riposiziona (infopoint/audiopoint): clic su un punto con collider → il marker si sposta lì ──
+  const ipcPlace = document.getElementById('ipc-place');
+  if (ipcPlace) ipcPlace.addEventListener('click', () => {
+    const ip = _selInfopoint; if (!ip) return;
+    enterPointPlaceMode({ group: ip.group, label: ip.title ? 'Infopoint · ' + ip.title : 'Infopoint ' + ip.id, save: () => saveInfopoints() });
+  });
+  const apcPlace = document.getElementById('apc-place');
+  if (apcPlace) apcPlace.addEventListener('click', () => {
+    const ap = _selAudiopoint; if (!ap) return;
+    enterPointPlaceMode({ group: ap.group, label: ap.title ? 'Audiopoint · ' + ap.title : 'Audiopoint ' + ap.id, save: () => saveAudiopoints() });
   });
   // ── Audiopoint (Inspector): carica/registra/ascolta/rimuovi + al passaggio/loop/volume/raggio ──
   const apcFile = document.getElementById('apc-file'), apcFileIn = document.getElementById('apc-file-in');
