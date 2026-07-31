@@ -754,8 +754,9 @@
     #ap-bar .apb-title { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
     #ap-bar input[type=range] { flex: 1; min-width: 110px; }
     #ap-bar .apb-time { color: #9fb0c8; font-size: .72rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    #ap-bar .apb-stop { background: none; border: none; color: #9fb0c8; cursor: pointer; padding: 2px; display: flex; }
-    #ap-bar .apb-stop:hover { color: #fff; } #ap-bar .apb-stop svg { width: 15px; height: 15px; }
+    #ap-bar .apb-stop, #ap-bar .apb-pause { background: none; border: none; color: #9fb0c8; cursor: pointer; padding: 2px; display: flex; }
+    #ap-bar .apb-stop:hover, #ap-bar .apb-pause:hover { color: #fff; }
+    #ap-bar .apb-stop svg, #ap-bar .apb-pause svg { width: 15px; height: 15px; }
     /* oggetto bloccato: campi Transform e modi gizmo spenti (si sblocca dal pulsante Blocca) */
     #coord-editor.ce-locked .tr-row input, #coord-editor.ce-locked .tr-link, #coord-editor.ce-locked .gizmo-btn { opacity: .4; pointer-events: none; }
     .gizmo-btn.active    { background: rgba(255,159,74,.55) !important; border-color: #ff9f4a !important; color: #fff !important; }
@@ -3765,9 +3766,12 @@ async function buildInfopointCard(ip) {
   ip.group.userData.card = null;
   const title = (ip.title || '').trim(), text = (ip.text || '').trim().slice(0, IP_TEXT_MAX);
   if (!title && !text && !ip.img) return;
-  // grandezza font regolabile (ip.fs = px del testo, default 29); il titolo scala in proporzione
+  // grandezza font regolabile (ip.fs = px del testo, default 29); il titolo scala in proporzione.
+  // Scheda di un AUDIOPOINT (ip.audio): c'è solo il titolo → CENTRATO e più contenuto
+  // (a sinistra, sopra l'altoparlante centrale, sembrava fuori posto e troppo grande).
+  const isAudioCard = !!ip.audio;
   const FS = Math.max(18, Math.min(60, +ip.fs || 29));
-  const W = 660, PAD = 34, FT = Math.round(42 * FS / 29), LH = Math.round(FS * 1.42);
+  const W = 660, PAD = 34, FT = Math.round((isAudioCard ? 33 : 42) * FS / 29), LH = Math.round(FS * 1.42);
   const c = document.createElement('canvas'); const ctx = c.getContext('2d');
   const wrap = (s, font, maxW) => {
     ctx.font = font; const out = [];
@@ -3813,9 +3817,10 @@ async function buildInfopointCard(ip) {
     ctx.drawImage(img, PAD, y, W - PAD * 2, imgH); ctx.restore();
     y += imgH + 18;
   }
-  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.textBaseline = 'top'; ctx.textAlign = isAudioCard ? 'center' : 'left';
   ctx.fillStyle = fg; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
-  for (const ln of titleLines) { ctx.fillText(ln, PAD, y); y += Math.round(FT * 1.2); }
+  for (const ln of titleLines) { ctx.fillText(ln, isAudioCard ? W / 2 : PAD, y); y += Math.round(FT * 1.2); }
+  ctx.textAlign = 'left';
   if (titleLines.length) y += 10;
   ctx.fillStyle = ip.fg ? _ipRgba(fg, 0.82) : '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
@@ -4182,6 +4187,7 @@ function _apBarEl() {
     + `<span class="apb-title" style="display:none"></span>`
     + `<input type="range" class="lp-slider apb-seek" min="0" max="1000" step="1" value="0" title="Avanzamento — trascina per spostarti">`
     + `<span class="apb-time">0:00</span>`
+    + `<button class="apb-pause" title="Metti in pausa"></button>`
     + `<button class="apb-stop" title="Ferma l'audio"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>`;
   document.body.appendChild(bar);
   const seek = bar.querySelector('.apb-seek');
@@ -4193,7 +4199,25 @@ function _apBarEl() {
   // scrivere/trascinare sulla barra non deve muovere l'avatar né cliccare la scena
   ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click'].forEach(ev => bar.addEventListener(ev, e => e.stopPropagation()));
   bar.querySelector('.apb-stop').addEventListener('click', () => stopAudiopointAudio());
+  bar.querySelector('.apb-pause').addEventListener('click', () => toggleAudiopointPause());
+  _apBarSyncPause();
   return bar;
+}
+// Pausa/riprendi dell'audio in riproduzione (barra in play): icona ⏸/▶ coerente con lo stato.
+const SVG_APB_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>';
+const SVG_APB_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+function _apBarSyncPause() {
+  const bar = document.getElementById('ap-bar'); if (!bar) return;
+  const b = bar.querySelector('.apb-pause'); if (!b) return;
+  const paused = !!(_apAudio && _apAudio.paused);
+  b.innerHTML = paused ? SVG_APB_PLAY : SVG_APB_PAUSE;
+  b.title = paused ? "Riprendi l'audio" : 'Metti in pausa';
+}
+function toggleAudiopointPause() {
+  if (!_apAudio) return;
+  if (_apAudio.paused) _apAudio.play().catch(() => {});
+  else _apAudio.pause();
+  _apBarSyncPause();
 }
 const _apFmtT = t => isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '–:–';
 function _apBarShow(ap) {
@@ -4203,6 +4227,7 @@ function _apBarShow(ap) {
   ti.textContent = nm; ti.style.display = nm ? '' : 'none';
   bar.querySelector('.apb-seek').value = 0;
   bar.classList.add('on');
+  _apBarSyncPause();
   _apBarTick();
 }
 function _apBarHide() { const bar = document.getElementById('ap-bar'); if (bar) bar.classList.remove('on'); _apBarSeeking = false; }
