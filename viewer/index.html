@@ -6558,6 +6558,10 @@ function restoreUiVrPanel() {
 // (metadati in localStorage, file come blob in IndexedDB).
 const UO_KEY = 'sc32-user-objects' + _KP;          // working copy della redazione
 const UO_VISITOR_KEY = 'sc32-visitor-objects' + _KP; // oggetti locali del visitatore
+// Redazione loggata che apre il PLAY (senza ?edit): gli oggetti del ＋ sono DEL PROGETTO e si
+// pubblicano sul server — prima finivano nei "miei oggetti" (localStorage del browser) e i
+// visitatori non li vedevano MAI. Il flag arriva da /api/me al boot (initUserObjects).
+let IS_STAFF = false;
 const userObjects = [];   // {id,type,name,src,pos,rot,scale,extra,own,group,meshes}
 let _uoSeq = 0, _uoPrevBg = null, _uoSelected = null;
 
@@ -6585,9 +6589,34 @@ function saveUserObjects() {
   markDirty();
   scheduleExtras();
   if (EDIT_MODE) localStorage.setItem(UO_KEY, JSON.stringify(serializeUserObjects(false)));
+  else if (IS_STAFF) {
+    // redazione in play: gli oggetti sono del PROGETTO → copia-lavoro editor + pubblicazione sul server
+    localStorage.setItem(UO_KEY, JSON.stringify(serializeUserObjects(false)));
+    scheduleStaffUoSave();
+  }
   else localStorage.setItem(UO_VISITOR_KEY, JSON.stringify(serializeUserObjects(true)));   // il visitatore ritrova i SUOI oggetti al ritorno
   if (EDIT_MODE) renderUserObjectList();
   renderUoPlayList();
+}
+// Pubblicazione automatica (redazione in play), CHIRURGICA: prende la sceneConfig attuale dal
+// server e aggiorna SOLO userObjects — niente rischi su posizioni/luci/feature della scena.
+let _staffUoSaveT = null;
+function scheduleStaffUoSave() { clearTimeout(_staffUoSaveT); _staffUoSaveT = setTimeout(staffUoSaveNow, 1200); }
+async function staffUoSaveNow() {
+  if (!PROJECT_SLUG || !IS_STAFF || EDIT_MODE) return;
+  try {
+    const r = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const cfg = (await r.json()).sceneConfig || { version: 1 };
+    cfg.userObjects = serializeUserObjects(false);
+    const w = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sceneConfig: cfg }),
+    });
+    if (!w.ok) throw new Error('HTTP ' + w.status);
+    clearDirty();
+    showNotification('✅ Oggetti del ＋ pubblicati: i visitatori li vedono');
+  } catch (e) { showNotification('⚠ Pubblicazione oggetti non riuscita (' + e.message + ') — riprova o salva dall\'editor'); }
 }
 // Lista "I miei oggetti" in play: blocca/sblocca ed elimina
 const UO_LOCK_SVG = locked => locked
@@ -6607,7 +6636,7 @@ function renderUoPlayList() {
   const body = document.getElementById('uo-list-body'); if (!body) return;
   body.innerHTML = '';
   // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Forme/Empty/Audio stanno in OGGETTI.
-  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : o.own) && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
+  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : (IS_STAFF || o.own)) && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
@@ -6632,6 +6661,9 @@ function renderUoPlayList() {
   }
 }
 async function initUserObjects() {
+  // chi apre il play è redazione loggata? (in editor lo è per forza: il server manda la scena solo ai loggati)
+  if (EDIT_MODE) IS_STAFF = true;
+  else { try { IS_STAFF = (await (await fetch('/api/me', { cache: 'no-store' })).json()).authed === true; } catch {} }
   let published = null;
   if (EDIT_MODE) { try { published = JSON.parse(localStorage.getItem(UO_KEY)); } catch {} }
   // copia-lavoro locale vuota → usa quella pubblicata sul server (evita di mascherarla)
@@ -6651,7 +6683,21 @@ async function initUserObjects() {
       }
     }
     let mine = []; try { mine = JSON.parse(localStorage.getItem(UO_VISITOR_KEY)) || []; } catch {}
-    for (const d of mine) await addUserObject(d, { own: true, fresh: false });
+    if (IS_STAFF && mine.length) {
+      // MIGRAZIONE: oggetti creati in play dalla redazione PRIMA del fix — vivevano solo su questo
+      // browser come "miei oggetti": vengono promossi a oggetti del progetto e pubblicati.
+      const have = new Map(userObjects.map(o => [o.id, o]));
+      let n = 0;
+      for (const d of mine) {
+        const ex = have.get(d.id);
+        if (ex && ex.type === d.type && ex.src === d.src) continue;   // già pubblicato in passato
+        if (ex) d.id = null;                                          // id occupato da un altro oggetto → nuovo id
+        await addUserObject(d, { own: false, fresh: false }); n++;
+      }
+      localStorage.removeItem(UO_VISITOR_KEY);
+      if (n) { saveUserObjects(); showNotification(`⬆️ ${n} oggetti del ＋ recuperati da questo browser e pubblicati per i visitatori`); }
+    }
+    else for (const d of mine) await addUserObject(d, { own: true, fresh: false });
   }
   renderUoPlayList();
   if (EDIT_MODE) renderUserObjectList();
@@ -7517,7 +7563,7 @@ async function handleUserFile(type, file) {
   const src = await storeUserFile(file);
   const name = file.name.replace(/\.[a-z0-9]+$/i, '');
   const d = Object.assign({ type, name, src }, type === 'bg360' ? {} : uoSpawnPose());
-  const o = await addUserObject(d, { own: !EDIT_MODE, fresh: true });
+  const o = await addUserObject(d, { own: !EDIT_MODE && !IS_STAFF, fresh: true });
   if (o) showNotification('✅ ' + name + ' aggiunto' + (EDIT_MODE ? ' (💾 per pubblicare)' : ''));
   else showNotification('❌ Non sono riuscito a caricare ' + file.name);
 }
@@ -7596,7 +7642,7 @@ function interactUserObject(o, hit, fromVR) {
   }
   // immagini/modelli: pill di gestione per i MIEI oggetti in play, e per gli oggetti
   // del progetto in ANTEPRIMA (lì la redazione aggiunge/riposiziona i dettagli col ＋)
-  if ((!EDIT_MODE && o.own) || (EDIT_MODE && _previewMode)) {
+  if ((!EDIT_MODE && (o.own || IS_STAFF)) || (EDIT_MODE && _previewMode)) {
     showUoPill(o); return true;   // da bloccato la pill si apre SENZA gizmo: si sblocca col lucchetto
   }
   return false;
@@ -8135,7 +8181,7 @@ function selectionTargets() {
     const m = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([\w-]{6,})/);
     if (!m) { showNotification('Link YouTube non riconosciuto'); return; }
     document.getElementById('uo-yt-modal').classList.remove('open');
-    await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE, fresh: true });
+    await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Video aggiunto');
   };
   document.getElementById('uo-portal-cancel').onclick = () => { document.getElementById('uo-portal-modal').classList.remove('open'); _uoEditTarget = null; };
@@ -8158,7 +8204,7 @@ function selectionTargets() {
       showNotification('✅ Portal aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'portal', name, extra: { url, color } }, uoSpawnPose()), { own: !EDIT_MODE, fresh: true });
+    await addUserObject(Object.assign({ type: 'portal', name, extra: { url, color } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Bolla creata');
   };
   // Infopoint semplice del menu ＋: titolo + testo, niente immagini
@@ -8189,7 +8235,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text } }, uoSpawnPose()), { own: !EDIT_MODE, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
