@@ -2400,6 +2400,24 @@ function wireGizmoControls(item, name, root) {
 }
 
 // Abilita / disabilita il mesh collider su un root Object3D
+// Una mesh può fare da collider? NO se: helper esplicito (userData.noCollider), nascosta
+// (anche via genitori, fino a stopAt escluso), nome da collision-helper (UCX_/UBX_/USP_/UCP_
+// di Unreal, "collision"/"collider" come parola — convenzioni degli asset Unity/Spatial:
+// in Blender sembrano empty, in scena diventano muri invisibili), o materiale invisibile
+// o quasi (visible:false, opacity ≤ 0.05). Usata da toggleCollider E setNodeCollision.
+// [\W_] come confine: \b non scatta sull'underscore ("Collision_Box" deve matchare, "anticollisione" no)
+const RX_COLLISION_HELPER = /^(ucx|ubx|usp|ucp)_|(^|[\W_])(collision|collider)s?([\W_]|$)/i;
+function _meshCollidable(o, stopAt) {
+  if (!o.isMesh || !o.geometry) return false;
+  if (o.userData.noCollider) return false;
+  for (let n = o; n && n !== stopAt; n = n.parent) {
+    if (n.visible === false) return false;
+    if (RX_COLLISION_HELPER.test(n.name || '')) return false;
+  }
+  const mt = Array.isArray(o.material) ? o.material[0] : o.material;
+  if (mt && (mt.visible === false || (mt.transparent && mt.opacity <= 0.05))) return false;
+  return true;
+}
 function toggleCollider(root, btn, silent) {   // silent = ripristini automatici al load: niente notifica
   if (colliderRoots.has(root)) {
     // RIMUOVI collider
@@ -2422,14 +2440,10 @@ function toggleCollider(root, btn, silent) {   // silent = ripristini automatici
     // spesso collision-helper NASCOSTI (in Blender sembrano empty) che il raycast colpirebbe
     // comunque → "muri invisibili". Saltiamo anche materiali invisibili e helper marcati.
     colliderRoots.add(root);
-    const _hiddenUpTo = o => { for (let n = o; n && n !== root.parent; n = n.parent) if (n.visible === false) return true; return false; };
     let added = 0, skipped = 0;
     root.traverse(o => {
       if (!o.isMesh || !o.geometry || collidableMeshes.includes(o)) return;
-      if (o.userData.noCollider) { skipped++; return; }              // helper espliciti (croce delle Cartelle, marker…)
-      if (_hiddenUpTo(o)) { skipped++; return; }                     // mesh nascoste (anche via genitori)
-      const mt = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (mt && (mt.visible === false || (mt.transparent && mt.opacity === 0))) { skipped++; return; }   // materiale invisibile
+      if (!_meshCollidable(o, root.parent)) { skipped++; return; }   // helper/nascoste/materiali invisibili/nomi collision
       collidableMeshes.push(o);
       if (_bvhOn) _bvhBuild(o);
       added++;
@@ -5433,7 +5447,8 @@ function setNodeCollision(node, on) {
     if (!o.isMesh || !o.geometry) return;
     const idx = collidableMeshes.indexOf(o);
     if (!on && idx !== -1) collidableMeshes.splice(idx, 1);
-    else if (on && idx === -1 && _underColliderRoot(o)) { collidableMeshes.push(o); if (_bvhOn) _bvhBuild(o); }
+    // stesso filtro anti-muri-invisibili di toggleCollider (prima le azioni "mostra" riaggiungevano TUTTO)
+    else if (on && idx === -1 && _underColliderRoot(o) && _meshCollidable(o, null)) { collidableMeshes.push(o); if (_bvhOn) _bvhBuild(o); }
   });
 }
 function execActions(actions) {
