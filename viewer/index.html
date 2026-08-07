@@ -2559,7 +2559,9 @@ function updateTeleportLabel(tp) {
   ctx.fillStyle = '#eaf4ff'; ctx.font = `bold ${FS}px 'Segoe UI', sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, c.width / 2, c.height / 2 + 2);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  // depthTest attivo: l'insegna resta occlusa da muri/oggetti davanti (stesso pattern dei
+  // marker infopoint) — prima si vedeva in raggi-X attraverso tutto, confondendo le scene piene
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
   sp.renderOrder = 950;
   const H = 0.34;
   sp.scale.set((c.width / c.height) * H, H, 1);
@@ -7049,7 +7051,10 @@ function buildUoPortal(o) {
   ctx.fillStyle = '#fff'; ctx.font = 'bold 42px Segoe UI, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.name, c.width / 2, c.height / 2 + 2);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  // depthTest attivo (niente etichetta in raggi-X dietro i muri); renderOrder come le altre
+  // etichette — la bolla/anelli del portal hanno depthWrite false e non la occludono
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+  label.renderOrder = 950;
   label.scale.set((c.width / c.height) * 0.28, 0.28, 1);
   label.position.y = 1.95;
   o.group.add(sphere, ringPivot, ringPivot2, label);
@@ -14643,7 +14648,7 @@ function addHotspotMarker(pos, label) {
   ctx.fillText('✋', 128, 128);
 
   const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true }));
   sprite.position.set(pos.x, pos.y + 1.2, pos.z);
   sprite.scale.set(0.8, 0.8, 0.8);
   sprite.userData = { isMarker: true, baseY: pos.y + 1.2 };
