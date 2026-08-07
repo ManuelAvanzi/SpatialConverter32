@@ -5458,7 +5458,7 @@ function execActions(actions) {
   for (const a of actions) {
     // ── Azioni create dall'EDITOR: target con chiave 'm:<modello>' / 'u:<id oggetto>' ──
     if (typeof a.target === 'string' && (a.target.startsWith('m:') || a.target.startsWith('u:'))) {
-      const uo = a.target.startsWith('u:') ? userObjects.find(u => u.id === a.target.slice(2)) : null;
+      const uo = a.target.startsWith('u:') ? userObjects.find(u => String(u.id) === a.target.slice(2)) : null;
       if (a.op === 'audio-play' || a.op === 'audio-stop') {
         if (uo && uo._audio) {
           if (a.op === 'audio-play') { uo._triggered = true; uo._audio.currentTime = 0; const pr = uo._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
@@ -14065,8 +14065,8 @@ function rebuildSceneExtras() {
     list.appendChild(ch);
     _wireHeaderDnd(ch);   // trascina qui una riga per tirarla FUORI dalla cartella
     const entries = [];
-    for (const o of cFolders) entries.push({ key: 'u:' + o.id, mk: () => buildShapeRow(o) });
-    for (const o of media) entries.push({ key: 'u:' + o.id, mk: () => buildExtraRow({
+    for (const o of cFolders) entries.push({ key: 'u:' + o.id, name: o.name || 'Cartella', mk: () => buildShapeRow(o) });
+    for (const o of media) entries.push({ key: 'u:' + o.id, name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', mk: () => buildExtraRow({
       name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
       onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o),
       onRename: nv => { o.name = nv; if (o.type === 'portal') rebuildPortalVisual(o); saveUserObjects(); scheduleExtras(); } }) });
@@ -14084,7 +14084,9 @@ let _dragKey = null;   // riga in trascinamento
 function _resolveHierKey(key) {
   if (!key) return null;
   if (key.startsWith('m:')) { const ch = gltfCharacters.find(c => c.name === key.slice(2)); return ch ? ch.root : null; }
-  if (key.startsWith('u:')) { const o = userObjects.find(u => u.id === key.slice(2)); return o && o.group ? o.group : null; }
+  // String(u.id): i progetti vecchi hanno id NUMERICI → il confronto stretto con la chiave
+  // falliva e il parenting non risolveva (la copia di un oggetto in cartella finiva a radice)
+  if (key.startsWith('u:')) { const o = userObjects.find(u => String(u.id) === key.slice(2)); return o && o.group ? o.group : null; }
   return null;
 }
 function _persistAfterReparent(childKey, obj) {
@@ -14189,7 +14191,10 @@ function _wireRowDnd(item, key) {
 function emitOutlinerTree(entries, pmap, after) {
   const byKey = {}; for (const e of entries) byKey[e.key] = e;
   const emitted = new Set();
-  const kidsOf = k => entries.filter(c => pmap[c.key] === k);
+  // dentro una cartella i figli sono in ordine ALFABETICO (numeric: "Sedia (2)" prima di "Sedia (10)"),
+  // indipendente dall'ordine di creazione; le radici mantengono l'ordine della lista
+  const kidsOf = k => entries.filter(c => pmap[c.key] === k)
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it', { numeric: true, sensitivity: 'base' }));
   const markHidden = list => { for (const c of list) { if (emitted.has(c.key)) continue; emitted.add(c.key); markHidden(kidsOf(c.key)); } };
   const emit = (e, depth) => {
     if (emitted.has(e.key)) return;   // guardia contro cicli sporchi nella mappa
@@ -14334,8 +14339,8 @@ function rebuildModelsList() {
   if (_sceneFloor) after(buildFloorRow());
   {
     const entries = [];
-    for (const ch of gltfCharacters) entries.push({ key: 'm:' + ch.name, mk: () => buildObjectRow(ch) });
-    for (const o of shapes) entries.push({ key: 'u:' + o.id, mk: () => buildShapeRow(o) });
+    for (const ch of gltfCharacters) entries.push({ key: 'm:' + ch.name, name: ch.label || ch.name, mk: () => buildObjectRow(ch) });
+    for (const o of shapes) entries.push({ key: 'u:' + o.id, name: o.name || o.type, mk: () => buildShapeRow(o) });
     emitOutlinerTree(entries, SCENE_CONFIG.parenting || {}, after);
   }
   // Oggetti editabili dichiarati dal bundle custom (Fase C/C.2): selezione (gizmo) + Inquadra + elimina
