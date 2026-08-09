@@ -3033,7 +3033,12 @@ function buildSceneMenuOverlay() {
       #scene-menu .sm-chev{width:16px;height:16px;color:#8294a8;flex:0 0 auto;transition:transform .18s}
       #scene-menu .sm-chev svg{width:16px;height:16px;display:block}
       #scene-menu.open .sm-chev{transform:rotate(90deg)}
-      #scene-menu .sm-body{display:none;flex-direction:column;gap:7px;padding:2px 10px 12px}
+      /* Con tante voci il menu scorre AL SUO INTERNO invece di sbordare sotto lo schermo */
+      #scene-menu .sm-body{display:none;flex-direction:column;gap:7px;padding:2px 10px 12px;
+        max-height:calc(100vh - 175px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(122,152,186,.45) transparent}
+      #scene-menu .sm-body::-webkit-scrollbar{width:7px}
+      #scene-menu .sm-body::-webkit-scrollbar-thumb{background:rgba(122,152,186,.4);border-radius:99px}
+      #scene-menu .sm-body::-webkit-scrollbar-track{background:transparent}
       #scene-menu.open .sm-body{display:flex}
       #scene-menu .sm-btn{width:100%;padding:11px 13px;border:1px solid rgba(122,152,186,.14);border-radius:11px;
         background:rgba(122,152,186,.07);color:#e7edf4;font:500 13.5px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer;
