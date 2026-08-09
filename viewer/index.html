@@ -1738,6 +1738,7 @@
     <div class="mat-row"><span>Colore</span><input type="color" id="mat-color" title="Colore del materiale"></div>
     <div class="mat-row"><span>Ruvidità</span><input type="range" id="mat-rough" min="0" max="100" step="1" title="Roughness"><span id="mat-rough-v" class="mat-val"></span></div>
     <div class="mat-row"><span>Metallo</span><input type="range" id="mat-metal" min="0" max="100" step="1" title="Metalness"><span id="mat-metal-v" class="mat-val"></span></div>
+    <div class="mat-row"><span>Trasparenza</span><input type="range" id="mat-alpha" min="0" max="100" step="1" title="Canale alpha: 0% = opaco, 100% = invisibile"><span id="mat-alpha-v" class="mat-val"></span></div>
     <!-- Parametri del PRESET attivo (variano per preset: riflessi, opacità, onde…) -->
     <div class="mat-row" id="mat-p1-row" style="display:none"><span id="mat-p1-lbl">—</span><input type="range" id="mat-p1" min="0" max="100" step="1"><span id="mat-p1-v" class="mat-val"></span></div>
     <div class="mat-row" id="mat-p2-row" style="display:none"><span id="mat-p2-lbl">—</span><input type="range" id="mat-p2" min="0" max="100" step="1"><span id="mat-p2-v" class="mat-val"></span></div>
@@ -9703,6 +9704,7 @@ async function applyCustomEdits() {
         if (mm.color != null) o.material.color.set(mm.color);
         if (mm.roughness != null) o.material.roughness = mm.roughness;
         if (mm.metalness != null) o.material.metalness = mm.metalness;
+        if (mm.alpha != null && mm.alpha > 0.001) { o.material.transparent = true; o.material.opacity = 1 - mm.alpha; o.material.depthWrite = false; o.material.needsUpdate = true; }
       }
     });
   }
@@ -10886,18 +10888,20 @@ let _matSnap = null;   // stato materiale prima della modifica (per l'undo)
 function captureMatSnap() {
   const tgt = selectedMaterialTarget(); if (!tgt || !tgt.meshes.length) { _matSnap = null; return; }
   const m = tgt.meshes[0].material;
-  _matSnap = { tgt, meshes: tgt.meshes, color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+  _matSnap = { tgt, meshes: tgt.meshes, color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0,
+    alpha: m.transparent ? 1 - (m.opacity ?? 1) : 0 };
 }
 function persistMaterial(tgt) {
   if (!tgt || !tgt.meshes.length || !tgt.meshes[0].material.color) return;   // shader (Acqua): persiste per la sua via
   const m = tgt.meshes[0].material;
-  const data = { color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0 };
+  const data = { color: '#' + m.color.getHexString(), roughness: m.roughness ?? 1, metalness: m.metalness ?? 0,
+    alpha: m.transparent ? +(1 - (m.opacity ?? 1)).toFixed(2) : 0 };
   if (tgt.kind === 'editable') {
     if (!SCENE_CONFIG.customEdits) SCENE_CONFIG.customEdits = {};
     (SCENE_CONFIG.customEdits.materials = SCENE_CONFIG.customEdits.materials || {})[tgt.id] = data;
   } else if (tgt.kind === 'shape') {
     tgt.uo.extra = tgt.uo.extra || {};
-    tgt.uo.extra.color = data.color; tgt.uo.extra.roughness = data.roughness; tgt.uo.extra.metalness = data.metalness;   // salvato con l'userObject
+    tgt.uo.extra.color = data.color; tgt.uo.extra.roughness = data.roughness; tgt.uo.extra.metalness = data.metalness; tgt.uo.extra.alpha = data.alpha;   // salvato con l'userObject
     // persistenza VERA (debounced: gli slider sparano molti input al secondo):
     // prima i ritocchi materiale restavano solo in memoria fino al prossimo salvataggio qualunque
     clearTimeout(_matSaveT); _matSaveT = setTimeout(() => saveUserObjects(), 250);
@@ -10911,6 +10915,13 @@ function applyMat(prop, val) {   // niente needsUpdate: color/roughness/metalnes
     if (prop === 'color') {
       mesh.material.color.set(val);
       if (isNeon && mesh.material.emissive) mesh.material.emissive.set(val);   // il Neon cambia anche il bagliore
+    } else if (prop === 'alpha') {
+      // canale alpha stile Blender: val = trasparenza (0 opaco → 1 invisibile)
+      const m = mesh.material;
+      m.transparent = val > 0.001;
+      m.opacity = 1 - val;
+      m.depthWrite = val <= 0.001;    // trasparente: niente depthWrite (blending pulito)
+      m.needsUpdate = true;           // il cambio di `transparent` ricompila lo shader
     } else mesh.material[prop] = val;
   }
   // forma col preset ACQUA: il colore pilota il waterColor dello shader (rough/metal non esistono lì)
@@ -10930,7 +10941,10 @@ function pushMatUndo() {
   const s = _matSnap; _matSnap = null;
   undoStack.push(() => {
     if (!s.meshes) return false;
-    for (const mesh of s.meshes) { mesh.material.color.set(s.color); mesh.material.roughness = s.roughness; mesh.material.metalness = s.metalness; }
+    for (const mesh of s.meshes) {
+      mesh.material.color.set(s.color); mesh.material.roughness = s.roughness; mesh.material.metalness = s.metalness;
+      mesh.material.transparent = s.alpha > 0.001; mesh.material.opacity = 1 - s.alpha; mesh.material.depthWrite = s.alpha <= 0.001; mesh.material.needsUpdate = true;
+    }
     persistMaterial(s.tgt);
     if (typeof markDirty === 'function') markDirty();
     refreshInspectorProps();
@@ -11022,16 +11036,21 @@ function refreshInspectorProps() {
       const isWater = preset === 'water';
       const mat = tgt.meshes[0] && tgt.meshes[0].material;
       const col = document.getElementById('mat-color'), ro = document.getElementById('mat-rough'), me = document.getElementById('mat-metal');
+      const al = document.getElementById('mat-alpha');
       if (mat && mat.color) {
         col.value = '#' + mat.color.getHexString();
         const rv = Math.round((mat.roughness ?? 1) * 100), mv = Math.round((mat.metalness ?? 0) * 100);
         ro.value = rv; document.getElementById('mat-rough-v').textContent = rv + '%';
         me.value = mv; document.getElementById('mat-metal-v').textContent = mv + '%';
+        const av = mat.transparent ? Math.round((1 - (mat.opacity ?? 1)) * 100) : 0;
+        if (al) { al.value = av; document.getElementById('mat-alpha-v').textContent = av + '%'; }
       } else if (isWater) {   // Acqua: niente PBR — il colore pilota il waterColor, gli slider si spengono
         col.value = (tgt.uo.extra && tgt.uo.extra.color) || '#06283c';
         document.getElementById('mat-rough-v').textContent = '—';
         document.getElementById('mat-metal-v').textContent = '—';
+        document.getElementById('mat-alpha-v').textContent = '—';
       }
+      if (al) { al.disabled = isWater; al.parentElement.style.opacity = isWater ? '.45' : ''; }
       ro.disabled = isWater; me.disabled = isWater;
       ro.parentElement.style.opacity = isWater ? '.45' : '';
       me.parentElement.style.opacity = isWater ? '.45' : '';
@@ -11827,6 +11846,8 @@ function setupCoordEditor() {
     if (_mc) { _mc.addEventListener('pointerdown', captureMatSnap); _mc.addEventListener('input', e => applyMat('color', e.target.value)); _mc.addEventListener('change', pushMatUndo); }
     if (_mr) { _mr.addEventListener('pointerdown', captureMatSnap); _mr.addEventListener('input', e => { const v = +e.target.value; applyMat('roughness', v / 100); document.getElementById('mat-rough-v').textContent = v + '%'; }); _mr.addEventListener('change', pushMatUndo); }
     if (_mm) { _mm.addEventListener('pointerdown', captureMatSnap); _mm.addEventListener('input', e => { const v = +e.target.value; applyMat('metalness', v / 100); document.getElementById('mat-metal-v').textContent = v + '%'; }); _mm.addEventListener('change', pushMatUndo); }
+    const _ma = document.getElementById('mat-alpha');
+    if (_ma) { _ma.addEventListener('pointerdown', captureMatSnap); _ma.addEventListener('input', e => { const v = +e.target.value; applyMat('alpha', v / 100); document.getElementById('mat-alpha-v').textContent = v + '%'; }); _ma.addEventListener('change', pushMatUndo); }
   }
   // Pannello "Animazione" (sotto Transform): play/pausa + velocità del modello selezionato
   document.getElementById('anim-toggle').addEventListener('click', () => {
@@ -13265,12 +13286,13 @@ function makePrimitiveMesh(shape, spec) {
   else if (shape === 'cone')   { geo = new THREE.ConeGeometry(0.5, 1, 32); y = 0.5; }
   else if (shape === 'plane')  { geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2); y = 0.02; }   // steso a terra, poco sopra il suolo
   else                         { geo = new THREE.BoxGeometry(0.8, 0.8, 0.8); y = 0.4; }
-  // colore/roughness/metalness da extra (sezione Materiale) o default bianco
+  // colore/roughness/metalness/trasparenza da extra (sezione Materiale) o default bianco
   const mat = new THREE.MeshStandardMaterial({
     color:     (spec && spec.color != null) ? spec.color : 0xffffff,
     roughness: (spec && spec.roughness != null) ? spec.roughness : 0.85,
     metalness: (spec && spec.metalness != null) ? spec.metalness : 0.0,
   });
+  if (spec && spec.alpha > 0.001) { mat.transparent = true; mat.opacity = 1 - spec.alpha; mat.depthWrite = false; }
   if (shape === 'plane') mat.side = THREE.DoubleSide;   // visibile anche da sotto
   const mesh = new THREE.Mesh(geo, mat);
   if (shape === 'torus') mesh.rotation.x = Math.PI / 2;   // toroide disteso a terra
