@@ -1224,6 +1224,14 @@
   <input type="text" id="uo-note-title" maxlength="60" placeholder="es. Benvenuti!">
   <label>Testo <span id="uo-note-count" style="float:right;color:#8ea0b8">0/1000</span></label>
   <textarea id="uo-note-text" rows="5" maxlength="1000" placeholder="Il messaggio che comparirà nella scena"></textarea>
+  <label style="margin-top:8px;display:block">Immagine (opzionale, in cima alla scheda)</label>
+  <div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+    <button type="button" class="ce-prop" id="uo-note-img-btn">Carica immagine</button>
+    <img id="uo-note-img-prev" alt="" style="display:none;height:34px;border-radius:6px;background:#fff">
+    <button type="button" class="ce-prop" id="uo-note-img-clear" style="display:none">Rimuovi</button>
+  </div>
+  <input type="file" id="uo-note-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
+  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
   <div class="uo-actions"><button class="pri" id="uo-note-ok">Crea infopoint</button><button id="uo-note-cancel">Annulla</button></div>
 </div></div>
 
@@ -1854,6 +1862,7 @@
     </div>
     <input type="file" id="ipc-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Sempre aperta <span style="color:#7d8aa0;font-weight:400">(senza avvicinarsi)</span></span><input type="checkbox" id="ipc-always"></label>
+    <label class="lp-row" style="cursor:pointer;margin-top:2px" title="Scheda fissa: resta orientata come la giri col gizmo. Spenta = la scheda ruota per guardare sempre il giocatore."><span style="flex:1">Scheda fissa <span style="color:#7d8aa0;font-weight:400">(non ruota col giocatore)</span></span><input type="checkbox" id="ipc-still"></label>
     <div class="lp-row" id="ipc-radius-row"><label>Raggio (m)</label><input type="number" id="ipc-radius" min="1" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="lp-row"><label>Grandezza testo</label><input type="range" id="ipc-fs" class="lp-slider" min="18" max="60" step="1" value="29" style="min-width:0" title="Dimensione del testo della scheda"><span id="ipc-fs-val" style="font-size:.72rem;color:#9fb0c8;width:22px;text-align:right">29</span></div>
     <div class="lp-row"><label>Colore testo</label><input type="color" id="ipc-fg" value="#f2f7ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
@@ -3882,19 +3891,27 @@ async function buildInfopointCard(ip) {
     ctx.drawImage(img, PAD, y, W - PAD * 2, imgH); ctx.restore();
     y += imgH + 18;
   }
-  ctx.textBaseline = 'top'; ctx.textAlign = isAudioCard ? 'center' : 'left';
+  // titolo SEMPRE centrato (richiesta redazione); il testo resta allineato a sinistra
+  ctx.textBaseline = 'top'; ctx.textAlign = 'center';
   ctx.fillStyle = fg; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
-  for (const ln of titleLines) { ctx.fillText(ln, isAudioCard ? W / 2 : PAD, y); y += Math.round(FT * 1.2); }
+  for (const ln of titleLines) { ctx.fillText(ln, W / 2, y); y += Math.round(FT * 1.2); }
   ctx.textAlign = 'left';
   if (titleLines.length) y += 10;
   ctx.fillStyle = ip.fg ? _ipRgba(fg, 0.82) : '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  // depthTest attivo: la scheda non si disegna più sopra l'avatar/le pareti
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-  sp.renderOrder = 945;
   const HU = Math.min(2.8, Math.max(1.1, H / 300));
-  sp.scale.set((W / H) * HU, HU, 1);
+  let sp;
+  if (ip.still) {
+    // scheda FISSA: pannello piano che NON ruota col giocatore (orientabile col gizmo del gruppo)
+    sp = new THREE.Mesh(new THREE.PlaneGeometry((W / H) * HU, HU),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false, depthTest: true }));
+  } else {
+    // scheda che ruota col giocatore (Sprite). depthTest attivo: non si disegna sopra avatar/pareti
+    sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+    sp.scale.set((W / H) * HU, HU, 1);
+  }
+  sp.renderOrder = 945;
   sp.position.y = 1.85 + HU / 2;
   sp.visible = !inPlay();   // in play la accende la distanza (checkInfopoints)
   ip.group.add(sp); ip.group.userData.card = sp;
@@ -3909,7 +3926,7 @@ function addInfopoint(posArr, title, text, img, radius, id, save, extra) {
   scene.add(group);
   const ip = { id, group, title: title || '', text: (text || '').slice(0, IP_TEXT_MAX), img: img || null, radius,
     fg: (extra && extra.fg) || null, bg: (extra && extra.bg) || null, fs: (extra && +extra.fs) || null,
-    editable: !!(extra && extra.editable), alwaysOpen: !!(extra && extra.alwaysOpen), uiName: (extra && extra.uiName) || '', orig: (extra && extra.orig) || null };
+    editable: !!(extra && extra.editable), alwaysOpen: !!(extra && extra.alwaysOpen), still: !!(extra && extra.still), uiName: (extra && extra.uiName) || '', orig: (extra && extra.orig) || null };
   infopoints.push(ip);
   buildInfopointCard(ip);
   if (save) saveInfopoints();
@@ -3943,6 +3960,7 @@ function saveInfopoints() {
     ...(ip.fs && +ip.fs !== 29 ? { fs: +ip.fs } : {}),
     ...(ip.editable ? { editable: true } : {}),
     ...(ip.alwaysOpen ? { alwaysOpen: true } : {}),
+    ...(ip.still ? { still: true } : {}),
     ...(ip.uiName ? { uiName: ip.uiName } : {}),
     radius: +(+ip.radius || 8).toFixed(2),
   }));
@@ -3967,6 +3985,7 @@ function syncInfopointUI(ip) {
   const x = document.getElementById('ipc-text'); if (x) x.value = (ip.text || '').slice(0, IP_TEXT_MAX);   // i testi vecchi oltre il tetto vengono tagliati
   const r = document.getElementById('ipc-radius'); if (r) { r.value = ip.radius; r.disabled = !!ip.alwaysOpen; }
   const ao = document.getElementById('ipc-always'); if (ao) ao.checked = !!ip.alwaysOpen;
+  const st = document.getElementById('ipc-still'); if (st) st.checked = !!ip.still;
   const rr = document.getElementById('ipc-radius-row'); if (rr) rr.style.opacity = ip.alwaysOpen ? '.4' : '1';   // raggio irrilevante se sempre aperta
   const cl = document.getElementById('ipc-img-clear'); if (cl) cl.style.display = ip.img ? '' : 'none';
   const fg = document.getElementById('ipc-fg'); if (fg) fg.value = ip.fg || '#f2f7ff';
@@ -6843,7 +6862,7 @@ async function addUserObject(data, opts = {}) {
   userObjects.push(o);
   try {
     if (o.type === 'image') await buildUoImage(o);
-    else if (o.type === 'note') buildUoNote(o);
+    else if (o.type === 'note') await buildUoNote(o);   // async: può caricare l'immagine della scheda
     else if (o.type === 'model') await buildUoModel(o, opts.fresh);
     else if (o.type === 'shape') buildUoShape(o);
     else if (o.type === 'light') buildUoLight(o);
@@ -6910,7 +6929,7 @@ async function buildUoImage(o) {
 }
 // Infopoint del menu ＋ (solo testo): scheda piana con titolo e testo, stessa grafica
 // delle schede della redazione, orientata verso chi la crea. Niente immagini di proposito.
-function buildUoNote(o) {
+async function buildUoNote(o) {
   const title = String(o.extra.title || '').slice(0, 60), text = String(o.extra.text || '').slice(0, IP_TEXT_MAX);
   const W = 660, PAD = 34, FT = 42, FS = 29, LH = Math.round(FS * 1.42);
   const c = document.createElement('canvas'); const ctx = c.getContext('2d');
@@ -6931,14 +6950,37 @@ function buildUoNote(o) {
   // (il testo completo si legge sempre nell'overlay che si apre con la lente)
   let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
   if (textLines.length > 24) { textLines = textLines.slice(0, 24); textLines[23] += ' …'; }
-  const H = Math.max(120, PAD + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
+  // immagine opzionale in cima (come le schede infopoint della redazione):
+  // niente img.decode() — su /api/asset con redirect può restare appeso per sempre
+  let img = null, imgH = 0;
+  if (o.extra.img) {
+    try {
+      const url = await resolveUoSrc(o.extra.img);
+      img = new Image(); img.crossOrigin = 'anonymous';
+      await new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('img timeout')), 8000);
+        img.onload = () => { clearTimeout(t); res(); };
+        img.onerror = () => { clearTimeout(t); rej(new Error('img error')); };
+        img.src = url;
+      });
+      imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
+    } catch { img = null; imgH = 0; }
+  }
+  const H = Math.max(120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
   c.width = W; c.height = H;
   ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
   ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
   let y = PAD;
-  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  if (img && imgH) {
+    ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
+    ctx.drawImage(img, PAD, y, W - PAD * 2, imgH); ctx.restore();
+    y += imgH + 18;
+  }
+  // titolo SEMPRE centrato (richiesta redazione); il testo resta a sinistra
+  ctx.textBaseline = 'top'; ctx.textAlign = 'center';
   ctx.fillStyle = '#f2f7ff'; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
-  for (const ln of titleLines) { ctx.fillText(ln, PAD, y); y += Math.round(FT * 1.2); }
+  for (const ln of titleLines) { ctx.fillText(ln, W / 2, y); y += Math.round(FT * 1.2); }
+  ctx.textAlign = 'left';
   if (titleLines.length) y += 10;
   ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
@@ -7978,6 +8020,17 @@ async function swapUoImage(o, file) {
 // ── Modifica di note (titolo/testo) e portal (nome/link/colore): riusa i modali del ＋ precompilati ──
 let _uoEditTarget = null;
 let _portalDropPt = null;   // punto del drop dalla palette Spatial features (il portal si crea lì)
+// Immagine della scheda infopoint del ＋ (modale): url già salvato, pronto alla conferma
+let _noteImgUrl = null;
+const _noteFaceP = new THREE.Vector3(), _noteFaceC = new THREE.Vector3();   // riusati dal loop "ruota verso il giocatore"
+function _noteImgSync() {
+  const pv = document.getElementById('uo-note-img-prev'), cl = document.getElementById('uo-note-img-clear');
+  if (pv) {
+    if (_noteImgUrl) { resolveUoSrc(_noteImgUrl).then(u => { pv.src = u || ''; }); pv.style.display = ''; }
+    else { pv.style.display = 'none'; pv.removeAttribute('src'); }
+  }
+  if (cl) cl.style.display = _noteImgUrl ? '' : 'none';
+}
 // Apre il modale del Portal in modalità CREAZIONE (condiviso col menu ＋ e con la modifica).
 // dropPt opzionale = punto della scena scelto col trascinamento dalla palette.
 function openPortalCreateModal(dropPt) {
@@ -7996,6 +8049,8 @@ function openUoEditor(o) {
     document.getElementById('uo-note-title').value = (o.extra && o.extra.title) || '';
     const t = document.getElementById('uo-note-text'); t.value = (o.extra && o.extra.text) || '';
     document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
+    _noteImgUrl = (o.extra && o.extra.img) || null; _noteImgSync();
+    const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = !!(o.extra && o.extra.face);
     document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
     document.getElementById('uo-note-modal').classList.add('open');
     setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
@@ -8170,6 +8225,8 @@ function selectionTargets() {
       document.getElementById('uo-note-title').value = '';
       document.getElementById('uo-note-text').value = '';
       document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
+      _noteImgUrl = null; _noteImgSync();
+      const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
       document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
       document.getElementById('uo-note-modal').classList.add('open');
       setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
@@ -8252,15 +8309,33 @@ function selectionTargets() {
       el.addEventListener('keyup', e => e.stopPropagation());
     }
   }
+  // Immagine della scheda: si carica subito (server o IDB del visitatore), l'url è pronto alla conferma
+  {
+    const nib = document.getElementById('uo-note-img-btn'), nii = document.getElementById('uo-note-img-in'), nic = document.getElementById('uo-note-img-clear');
+    if (nib && nii) {
+      nib.addEventListener('click', () => nii.click());
+      nii.addEventListener('change', async () => {
+        const f = nii.files && nii.files[0]; nii.value = '';
+        if (!f) return;
+        if (!confirmHeavyFile('image', f)) return;
+        showNotification('⏳ Carico l\'immagine…');
+        _noteImgUrl = await storeUserFile(f);
+        _noteImgSync();
+        showNotification('Immagine pronta: comparirà in cima alla scheda');
+      });
+    }
+    if (nic) nic.addEventListener('click', () => { _noteImgUrl = null; _noteImgSync(); });
+  }
   document.getElementById('uo-note-ok').onclick = async () => {
     const title = document.getElementById('uo-note-title').value.trim().slice(0, 60);
     const text = document.getElementById('uo-note-text').value.trim().slice(0, IP_TEXT_MAX);
-    if (!title && !text) { showNotification('Scrivi un titolo o un testo'); return; }
+    if (!title && !text && !_noteImgUrl) { showNotification('Scrivi un titolo o un testo (o carica un\'immagine)'); return; }
+    const face = !!(document.getElementById('uo-note-face') || {}).checked;
     document.getElementById('uo-note-modal').classList.remove('open');
     // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
     if (_uoEditTarget && _uoEditTarget.type === 'note') {
       const o = _uoEditTarget; _uoEditTarget = null;
-      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text;
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face;
       o.name = title || o.name || 'Infopoint';
       await _rebuildUoContent(o, buildUoNote);
       saveUserObjects();
@@ -8269,7 +8344,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
@@ -12025,6 +12100,14 @@ function setupCoordEditor() {
     _selInfopoint.alwaysOpen = ipcAlways.checked;
     saveInfopoints(); markDirty(); syncInfopointUI(_selInfopoint);
   });
+  // Scheda fissa: la card non ruota col giocatore (si orienta col gizmo del gruppo)
+  const ipcStill = document.getElementById('ipc-still');
+  if (ipcStill) ipcStill.addEventListener('change', () => {
+    if (!_selInfopoint) return;
+    _selInfopoint.still = ipcStill.checked;
+    buildInfopointCard(_selInfopoint);   // ricostruisce la scheda nel nuovo modo (Sprite ⇄ pannello fisso)
+    saveInfopoints(); markDirty();
+  });
   // Azioni del Trigger: partono quando l'avatar entra nella zona
   const trcActAdd = document.getElementById('trc-act-add');
   if (trcActAdd) trcActAdd.addEventListener('click', () => {
@@ -15000,6 +15083,16 @@ function animate(timestamp, frame) {
     let n = w; while (n.parent) n = n.parent;
     if (n !== scene) { _uoWaters.splice(i, 1); continue; }
     w.material.uniforms['time'].value += delta * (w.userData.speed != null ? w.userData.speed : 1);
+  }
+  // Infopoint del ＋ con "ruota verso il giocatore": il pannello si gira (solo yaw) verso la camera.
+  // In editor resta fermo (il gizmo non deve combattere col loop), tranne che in anteprima.
+  if (!EDIT_MODE || _previewMode) {
+    for (const o of userObjects) {
+      if (o.type !== 'note' || !o.extra || !o.extra.face || !o.group) continue;
+      o.group.getWorldPosition(_noteFaceP);
+      viewCam().getWorldPosition(_noteFaceC);
+      o.group.rotation.y = Math.atan2(_noteFaceC.x - _noteFaceP.x, _noteFaceC.z - _noteFaceP.z);
+    }
   }
   if (_sky && _skyOn) {   // il cielo segue la camera → appare infinito, sempre dentro il far plane
     camera.getWorldPosition(_sky.position);
