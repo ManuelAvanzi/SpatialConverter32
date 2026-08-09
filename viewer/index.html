@@ -460,6 +460,12 @@
     .quest-toggle { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #cdd6e6;
       width: 24px; height: 24px; border-radius: 7px; font-size: .8rem; cursor: pointer; flex: 0 0 24px; line-height: 1; }
     .quest-toggle:hover { background: rgba(74,158,255,.3); color: #fff; }
+    /* Ricomincia la quest (appare a missione completata) */
+    .quest-restart { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #9fe8b6;
+      width: 24px; height: 24px; border-radius: 7px; cursor: pointer; flex: 0 0 24px;
+      display: inline-flex; align-items: center; justify-content: center; }
+    .quest-restart svg { width: 14px; height: 14px; }
+    .quest-restart:hover { background: rgba(127,212,160,.28); color: #fff; }
     /* Body (comprimibile) */
     .quest-body { overflow: hidden; max-height: 52vh; overflow-y: auto; margin-top: 10px; }
     #quest-checklist.collapsed { width: max-content; max-width: 270px; }
@@ -5096,6 +5102,7 @@ function renderQuestPanel() {
            +   `<div class="quest-title">${escHtml(q.name)}</div>`
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
+           + (complete ? `<button class="quest-restart" title="Ricomincia la quest da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_questCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body">`;
@@ -5115,7 +5122,13 @@ function renderQuestPanel() {
   const head = panel.querySelector('.quest-head');
   const doToggle = e => { if (e) e.stopPropagation(); _questCollapsed = !_questCollapsed; panel.classList.toggle('collapsed', _questCollapsed); toggle.textContent = _questCollapsed ? '▸' : '▾'; };
   toggle.onclick = doToggle;
-  head.onclick = e => { if (e.target !== toggle) doToggle(e); };   // click sull'header = comprimi/espandi
+  const restart = panel.querySelector('.quest-restart');
+  if (restart) restart.onclick = e => {
+    e.stopPropagation();
+    resetQuest(q);
+    showNotification('↩️ Quest ricominciata: rifai il percorso da capo');
+  };
+  head.onclick = e => { if (e.target !== toggle && !(restart && restart.contains(e.target))) doToggle(e); };   // click sull'header = comprimi/espandi
   // In editor le task sono cliccabili (per testare); in PLAY no: si completano nel mondo
   if (!inPlay()) panel.querySelectorAll('.quest-task').forEach(el => el.onclick = e => { e.stopPropagation(); completeTask(q.id, +el.dataset.task); });
 }
