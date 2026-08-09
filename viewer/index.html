@@ -8201,7 +8201,8 @@ function frameObject(root) {
   if (box.isEmpty()) return;
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
-  const dist = Math.max(size.x, size.y, size.z, 1.5) * 2.2;
+  // 1.35 (era 2.2): inquadratura RAVVICINATA — l'oggetto riempie la vista invece di restare lontano
+  const dist = Math.max(size.x, size.y, size.z, 1.2) * 1.35;
   if (cameraMode === 'overhead' && orbitControls) {
     orbitControls.target.copy(center);
     camera.position.set(center.x + dist * 0.5, center.y + dist * 0.55, center.z + dist * 0.6);
