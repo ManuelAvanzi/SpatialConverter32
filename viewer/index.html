@@ -11371,10 +11371,24 @@ function duplicateRef(ref) {
     duplicateCustomEditable(ref.ed); return true;
   }
   const _undoRemove = fn => { undoStack.push(fn); if (undoStack.length > 60) undoStack.shift(); };
+  // La copia di una feature eredita la CARTELLA dell'originale (parenting 'sf:…'):
+  // attach conserva la posa nel mondo e l'outliner mostra la copia nella stessa cartella.
+  const _sfInheritFolder = (kind, srcId, copyId, copyGroup) => {
+    const map = SCENE_CONFIG.parenting || {};
+    const pk = map['sf:' + kind + ':' + srcId];
+    if (!pk || !copyGroup) return;
+    const parent = _resolveHierKey(pk);
+    if (!parent) return;
+    parent.attach(copyGroup);
+    (SCENE_CONFIG.parenting = map)['sf:' + kind + ':' + copyId] = pk;
+    _persistAfterReparent('sf:' + kind + ':' + copyId, copyGroup);
+  };
+  const _wpos = g => g.getWorldPosition(new THREE.Vector3());   // le feature in cartella hanno pos LOCALE
   if (ref.kind === 'teleport') {
     const t = ref.tp; if (!teleports.includes(t)) return false;
-    const pad = t.padGroup.position, tgt = t.targetGroup.position;
+    const pad = _wpos(t.padGroup), tgt = _wpos(t.targetGroup);
     const copy = addTeleport([pad.x + 1, pad.y, pad.z], [tgt.x + 1, tgt.y, tgt.z], null, true);
+    _sfInheritFolder('tp', t.id, copy.id, copy.padGroup);
     copy.label = t.label || ''; copy.destLabel = t.destLabel || ''; if (t.uiName) copy.uiName = copyNumberName(t.uiName, nm => teleports.some(x => x.uiName === nm)); updateTeleportLabel(copy); saveTeleports();
     _undoRemove(() => removeTeleport(copy));
     selectExclusive(() => selectGeneric(copy.padGroup, 'Teleport ' + copy.id));
@@ -11382,8 +11396,9 @@ function duplicateRef(ref) {
   }
   if (ref.kind === 'interactable') {
     const a = ref.ia; if (!interactables.includes(a)) return false;
-    const p = a.group.position;
+    const p = _wpos(a.group);
     const copy = addInteractable([p.x + 1, p.y, p.z], a.text, a.radius, a.anim, a.showRing, null, true, null, a.taskLink, a.vis);
+    _sfInheritFolder('ia', a.id, copy.id, copy.group);
     copy.desc = a.desc || ''; copy.enabled = a.enabled; if (a.uiName) copy.uiName = copyNumberName(a.uiName, nm => interactables.some(x => x.uiName === nm));
     if (Array.isArray(a.actions)) copy.actions = JSON.parse(JSON.stringify(a.actions));
     saveInteractables();
@@ -11393,8 +11408,9 @@ function duplicateRef(ref) {
   }
   if (ref.kind === 'trigger') {
     const t = ref.trg; if (!questTriggers.includes(t)) return false;
-    const p = t.group.position;
+    const p = _wpos(t.group);
     const copy = addQuestTrigger([p.x + 1, p.y, p.z], t.questId, t.taskId, t.radius, null, true, t.name);
+    _sfInheritFolder('tr', t.id, copy.id, copy.group);
     if (t.uiName) copy.uiName = copyNumberName(t.uiName, nm => questTriggers.some(x => x.uiName === nm));
     if (Array.isArray(t.actions)) copy.actions = JSON.parse(JSON.stringify(t.actions));
     saveQuestTriggers();
@@ -11404,8 +11420,9 @@ function duplicateRef(ref) {
   }
   if (ref.kind === 'infopoint') {
     const ip = ref.ip; if (!infopoints.includes(ip)) return false;
-    const p = ip.group.position;
+    const p = _wpos(ip.group);
     const copy = addInfopoint([p.x + 1, p.y, p.z], ip.title, ip.text, ip.img, ip.radius, null, true, { fg: ip.fg, bg: ip.bg, fs: ip.fs, editable: ip.editable, uiName: ip.uiName ? copyNumberName(ip.uiName, nm => infopoints.some(x => x.uiName === nm)) : '' });
+    _sfInheritFolder('ip', ip.id, copy.id, copy.group);
     _undoRemove(() => removeInfopoint(copy));
     selectExclusive(() => selectGeneric(copy.group, 'Infopoint ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
@@ -13507,11 +13524,13 @@ function pushUoAddUndo(o, label) {
 // Empty stile Unity: contenitore vuoto da usare come genitore (trascina altri oggetti sopra la sua riga).
 // Cartella in OGGETTI (tipo interno 'empty'). Con section:'contenuti' nasce invece nella sezione Contenuti.
 async function addEmpty(section) {
-  const extra = section === 'contenuti' ? { section: 'contenuti' } : undefined;
+  const extra = (section === 'contenuti' || section === 'spatial') ? { section } : undefined;
   const o = await addUserObject({ type: 'empty', name: _uniqueUoName('Cartella'), pos: _spawnPoint(), extra }, { fresh: true, own: false });
   if (o) { pushUoAddUndo(o, 'Cartella'); showNotification('Cartella aggiunta: trascinaci sopra gli oggetti per metterli dentro'); }
 }
 const _isContentFolder = o => o.type === 'empty' && o.extra && o.extra.section === 'contenuti';
+// Cartella creata dal ＋ di SPATIAL FEATURES: vive in quella sezione (raggruppa le feature)
+const _isSpatialFolder = o => o.type === 'empty' && o.extra && o.extra.section === 'spatial';
 async function addContentFolder() { return addEmpty('contenuti'); }
 // Audio ambientale: file picker → controllo peso (devono pesare POCO) → upload → oggetto in scena.
 function pickAudioFile() {
@@ -13630,7 +13649,7 @@ function openSpatialMenu(anchorBtn) {
   closePrimitiveMenu();
   const menu = document.createElement('div'); menu.id = 'prim-menu';
   const items = [
-    { ico: SVG_FOLDER,   label: 'Cartella',     fn: addEmpty, color: '#e0b34d' },   // sempre per prima in ogni menu ＋
+    { ico: SVG_FOLDER,   label: 'Cartella',     fn: () => addEmpty('spatial'), color: '#e0b34d' },   // nasce QUI, nella sezione Spatial features
     { ico: SVG_TELEPORT, label: 'Teleport',     fn: addTeleportInFront },
     { ico: SVG_HAND,     label: 'Interactable', fn: addInteractableInFront },
     { ico: SVG_BOLT,     label: 'Trigger',      fn: addTriggerInFront },
@@ -14087,17 +14106,41 @@ function _resolveHierKey(key) {
   // String(u.id): i progetti vecchi hanno id NUMERICI → il confronto stretto con la chiave
   // falliva e il parenting non risolveva (la copia di un oggetto in cartella finiva a radice)
   if (key.startsWith('u:')) { const o = userObjects.find(u => String(u.id) === key.slice(2)); return o && o.group ? o.group : null; }
+  // Spatial features nelle cartelle: 'sf:<tipo>:<id>' (tp/ia/tr/ip/ap)
+  if (key.startsWith('sf:')) {
+    const kind = key.slice(3, 5), id = key.slice(6);
+    if (kind === 'tp') { const t = teleports.find(x => String(x.id) === id); return t ? t.padGroup : null; }
+    if (kind === 'ia') { const a = interactables.find(x => String(x.id) === id); return a ? a.group : null; }
+    if (kind === 'tr') { const t = questTriggers.find(x => String(x.id) === id); return t ? t.group : null; }
+    if (kind === 'ip') { const i = infopoints.find(x => String(x.id) === id); return i ? i.group : null; }
+    if (kind === 'ap') { const a = audiopoints.find(x => String(x.id) === id); return a ? a.group : null; }
+    return null;
+  }
   return null;
 }
 function _persistAfterReparent(childKey, obj) {
   if (!obj) return;
-  if (childKey.startsWith('m:')) saveObjectPosition(childKey.slice(2), obj);   // nuova posa LOCALE del modello
-  else saveUserObjects();
+  if (childKey.startsWith('m:')) { saveObjectPosition(childKey.slice(2), obj); return; }   // nuova posa LOCALE del modello
+  if (childKey.startsWith('sf:')) {   // la posa della feature è cambiata di spazio: salva il suo tipo
+    const kind = childKey.slice(3, 5);
+    if (kind === 'tp') saveTeleports();
+    else if (kind === 'ia') saveInteractables();
+    else if (kind === 'tr') saveQuestTriggers();
+    else if (kind === 'ip') saveInfopoints();
+    else if (kind === 'ap') saveAudiopoints();
+    return;
+  }
+  saveUserObjects();
 }
 // Chiave inversa: dall'Object3D selezionato alla chiave dell'outliner.
 function _hierKeyOf(obj) {
   const ch = gltfCharacters.find(c => c.root === obj); if (ch) return 'm:' + ch.name;
   const uo = userObjects.find(u => u.group === obj); if (uo) return 'u:' + uo.id;
+  const tp = teleports.find(t => t.padGroup === obj); if (tp) return 'sf:tp:' + tp.id;
+  const ia = interactables.find(a => a.group === obj); if (ia) return 'sf:ia:' + ia.id;
+  const tr = questTriggers.find(t => t.group === obj); if (tr) return 'sf:tr:' + tr.id;
+  const ip = infopoints.find(i => i.group === obj); if (ip) return 'sf:ip:' + ip.id;
+  const ap = audiopoints.find(a => a.group === obj); if (ap) return 'sf:ap:' + ap.id;
   return null;
 }
 // Se la riga trascinata fa parte della multi-selezione, il drag vale per TUTTE le chiavi selezionate.
@@ -14285,11 +14328,17 @@ function rebuildModelsList() {
   // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
   const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quests.length + sceneMenu.items.length;
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
-  for (const tp of teleports) { const nm = tp.uiName || `Teleport ${tp.id}`; after(buildExtraRow({ name: nm, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, nm), onDelete: () => removeTeleport(tp), onRename: nv => { tp.uiName = nv; tp.padGroup.userData.gizmoName = nv; saveTeleports(); scheduleExtras(); } })); }
-  for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; after(buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } })); }
-  for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); after(buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } })); }
-  for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); after(buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } })); }
-  for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); after(buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } })); }
+  // Feature ad ALBERO: le CARTELLE create dal ＋ di questa sezione + le feature trascinabili dentro
+  {
+    const sfEntries = [];
+    for (const o of userObjects.filter(u => _isSpatialFolder(u) && u.group)) sfEntries.push({ key: 'u:' + o.id, name: o.name || 'Cartella', mk: () => buildShapeRow(o) });
+    for (const tp of teleports) { const nm = tp.uiName || `Teleport ${tp.id}`; sfEntries.push({ key: 'sf:tp:' + tp.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, nm), onDelete: () => removeTeleport(tp), onRename: nv => { tp.uiName = nv; tp.padGroup.userData.gizmoName = nv; saveTeleports(); scheduleExtras(); } }) }); }
+    for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; sfEntries.push({ key: 'sf:ia:' + ia.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } }) }); }
+    for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
+    for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); sfEntries.push({ key: 'sf:ip:' + ip.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } }) }); }
+    for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
+    emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
+  }
   for (const q of quests) after(buildQuestRow(q));
   // Menu di scena: riga-titolo stile CARTELLA (clic = apri/chiudi, chevron di stato, ＋ = nuovo
   // pulsante, cestino = elimina tutto il menu) + i pulsanti INDENTATI sotto, come dentro la cartella.
@@ -14329,7 +14378,7 @@ function rebuildModelsList() {
 
   // 3) OGGETTI = entrance point (fisso) + pavimento + mesh GLB + forme/empty/audio + editabili del bundle custom.
   //    Vista ad ALBERO: i figli (parenting drag&drop) compaiono indentati sotto il genitore.
-  const shapes = userObjects.filter(o => (o.type === 'shape' || o.type === 'empty' || o.type === 'audio') && o.group && !_isContentFolder(o));   // le cartelle di Contenuti vivono nella loro sezione
+  const shapes = userObjects.filter(o => (o.type === 'shape' || o.type === 'empty' || o.type === 'audio') && o.group && !_isContentFolder(o) && !_isSpatialFolder(o));   // le cartelle di Contenuti/Spatial vivono nella loro sezione
   const nObjs = gltfCharacters.length + shapes.length + (_sceneFloor ? 1 : 0) + (entrances[0] ? 1 : 0) + _customEditables.length;
   const headObjs = makeCatHead({ label: `Oggetti (${nObjs})`, key: 'objects', onPlus: openPrimitiveMenu });
   _modelsHeaderEl = headObjs;
