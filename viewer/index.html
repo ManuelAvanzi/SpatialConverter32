@@ -7759,8 +7759,12 @@ function interactUserObject(o, hit, fromVR) {
   }
   // immagini/modelli: pill di gestione per i MIEI oggetti in play, e per gli oggetti
   // del progetto in ANTEPRIMA (lì la redazione aggiunge/riposiziona i dettagli col ＋)
+  // In PLAY gli oggetti BLOCCATI non catturano il click: il lucchetto serve proprio a "non dare
+  // fastidio" (es. doppio click di teletrasporto sul prato bloccato: prima apriva la pill).
+  // Per sbloccarli: editor, oppure la lista ≡. In ANTEPRIMA la pill si apre come prima.
+  if (!EDIT_MODE && o.locked) return false;
   if ((!EDIT_MODE && (o.own || IS_STAFF)) || (EDIT_MODE && _previewMode)) {
-    showUoPill(o); return true;   // da bloccato la pill si apre SENZA gizmo: si sblocca col lucchetto
+    showUoPill(o); return true;   // da bloccato (in anteprima) la pill si apre SENZA gizmo: si sblocca col lucchetto
   }
   return false;
 }
