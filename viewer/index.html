@@ -11156,8 +11156,26 @@ function _iaActTargets(op) {
     return userObjects.filter(o => o.type === 'audio').map(o => ['u:' + o.id, o.name || 'Audio']);
   if (op === 'anim')
     return gltfCharacters.filter(c => c.action && c.name).map(c => ['m:' + c.name, c.label || c.name]);
-  const t = gltfCharacters.filter(c => c.name).map(c => ['m:' + c.name, c.label || c.name]);
-  for (const o of userObjects) if (o.group && ['shape', 'empty', 'audio', 'light'].includes(o.type)) t.push(['u:' + o.id, o.name || UO_TYPE_LABEL[o.type] || o.type]);
+  // Bersagli mostra/nascondi: TUTTI gli oggetti (anche i CONTENUTI: immagini, pannelli, portal…
+  // prima mancavano del tutto) con l'etichetta "Cartella / Oggetto" per quelli raggruppati,
+  // in ordine alfabetico — così i figli di una cartella stanno insieme e si trovano.
+  const pmap = SCENE_CONFIG.parenting || {};
+  const folderName = k => {
+    const pk = pmap[k];
+    if (!pk || !pk.startsWith('u:')) return null;
+    const f = userObjects.find(u => 'u:' + u.id === pk);
+    return f ? (f.name || 'Cartella') : null;
+  };
+  const t = gltfCharacters.filter(c => c.name).map(c => {
+    const fn = folderName('m:' + c.name);
+    return ['m:' + c.name, (fn ? fn + ' / ' : '') + (c.label || c.name)];
+  });
+  for (const o of userObjects) {
+    if (!o.group || o.type === 'bg360') continue;
+    const fn = folderName('u:' + o.id);
+    t.push(['u:' + o.id, (fn ? fn + ' / ' : '') + (o.name || UO_TYPE_LABEL[o.type] || o.type)]);
+  }
+  t.sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'it', { numeric: true, sensitivity: 'base' }));
   return t;
 }
 // Editor generico della lista azioni: usato dall'Interactable e dal Trigger.
