@@ -1232,6 +1232,7 @@
   </div>
   <input type="file" id="uo-note-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
   <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-lens" style="margin:0"><span>Lente d'ingrandimento <span style="color:#8ea0b8;font-weight:400">(clic → scheda a schermo intero)</span></span></label>
   <div class="uo-actions"><button class="pri" id="uo-note-ok">Crea infopoint</button><button id="uo-note-cancel">Annulla</button></div>
 </div></div>
 
@@ -6990,6 +6991,40 @@ async function buildUoNote(o) {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
   mesh.position.y = 1.35 + HU / 2;   // scheda "a mezz'aria", leggibile in piedi
   o.group.add(mesh);
+  o.group.userData.noteLens = null;
+  if (o.extra.lens) {
+    // lente d'ingrandimento sotto la scheda (come gli infopoint della redazione):
+    // clic in play → scheda a schermo intero (openInfopointOverlay)
+    const lc = document.createElement('canvas'); lc.width = lc.height = 128;
+    const g = lc.getContext('2d');
+    g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = 'rgba(16,22,34,0.92)'; g.fill();
+    g.lineWidth = 5; g.strokeStyle = 'rgba(240,246,255,0.9)'; g.stroke();
+    g.beginPath(); g.arc(58, 58, 22, 0, Math.PI * 2); g.lineWidth = 8; g.strokeStyle = '#eaf2ff'; g.stroke();
+    g.beginPath(); g.moveTo(74, 74); g.lineTo(94, 94); g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = '#eaf2ff'; g.stroke();
+    const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
+    const lsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: true }));
+    lsp.scale.set(0.42, 0.42, 1);
+    lsp.position.y = Math.max(0.55, 1.35 - 0.32);   // appena sotto la scheda
+    lsp.renderOrder = 946;
+    o.group.add(lsp);
+    o.group.userData.noteLens = lsp;
+  }
+}
+// Clic in play sulla lente di un infopoint del ＋ → l'oggetto nota (per l'overlay a schermo intero)
+function pickNoteLens(clientX, clientY) {
+  const targets = [], byLens = new Map();
+  for (const o of userObjects) {
+    if (o.type !== 'note' || !o.extra || !o.extra.lens || !o.group) continue;
+    const l = o.group.userData.noteLens;
+    if (l) { targets.push(l); byLens.set(l, o); }
+  }
+  if (!targets.length) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  _qNdc.x = ((clientX - r.left) / r.width) * 2 - 1;
+  _qNdc.y = -((clientY - r.top) / r.height) * 2 + 1;
+  _qRay.setFromCamera(_qNdc, viewCam());
+  const hits = _qRay.intersectObjects(targets, false);
+  return hits.length ? (byLens.get(hits[0].object) || null) : null;
 }
 // Vetri: molti GLB esportati arrivano con materiali "glass" opachi (neri).
 // Riconosce transmission o nomi tipo glass/vetro/transparent e attiva l'alpha.
@@ -8051,6 +8086,7 @@ function openUoEditor(o) {
     document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
     _noteImgUrl = (o.extra && o.extra.img) || null; _noteImgSync();
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = !!(o.extra && o.extra.face);
+    const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = !!(o.extra && o.extra.lens);
     document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
     document.getElementById('uo-note-modal').classList.add('open');
     setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
@@ -8227,6 +8263,7 @@ function selectionTargets() {
       document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
       _noteImgUrl = null; _noteImgSync();
       const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
+      const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
       document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
       document.getElementById('uo-note-modal').classList.add('open');
       setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
@@ -8331,11 +8368,12 @@ function selectionTargets() {
     const text = document.getElementById('uo-note-text').value.trim().slice(0, IP_TEXT_MAX);
     if (!title && !text && !_noteImgUrl) { showNotification('Scrivi un titolo o un testo (o carica un\'immagine)'); return; }
     const face = !!(document.getElementById('uo-note-face') || {}).checked;
+    const lens = !!(document.getElementById('uo-note-lens') || {}).checked;
     document.getElementById('uo-note-modal').classList.remove('open');
     // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
     if (_uoEditTarget && _uoEditTarget.type === 'note') {
       const o = _uoEditTarget; _uoEditTarget = null;
-      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face;
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens;
       o.name = title || o.name || 'Infopoint';
       await _rebuildUoContent(o, buildUoNote);
       saveUserObjects();
@@ -8344,7 +8382,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
@@ -8653,6 +8691,9 @@ async function init() {
       // Infopoint: clic sulla lente (o sulla "i") entro il raggio → scheda a schermo intero
       const ipl = pickInfopointLens(e.clientX, e.clientY);
       if (ipl) { openInfopointOverlay(ipl); isDragging = false; return; }
+      // Infopoint del ＋ con la lente: stesso overlay a schermo intero
+      const nl = pickNoteLens(e.clientX, e.clientY);
+      if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); isDragging = false; return; }
       // Audiopoint: clic sull'altoparlante attivo entro il raggio → avvia/ferma l'audio
       const apm = pickAudiopointMarker(e.clientX, e.clientY);
       if (apm) { toggleAudiopointAudio(apm); isDragging = false; return; }
@@ -8725,9 +8766,11 @@ async function init() {
       // tap pulito: lente infopoint, poi oggetti utente (PDF/video/portal), poi interact
       const t = e.changedTouches[0];
       const ipl = inPlay() ? pickInfopointLens(t.clientX, t.clientY) : null;
-      const apm = (!ipl && inPlay()) ? pickAudiopointMarker(t.clientX, t.clientY) : null;
-      const up = (ipl || apm) ? null : pickUserObject(t.clientX, t.clientY);
+      const nl = (!ipl && inPlay()) ? pickNoteLens(t.clientX, t.clientY) : null;
+      const apm = (!ipl && !nl && inPlay()) ? pickAudiopointMarker(t.clientX, t.clientY) : null;
+      const up = (ipl || nl || apm) ? null : pickUserObject(t.clientX, t.clientY);
       if (ipl) { openInfopointOverlay(ipl); }
+      else if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); }
       else if (apm) { toggleAudiopointAudio(apm); }
       else if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
       else if (inPlay() && _clickTeleport && cameraMode === 'fps' && maybeDoubleClickTeleport(t.clientX, t.clientY)) { /* doppio tap = teletrasporto */ }
