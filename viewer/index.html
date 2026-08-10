@@ -222,6 +222,15 @@
       border-radius: 20px; padding: 20px 24px; z-index: 57; display: none; color: #eef2f8;
       width: min(620px, 94vw); max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
     #ip-overlay.open { display: block; }
+    /* Immagine a schermo intero (azione "Mostra immagine"): un click ovunque chiude */
+    #act-img-overlay { position: fixed; inset: 0; z-index: 58; display: none; background: rgba(8,11,17,.9);
+      backdrop-filter: blur(10px); align-items: center; justify-content: center; cursor: pointer; }
+    #act-img-overlay.open { display: flex; }
+    #act-img-overlay img { max-width: 94vw; max-height: 92vh; border-radius: 14px; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
+    #act-img-overlay button { position: absolute; top: 14px; right: 16px; width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(20,26,36,.85); border: 1px solid rgba(255,255,255,.2); color: #e8edf5; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; }
+    #act-img-overlay button svg { width: 17px; height: 17px; }
     .ipo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 1.05rem; margin-bottom: 10px; }
     .ipo-btns { display: flex; gap: 8px; }
     .ipo-btns button { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); color: inherit;
@@ -887,6 +896,8 @@
     /* Editor azioni dell'Interactable: schedina a due righe (cosa fa + cestino / su quale oggetto) */
     .iac-act-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; align-items: center;
       background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 8px; padding: 6px; }
+    .iac-img-pick { display: flex; align-items: center; gap: 7px; }
+    .iac-img-pick svg { width: 15px; height: 15px; flex: 0 0 auto; }
     .iac-act-row .iac-op { flex: 1 1 auto; min-width: 0; }
     .iac-act-row .iac-tg { flex: 1 1 100%; min-width: 0; }
     .iac-act-row .iac-act-del { flex: 0 0 auto; padding: 4px 6px; }
@@ -1203,6 +1214,7 @@
 </button>
 <input type="file" id="uo-in-model" accept=".glb,.fbx" style="display:none">
 <input type="file" id="uo-in-image" accept="image/jpeg,image/png,image/webp" style="display:none">
+<input type="file" id="iac-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
 <input type="file" id="uo-in-bg360" accept="image/jpeg,image/png" style="display:none">
 <input type="file" id="uo-in-pdf" accept="application/pdf,.pdf" style="display:none">
 <input type="file" id="uo-in-mp4" accept="video/mp4" style="display:none">
@@ -1328,6 +1340,12 @@
   <div id="uq-text"></div>
   <div id="uq-answers"></div>
   <div id="uq-feed"></div>
+</div>
+
+<!-- Immagine a schermo intero (azione "Mostra immagine" di Interactable/Trigger): un click chiude -->
+<div id="act-img-overlay" title="Clicca per chiudere">
+  <img id="act-img-full" alt="">
+  <button id="act-img-close" title="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
 </div>
 
 <!-- Infopoint a schermo intero (si apre con la lente accanto al marker) -->
@@ -4496,6 +4514,23 @@ function setupInfopointOverlay() {
 }
 setupInfopointOverlay();
 
+// ── Immagine a schermo intero (azione "Mostra immagine" di Interactable/Trigger) ──
+function openActionImage(src) {
+  const ov = document.getElementById('act-img-overlay'), img = document.getElementById('act-img-full');
+  if (!ov || !img) return;
+  img.removeAttribute('src');
+  resolveUoSrc(src).then(url => {
+    if (!url) { showNotification('⚠️ Immagine non trovata'); return; }
+    img.src = url;
+    ov.classList.add('open');
+    // immagine a schermo: ferma l'avatar (annulla tasti tenuti premuti e joystick)
+    try { for (const k in keys) keys[k] = false; touchMoveX = touchMoveZ = 0; isDragging = false; } catch {}
+  });
+}
+function closeActionImage() { const ov = document.getElementById('act-img-overlay'); if (ov) ov.classList.remove('open'); }
+function actionImageOpen() { const o = document.getElementById('act-img-overlay'); return !!(o && o.classList.contains('open')); }
+document.getElementById('act-img-overlay').addEventListener('click', closeActionImage);
+
 // ─── Interactable: visual + prossimità + trigger animazione ──────────────────
 // Icona "touch" (mano che preme, stile Material touch_app) — path SVG 24×24
 const _TOUCH_PATH = 'M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6C13 6.67 12.33 6 11.5 6S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.92-1.38z';
@@ -5490,6 +5525,8 @@ function setNodeCollision(node, on) {
 function execActions(actions) {
   if (!Array.isArray(actions) || !actions.length) return;
   for (const a of actions) {
+    // "Mostra immagine a schermo": overlay 2D, un click lo chiude
+    if (a.op === 'image-show') { if (a.img) openActionImage(a.img); continue; }
     // ── Azioni create dall'EDITOR: target con chiave 'm:<modello>' / 'u:<id oggetto>' ──
     if (typeof a.target === 'string' && (a.target.startsWith('m:') || a.target.startsWith('u:'))) {
       const uo = a.target.startsWith('u:') ? userObjects.find(u => String(u.id) === a.target.slice(2)) : null;
@@ -8832,6 +8869,7 @@ async function init() {
     if (_tag === 'INPUT' || _tag === 'SELECT' || _tag === 'TEXTAREA') return;
 
     // Scheda infopoint a schermo intero: blocca i comandi di gioco (Esc la chiude)
+    if (actionImageOpen()) { if (e.code === 'Escape') closeActionImage(); return; }
     if (infopointOverlayOpen()) { if (e.code === 'Escape') closeInfopointOverlay(); return; }
 
     keys[e.code] = true;
@@ -11176,7 +11214,9 @@ const IA_ACT_OPS = [
   ['audio-play', 'Avvia audio'],
   ['audio-stop', 'Ferma audio'],
   ['anim',       'Riavvia animazione'],
+  ['image-show', 'Mostra immagine a schermo'],
 ];
+let _actImgPick = null;   // azione in attesa del file scelto da #iac-img-in
 function _iaActTargets(op) {
   // Bersagli raggruppati per cartella (la tendina li mostra come <optgroup>, con la voce
   // "(tutta la cartella)" in testa al gruppo): {loose, groups, flat} — flat è l'elenco
@@ -11245,12 +11285,19 @@ function renderActionList(listId, holder, onSave) {
       if (a.target && !t.flat.some(o => o.v === a.target)) { const o = document.createElement('option'); o.value = a.target; o.textContent = '(Unity) ' + a.target; tgSel.appendChild(o); }
       tgSel.value = a.target || (t.flat[0] ? t.flat[0].v : '');
     };
-    fill();
+    // "Mostra immagine a schermo": al posto della tendina c'è il pulsante di scelta del file
+    const imgBtn = document.createElement('button'); imgBtn.className = 'ce-prop iac-img-pick'; imgBtn.type = 'button';
+    const isImg = () => opSel.value === 'image-show';
+    const syncImg = () => { imgBtn.innerHTML = SVG_IMG + '<span>' + (a.img ? 'Cambia immagine…' : 'Scegli immagine…') + '</span>'; };
+    const syncKind = () => { tgSel.style.display = isImg() ? 'none' : ''; imgBtn.style.display = isImg() ? '' : 'none'; };
+    if (!isImg()) fill();
+    syncImg(); syncKind();
+    imgBtn.addEventListener('click', () => { _actImgPick = { a, onSave, sync: syncImg }; const inp = document.getElementById('iac-img-in'); if (inp) inp.click(); });
     const del = document.createElement('button'); del.className = 'ce-prop iac-act-del'; del.innerHTML = SVG_TRASH; del.title = 'Rimuovi azione';
-    opSel.addEventListener('change', () => { a.op = opSel.value; fill(); a.target = tgSel.value; onSave(); });
+    opSel.addEventListener('change', () => { a.op = opSel.value; if (isImg()) delete a.target; else { fill(); a.target = tgSel.value; } syncKind(); onSave(); });
     tgSel.addEventListener('change', () => { a.target = tgSel.value; onSave(); });
     del.addEventListener('click', () => { acts.splice(i, 1); rerender(); onSave(); });
-    row.append(opSel, del, tgSel);   // riga 1: cosa fa + cestino · riga 2: su quale oggetto
+    row.append(opSel, del, tgSel, imgBtn);   // riga 1: cosa fa + cestino · riga 2: su quale oggetto / quale immagine
     list.appendChild(row);
   });
   if (!acts.length) {
@@ -11999,6 +12046,17 @@ function setupCoordEditor() {
     iacDesc.addEventListener('change', () => { saveInteractables(); markDirty(); });
     iacDesc.addEventListener('keydown', e => e.stopPropagation());   // mentre scrivi, WASD non muove la scena
   }
+  const iacImgIn = document.getElementById('iac-img-in');
+  if (iacImgIn) iacImgIn.addEventListener('change', async () => {
+    const f = iacImgIn.files && iacImgIn.files[0]; iacImgIn.value = '';
+    const t = _actImgPick; _actImgPick = null;
+    if (!f || !t) return;
+    showNotification('⏳ Carico l\'immagine…');
+    const src = await storeUserFile(f);
+    if (!src) { showNotification('⚠️ Caricamento non riuscito'); return; }
+    t.a.img = src; t.onSave(); t.sync();
+    showNotification('✅ Immagine pronta — provala in anteprima');
+  });
   const iacActAdd = document.getElementById('iac-act-add');
   if (iacActAdd) iacActAdd.addEventListener('click', () => {
     if (!_selIA) return;
@@ -13784,7 +13842,8 @@ function openPrimitiveMenu(anchorBtn) {
     menu.appendChild(row);
     return row;
   };
-  // Ordine voluto: Cartella (GIALLA, come in outliner) · Modello 3D · Plane · Audio · Immagine · Mesh ▸ forme
+  // Ordine voluto: Cartella (GIALLA, come in outliner) · Modello 3D · Plane · Audio · Mesh ▸ forme
+  // (niente "Immagine": le immagini si caricano dal ＋ dei contenuti, non dagli oggetti di scena)
   addRow(SVG_FOLDER, 'Cartella', addEmpty, null, '#e0b34d');
   // Modello GLB: stesso flusso del pulsante "Carica contenuti" (upload sul progetto)
   addRow(SVG_CUBE, 'Modello 3D (.glb)', () => {
@@ -13794,10 +13853,6 @@ function openPrimitiveMenu(anchorBtn) {
   });
   addRow(SVG_FLOOR, 'Plane', () => addPrimitive('plane'));
   addRow(SVG_SPEAKER, 'Audio…', pickAudioFile, 'file leggero');
-  addRow(SVG_IMG, 'Immagine…', () => {
-    const inp = document.getElementById('uo-in-image');
-    if (inp) inp.click(); else showNotification('Per caricare immagini apri un progetto in modalità editor');
-  }, 'JPG / PNG');
   // "Mesh" = sottomenu a fisarmonica con le forme del catalogo
   const meshRow = document.createElement('div'); meshRow.className = 'prim-row';
   meshRow.innerHTML = `<span class="prim-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18L12 4l8 14z"/><path d="M8 18l4-7 4 7"/></svg></span>Mesh`
@@ -15250,7 +15305,7 @@ function animate(timestamp, frame) {
     const speed = MOVE_SPEED * (isSprinting ? SPRINT_MULTIPLIER : 1);
 
     moveDir.set(0, 0, 0);
-    if (!infopointOverlayOpen()) {   // scheda a schermo aperta: l'avatar resta fermo (gravità/collisioni restano attive)
+    if (!infopointOverlayOpen() && !actionImageOpen()) {   // scheda/immagine a schermo aperta: l'avatar resta fermo (gravità/collisioni restano attive)
       if (keys['KeyW'] || keys['ArrowUp'])    moveDir.z -= 1;
       if (keys['KeyS'] || keys['ArrowDown'])  moveDir.z += 1;
       if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.x -= 1;
