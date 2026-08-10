@@ -1946,7 +1946,7 @@
     <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Quest (opzionale)</span></div>
     <div class="lp-row"><label>Quest</label><select id="trc-quest" style="flex:1;min-width:0"></select></div>
     <div class="lp-row"><label>Task</label><select id="trc-task" style="flex:1;min-width:0"></select></div>
-    <div class="sf-hint" style="margin-top:6px">Quando l'avatar entra nella zona, partono le azioni (a ogni ingresso) e si completa l'eventuale task della quest.</div>
+    <div class="sf-hint" style="margin-top:6px">Quando l'avatar entra nella zona, partono le azioni (a ogni ingresso) e si completa l'eventuale task della quest. La zona vale sul suo piano: da un piano sopra o sotto non si attiva.</div>
   </div>
   <!-- Componente Quest — visibile quando è selezionata una quest (no Transform: la quest non ha posizione 3D) -->
   <div id="quest-comp" style="display:none">
@@ -4030,7 +4030,7 @@ function checkInfopoints() {
     let near = false;
     if (play) {
       if (ip.alwaysOpen) near = true;   // scheda sempre visibile, senza entrare nel raggio
-      else { const p = ip.group.position, dx = pw.x - p.x, dz = pw.z - p.z; near = (dx * dx + dz * dz) <= ip.radius * ip.radius; }
+      else near = zoneHasPlayer(ip.group, ip.radius, pw);
     }
     // Marker: "i" di base; entro il raggio (in play, se la scheda ha contenuto) diventa
     // LENTE cliccabile, con un pop iniziale e un respiro continuo che invitano al click.
@@ -4405,10 +4405,7 @@ function checkAudiopoints() {
     const u = ap.group.userData;
     if (u.ring) u.ring.visible = !play;
     let near = false;
-    if (play && ap.audio) {
-      const p = ap.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
-      near = (dx * dx + dz * dz) <= ap.radius * ap.radius;
-    }
+    if (play && ap.audio) near = zoneHasPlayer(ap.group, ap.radius, pw);
     if (play) {
       if (ap.auto !== false) {   // al passaggio: entra → parte, esce → si ferma
         if (near && !u._inside) { u._inside = true; playAudiopoint(ap); }
@@ -4433,10 +4430,8 @@ function checkAudiopoints() {
     // scheda titolo/immagine (se c'è): in play si accende entro il raggio, in editor sempre
     if (u.card) {
       let cardNear = near;
-      if (play && !ap.audio && (ap.title || ap.img)) {   // senza audio la scheda segue comunque il raggio
-        const p = ap.group.position, dx = pw.x - p.x, dz = pw.z - p.z;
-        cardNear = (dx * dx + dz * dz) <= ap.radius * ap.radius;
-      }
+      if (play && !ap.audio && (ap.title || ap.img))   // senza audio la scheda segue comunque il raggio
+        cardNear = zoneHasPlayer(ap.group, ap.radius, pw);
       u.card.visible = play ? cardNear : true;
     }
   }
@@ -5050,9 +5045,7 @@ function checkQuestTriggers() {
     const q = hasTask ? questById(tr.questId) : null;
     const taskDone = hasTask && !!(q && q.done.has(tr.taskId));
     if (taskDone && !hasActs) { tr.entered = true; continue; }         // solo-task già fatta: nulla da fare
-    const p = tr.group.position;
-    const dx = pw.x - p.x, dz = pw.z - p.z, dy = pw.y - p.y;
-    const inside = (dx * dx + dz * dz + dy * dy) < tr.radius * tr.radius;
+    const inside = zoneHasPlayer(tr.group, tr.radius, pw);
     if (inside && !tr.entered) {
       tr.entered = true;
       if (hasTask && !taskDone) completeTask(tr.questId, tr.taskId);
@@ -5420,10 +5413,10 @@ function checkSpatialInteractables() {
   const pw = playerWorld();   // world (corretta anche in VR)
   for (const ia of interactables) {
     if (inPlay() && ia.on === false) continue;   // spento dalla macchina a stati
-    const p = ia.group.position;
+    const p = ia.group.getWorldPosition(_zoneP);
     const dx = pw.x - p.x, dz = pw.z - p.z;
     const d = dx * dx + dz * dz;
-    if (d < ia.radius * ia.radius && d < bestD) { best = ia; bestD = d; }
+    if (d < ia.radius * ia.radius && zoneVertOk(p.y, pw) && d < bestD) { best = ia; bestD = d; }
     // In play l'icona compare solo entro il visibilityRadius (come su Spatial);
     // in editor restano tutte visibili per lavorarci.
     const s = ia.group.userData.sprite;
@@ -5580,8 +5573,8 @@ function checkActionZones() {
   const pw = playerWorld();
   for (const z of actionZones) {
     if (z.on === false) { z.entered = false; continue; }
-    const dx = pw.x - z.pos[0], dz = pw.z - z.pos[2], dy = pw.y - (z.pos[1] || 0);
-    const inside = (dx * dx + dz * dz) < z.radius * z.radius && Math.abs(dy) < 3;
+    _zoneP.set(z.pos[0], z.pos[1] || 0, z.pos[2]);
+    const inside = zoneHasPlayer(_zoneP, z.radius, pw);
     if (inside && !z.entered) { z.entered = true; execActions(z.actions); }
     else if (!inside) z.entered = false;
   }
@@ -5866,6 +5859,18 @@ const _upVec   = new THREE.Vector3(0, 1, 0);
 const _playerPos = new THREE.Vector3();
 const _vrA = new THREE.Vector3(), _vrB = new THREE.Vector3(), _vrHead = new THREE.Vector3();
 function playerWorld() { return camera.getWorldPosition(_playerPos); }
+// ── Zone a raggio (trigger, interagibile, infopoint, audiopoint, zone-azione) ──
+// Il raggio vale sul PIANO della zona: distanza orizzontale entro il raggio E piedi
+// dell'avatar a quota zona (±ZONE_HALF_H). Senza il limite verticale la zona scattava
+// anche stando su un ponte sopra o sotto "in corrispondenza" (navi/edifici a più piani).
+const ZONE_HALF_H = 1.8;   // gradini e salti restano dentro, un altro piano no
+const _zoneP = new THREE.Vector3();
+function zoneVertOk(py, pw) { return Math.abs(pw.y - PLAYER_HEIGHT - py) <= ZONE_HALF_H; }
+function zoneHasPlayer(grp, radius, pw) {
+  const p = grp.isVector3 ? grp : grp.getWorldPosition(_zoneP);   // world: vale anche dentro le cartelle
+  const dx = pw.x - p.x, dz = pw.z - p.z;
+  return (dx * dx + dz * dz <= radius * radius) && zoneVertOk(p.y, pw);
+}
 
 // ─── Joystick movimento per mobile/touch ────────────────────────────────────
 function setupJoystick() {
