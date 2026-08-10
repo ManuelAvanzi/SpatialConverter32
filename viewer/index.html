@@ -883,6 +883,7 @@
     .anim-select { flex: 1; min-width: 0; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16);
       color: #cdd6e2; border-radius: 6px; padding: 4px 6px; font-size: .72rem; font-family: inherit; }
     .anim-select option { background: #121624; color: #e7eaf2; }
+    .anim-select optgroup { background: #121624; color: #9fb2cc; font-style: normal; }
     /* Editor azioni dell'Interactable: schedina a due righe (cosa fa + cestino / su quale oggetto) */
     .iac-act-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; align-items: center;
       background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 8px; padding: 6px; }
@@ -11177,31 +11178,46 @@ const IA_ACT_OPS = [
   ['anim',       'Riavvia animazione'],
 ];
 function _iaActTargets(op) {
-  if (op === 'audio-play' || op === 'audio-stop')
-    return userObjects.filter(o => o.type === 'audio').map(o => ['u:' + o.id, o.name || 'Audio']);
-  if (op === 'anim')
-    return gltfCharacters.filter(c => c.action && c.name).map(c => ['m:' + c.name, c.label || c.name]);
-  // Bersagli mostra/nascondi: TUTTI gli oggetti (anche i CONTENUTI: immagini, pannelli, portal…
-  // prima mancavano del tutto) con l'etichetta "Cartella / Oggetto" per quelli raggruppati,
-  // in ordine alfabetico — così i figli di una cartella stanno insieme e si trovano.
+  // Bersagli raggruppati per cartella (la tendina li mostra come <optgroup>, con la voce
+  // "(tutta la cartella)" in testa al gruppo): {loose, groups, flat} — flat è l'elenco
+  // nell'ordine di visualizzazione, per il default e la validazione del target salvato.
   const pmap = SCENE_CONFIG.parenting || {};
-  const folderName = k => {
-    const pk = pmap[k];
-    if (!pk || !pk.startsWith('u:')) return null;
-    const f = userObjects.find(u => 'u:' + u.id === pk);
-    return f ? (f.name || 'Cartella') : null;
+  const parentKey = k => { const pk = pmap[k]; return (pk && (pk.startsWith('u:') || pk.startsWith('m:'))) ? pk : null; };
+  const keyLabel = k => {
+    if (k.startsWith('m:')) { const c = gltfCharacters.find(x => x.name === k.slice(2)); return c ? (c.label || c.name) : k.slice(2); }
+    const o = userObjects.find(u => 'u:' + u.id === k);
+    return o ? (o.name || UO_TYPE_LABEL[o.type] || o.type) : 'Cartella';
   };
-  const t = gltfCharacters.filter(c => c.name).map(c => {
-    const fn = folderName('m:' + c.name);
-    return ['m:' + c.name, (fn ? fn + ' / ' : '') + (c.label || c.name)];
-  });
-  for (const o of userObjects) {
-    if (!o.group || o.type === 'bg360') continue;
-    const fn = folderName('u:' + o.id);
-    t.push(['u:' + o.id, (fn ? fn + ' / ' : '') + (o.name || UO_TYPE_LABEL[o.type] || o.type)]);
+  let entries;
+  if (op === 'audio-play' || op === 'audio-stop')
+    entries = userObjects.filter(o => o.type === 'audio').map(o => ({ v: 'u:' + o.id, l: o.name || 'Audio', pk: parentKey('u:' + o.id) }));
+  else if (op === 'anim')
+    entries = gltfCharacters.filter(c => c.action && c.name).map(c => ({ v: 'm:' + c.name, l: c.label || c.name, pk: parentKey('m:' + c.name) }));
+  else {
+    // mostra/nascondi/alterna: TUTTI i modelli e gli oggetti (tranne lo sfondo 360)
+    entries = gltfCharacters.filter(c => c.name).map(c => ({ v: 'm:' + c.name, l: c.label || c.name, pk: parentKey('m:' + c.name) }));
+    for (const o of userObjects) {
+      if (!o.group || o.type === 'bg360') continue;
+      entries.push({ v: 'u:' + o.id, l: o.name || UO_TYPE_LABEL[o.type] || o.type, pk: parentKey('u:' + o.id) });
+    }
   }
-  t.sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'it', { numeric: true, sensitivity: 'base' }));
-  return t;
+  const cmp = (a, b) => String(a.l).localeCompare(String(b.l), 'it', { numeric: true, sensitivity: 'base' });
+  const groupKeys = [...new Set(entries.map(e => e.pk).filter(Boolean))];
+  const loose = [], byGroup = new Map(groupKeys.map(k => [k, []]));
+  for (const e of entries) {
+    if (e.pk && byGroup.has(e.pk)) { byGroup.get(e.pk).push(e); continue; }
+    if (byGroup.has(e.v)) continue;   // voce-cartella con figli: va nel suo gruppo, non tra le sciolte
+    loose.push(e);
+  }
+  loose.sort(cmp);
+  const groups = groupKeys.map(k => {
+    const items = byGroup.get(k).sort(cmp);
+    const self = entries.find(e => e.v === k);
+    if (self) items.unshift({ v: self.v, l: '(tutta la cartella)' });
+    return { label: keyLabel(k), items };
+  }).sort((a, b) => String(a.label).localeCompare(String(b.label), 'it', { numeric: true, sensitivity: 'base' }));
+  const flat = [...loose, ...groups.flatMap(g => g.items)];
+  return { loose, groups, flat };
 }
 // Editor generico della lista azioni: usato dall'Interactable e dal Trigger.
 // holder = oggetto con .actions[]; onSave = persistenza specifica del tipo.
@@ -11218,10 +11234,16 @@ function renderActionList(listId, holder, onSave) {
     opSel.value = a.op;
     const tgSel = document.createElement('select'); tgSel.className = 'anim-select iac-tg';
     const fill = () => {
-      const opts = _iaActTargets(opSel.value);
-      tgSel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${_escOutliner(l)}</option>`).join('');
-      if (a.target && !opts.some(([v]) => v === a.target)) { const o = document.createElement('option'); o.value = a.target; o.textContent = '(Unity) ' + a.target; tgSel.appendChild(o); }
-      tgSel.value = a.target || (opts[0] ? opts[0][0] : '');
+      const t = _iaActTargets(opSel.value);
+      tgSel.innerHTML = '';
+      for (const o of t.loose) tgSel.appendChild(new Option(o.l, o.v));
+      for (const g of t.groups) {
+        const og = document.createElement('optgroup'); og.label = g.label;
+        for (const o of g.items) og.appendChild(new Option(o.l, o.v));
+        tgSel.appendChild(og);
+      }
+      if (a.target && !t.flat.some(o => o.v === a.target)) { const o = document.createElement('option'); o.value = a.target; o.textContent = '(Unity) ' + a.target; tgSel.appendChild(o); }
+      tgSel.value = a.target || (t.flat[0] ? t.flat[0].v : '');
     };
     fill();
     const del = document.createElement('button'); del.className = 'ce-prop iac-act-del'; del.innerHTML = SVG_TRASH; del.title = 'Rimuovi azione';
@@ -11981,8 +12003,8 @@ function setupCoordEditor() {
   if (iacActAdd) iacActAdd.addEventListener('click', () => {
     if (!_selIA) return;
     const acts = Array.isArray(_selIA.actions) ? _selIA.actions : (_selIA.actions = []);
-    const opts = _iaActTargets('toggle');
-    acts.push({ op: 'toggle', target: opts[0] ? opts[0][0] : '' });
+    const t = _iaActTargets('toggle');
+    acts.push({ op: 'toggle', target: t.flat[0] ? t.flat[0].v : '' });
     renderIaActions(_selIA); saveInteractables(); markDirty();
   });
   const iacRadius = document.getElementById('iac-radius');
@@ -12225,8 +12247,8 @@ function setupCoordEditor() {
   if (trcActAdd) trcActAdd.addEventListener('click', () => {
     if (!_selTrigger) return;
     const acts = Array.isArray(_selTrigger.actions) ? _selTrigger.actions : (_selTrigger.actions = []);
-    const opts = _iaActTargets('toggle');
-    acts.push({ op: 'toggle', target: opts[0] ? opts[0][0] : '' });
+    const t = _iaActTargets('toggle');
+    acts.push({ op: 'toggle', target: t.flat[0] ? t.flat[0].v : '' });
     renderTrActions(_selTrigger); saveQuestTriggers(); markDirty();
   });
 }
