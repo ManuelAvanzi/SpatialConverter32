@@ -37,6 +37,21 @@
     #ld-progrow #progress-label { color: #e8761a; font-weight: 700; font-variant-numeric: tabular-nums; }
     #progress-bar { width: 100%; height: 8px; background: #ece4db; border-radius: 4px; overflow: hidden; }
     #progress-fill { height: 100%; background: linear-gradient(90deg,#ef7d18,#f7a23e); width: 0%; transition: width .25s; border-radius: 4px; }
+    /* Scheda iniziale (splash didattica): obiettivi + pulsante "Inizia" (settings.splashStart) */
+    #ld-goals { display: none; list-style: none; margin: 0 0 clamp(14px,2.6vh,24px); padding: 0; }
+    #ld-goals .ldg-head { display: flex; align-items: center; gap: 7px; font-size: .72rem; font-weight: 700;
+      letter-spacing: .07em; text-transform: uppercase; color: #e8761a; margin-bottom: 9px; }
+    #ld-goals .ldg-head svg { width: 15px; height: 15px; }
+    #ld-goals li { display: flex; align-items: flex-start; gap: 9px; font-size: clamp(.84rem,2.2vw,.95rem);
+      line-height: 1.5; color: #3a4a62; margin: 0 0 7px; }
+    #ld-goals li svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; color: #e8761a; }
+    #ld-start { display: none; align-items: center; justify-content: center; gap: 9px; border: none; cursor: pointer;
+      background: linear-gradient(90deg,#ef7d18,#f7a23e); color: #fff; font: inherit; font-size: 1.02rem; font-weight: 700;
+      padding: 13px 34px; border-radius: 12px; box-shadow: 0 10px 26px rgba(232,118,26,.35);
+      animation: ldStartIn .4s cubic-bezier(.2,.7,.2,1) both; }
+    #ld-start:hover { filter: brightness(1.06); }
+    #ld-start svg { width: 15px; height: 15px; }
+    @keyframes ldStartIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
     #ld-logos { display: flex; align-items: center; gap: 20px; margin-top: 30px; padding-top: 24px; border-top: 1px solid #e6ebf2; min-height: 40px; }
     #ld-logos .ld-partner { height: clamp(40px,7.5vw,50px); width: auto; object-fit: contain; }
     /* CarraroLAB ufficiale (sempre a destra) */
@@ -1181,8 +1196,10 @@
         <div id="loader-mode"></div>
         <h1 id="loader-title">Caricamento…</h1>
         <p id="loader-desc"></p>
+        <ul id="ld-goals"></ul>
         <div id="ld-progrow"><span id="ld-progtext">Inizializzazione…</span><span id="progress-label">0%</span></div>
         <div id="progress-bar"><div id="progress-fill"></div></div>
+        <button id="ld-start"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>Inizia</button>
       </div>
     </div>
     <div id="ld-logos"></div>
@@ -1202,6 +1219,7 @@
   <div class="am-row" data-add="youtube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/></svg>Video YouTube<span class="am-badge">embed</span></div>
   <div class="am-row" data-add="mp4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Video MP4<span class="am-badge">3D / VR</span></div>
   <div class="am-row" data-add="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>PDF<span class="am-badge">sfogliabile</span></div>
+  <div class="am-row" data-add="wiki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>Pagina Wikipedia<span class="am-badge">finestra</span></div>
   <div class="am-sep"></div>
   <div class="am-row" data-add="portal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Portal<span class="am-badge">URL</span></div>
 </div>
@@ -1224,6 +1242,14 @@
   <label>Link del video</label>
   <input type="url" id="uo-yt-url" placeholder="https://www.youtube.com/watch?v=…">
   <div class="uo-actions"><button class="pri" id="uo-yt-ok">Aggiungi</button><button id="uo-yt-cancel">Annulla</button></div>
+</div></div>
+
+<!-- Finestra Wikipedia: pagina scorribile proiettata nella scena (CSS3D come YouTube) -->
+<div class="uo-modal" id="uo-wiki-modal"><div class="uo-box">
+  <h3>Pagina Wikipedia</h3>
+  <label>Voce o link</label>
+  <input type="text" id="uo-wiki-q" placeholder="es. Colosseo — oppure https://it.wikipedia.org/wiki/Colosseo">
+  <div class="uo-actions"><button class="pri" id="uo-wiki-ok">Aggiungi</button><button id="uo-wiki-cancel">Annulla</button></div>
 </div></div>
 
 <div class="uo-modal" id="uo-portal-modal"><div class="uo-box">
@@ -1450,8 +1476,21 @@
         <div class="set-row" id="set-logo-clear-row" style="display:none;cursor:default"><button id="set-logo-clear" class="set-link-btn">Rimuovi logo partner</button></div>
         <input type="file" id="set-logo-input" accept="image/png,image/webp,image/jpeg,image/svg+xml" style="display:none">
         <div class="sf-hint">Mostrato a sinistra nel loader (es. logo dell'ente o della scuola). Il logo CarraroLAB è sempre a destra. Consigliato PNG/WebP con sfondo trasparente, file piccolo (&lt; 400 KB).</div>
+        <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Titolo</span></div>
+        <input type="text" id="set-ldtitle" maxlength="90" placeholder="Vuoto = nome del progetto" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px">
+        <div class="set-row" style="margin-top:8px;cursor:default"><span style="flex:1">Copertina</span>
+          <img id="set-ldcover-prev" style="display:none;height:20px;width:auto;margin-right:8px;background:#fff;border-radius:3px;padding:1px 3px" alt="">
+          <button id="set-ldcover-btn" class="set-upload-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica</button>
+        </div>
+        <div class="set-row" id="set-ldcover-clear-row" style="display:none;cursor:default"><button id="set-ldcover-clear" class="set-link-btn">Rimuovi copertina personalizzata</button></div>
+        <input type="file" id="set-ldcover-input" accept="image/png,image/webp,image/jpeg" style="display:none">
+        <div class="sf-hint">Titolo e copertina della scheda del loader: se vuoti si usano il nome e la copertina del progetto (dashboard). Copertina consigliata in WebP/JPG, max 800 KB.</div>
         <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Descrizione</span></div>
         <textarea id="set-desc" rows="3" placeholder="Mostrata nel loader sotto il titolo (opzionale)" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
+        <label class="set-row" style="margin-top:8px" title="A fine caricamento il loader resta aperto: si entra premendo Inizia"><input type="checkbox" id="set-splash"> Scheda iniziale con pulsante &#8220;Inizia&#8221;</label>
+        <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Obiettivi</span></div>
+        <textarea id="set-goals" rows="3" placeholder="Un obiettivo per riga — es. Individua i 5 rischi del reparto" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
+        <div class="sf-hint">Con la scheda attiva chi visita legge titolo, descrizione e obiettivi, poi entra premendo &#8220;Inizia&#8221; (il click attiva anche l'audio della scena). Scheda e obiettivi sono salvati col progetto.</div>
       </div>
     </div>
     <div class="set-group collapsed" id="lg-custom">
@@ -2174,6 +2213,11 @@ let _gridShown = false;       // intento utente sulla griglia (default OFF; la v
 let _floorRemoved = false;    // il pavimento è stato eliminato → non ricrearlo al reload
 let _masterVol = 0.8, _masterMuted = false;   // volume master della scena (pannello Impostazioni del visitatore)
 let _partnerLogo = '';   // logo partner del loader (a sinistra, opzionale) — dataURL, salvato col progetto
+let _splashStart = false;   // scheda iniziale: a fine caricamento il loader resta aperto col pulsante "Inizia" (settings.splashStart)
+let _splashGoals = [];      // obiettivi didattici mostrati nella scheda iniziale (settings.splashGoals, una voce per riga)
+let _splashShown = false;   // true dopo il click su "Inizia": il loader può dissolversi
+let _loaderTitle = '';      // titolo della scheda del loader (settings.loaderTitle) — vuoto = nome del progetto
+let _loaderCover = '';      // copertina della scheda del loader (settings.loaderCover, dataURL) — vuota = cover dashboard
 let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salvata col progetto
 // Logo CarraroLAB ufficiale (sempre a destra nel loader)
 const CARRARO_LOGO_HTML = '<img class="ld-carraro-img" src="carrarolab.webp" alt="CarraroLAB — innovation design">';
@@ -6912,6 +6956,7 @@ function uoSpawnPose() {
 function openAddContentFlow(t) {
   if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
   else if (t === 'youtube') { document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-modal').classList.add('open'); }
+  else if (t === 'wiki') { document.getElementById('uo-wiki-q').value = ''; document.getElementById('uo-wiki-modal').classList.add('open'); }
   else if (t === 'portal') { openPortalCreateModal(); }
   else if (t === 'note') {
     _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
@@ -6996,6 +7041,7 @@ async function addUserObject(data, opts = {}) {
     else if (o.type === 'audio') await buildUoAudio(o);
     else if (o.type === 'pdf') await buildUoPdf(o);
     else if (o.type === 'youtube') buildUoYoutube(o);
+    else if (o.type === 'wiki') buildUoWiki(o);
     else if (o.type === 'mp4') await buildUoMp4(o);
     else if (o.type === 'portal') buildUoPortal(o);
   } catch (e) { console.warn('userObject build fallita', o.type, e); }
@@ -7342,6 +7388,26 @@ function buildUoYoutube(o) {
   mesh.position.y = 1.5; mesh.userData.uoHit = 'youtube';
   o.group.add(mesh);
 }
+// Finestra Wikipedia: pannello verticale "carta" che al click proietta la pagina
+// vera (iframe CSS3D scorribile col mouse, come lo schermo YouTube)
+function buildUoWiki(o) {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 800;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f8f9fb'; ctx.fillRect(0, 0, 640, 800);
+  ctx.strokeStyle = '#d5dae2'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 634, 794);
+  ctx.fillStyle = '#1a2230'; ctx.font = 'bold 210px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('W', 320, 300);
+  ctx.font = 'bold 40px Georgia, serif';
+  let nm = o.name || 'Wikipedia'; while (ctx.measureText(nm).width > 560 && nm.length > 4) nm = nm.slice(0, -2);
+  ctx.fillText(nm, 320, 500);
+  ctx.fillStyle = '#8a94a4'; ctx.font = '30px Segoe UI, sans-serif';
+  ctx.fillText('clicca per aprire la pagina', 320, 580);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.0),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+  mesh.position.y = 1.3; mesh.userData.uoHit = 'wiki';
+  o.group.add(mesh);
+}
 async function buildUoMp4(o) {
   await healUoSrc(o);   // file rimasto solo su questo browser → lo carica sul server
   const url = await resolveUoSrc(o.src); if (!url) return;
@@ -7616,6 +7682,7 @@ function removeUserObject(o, silent) {
     o.group.removeFromParent();   // funziona anche se sta DENTRO una Cartella (scene.remove no)
   }
   if (o._yt) stopUoYoutube(o);
+  if (o._wiki) closeUoWiki(o);
   if (o._video) {
     // spegni e LIBERA davvero: revoca del blob URL (prima restava pinnato in RAM per sempre),
     // niente src='' (innescherebbe un load dell'URL della pagina → errore in console)
@@ -7894,6 +7961,18 @@ function interactUserObject(o, hit, fromVR) {
   if (kind === 'ytctrl' && hit.uv) {
     uoYtCommand(o, Math.floor(hit.uv.x * 5)); return true;
   }
+  if (kind === 'wiki') {
+    if (!o._wiki) {
+      startUoWiki(o);   // la pagina appare NELLA scena; si scorre col mouse dentro la finestra
+      if (fromVR) showNotification('🌐 Nel visore la finestra web non è visibile (limite dei contenuti esterni): usa la barra sotto il pannello');
+    }
+    return true;
+  }
+  if (kind === 'wikictrl' && hit.uv) {
+    if (hit.uv.x < 0.5) { try { window.open(String(o.extra.url || '').replace('.m.wikipedia.org', '.wikipedia.org'), '_blank', 'noopener'); } catch {} }
+    else closeUoWiki(o);
+    return true;
+  }
   if (o.type === 'portal') {
     if (fromVR) { openUoGoVr(o); return true; }
     if (!inPlay()) return false;
@@ -7969,6 +8048,59 @@ function stopUoYoutube(o) {
   if (o._ytBar) { o.group.remove(o._ytBar); const mi = o.meshes.indexOf(o._ytBar); if (mi !== -1) o.meshes.splice(mi, 1); }
   if (o._yt.screen) o._yt.screen.material.color = new THREE.Color(0xffffff);
   o._yt = null;
+}
+// ── Wikipedia NELLA scena: pagina vera in un iframe CSS3D allineato al pannello.
+// A differenza di YouTube l'iframe riceve il mouse (pointer-events:auto): la pagina
+// si scorre e i link interni si navigano restando nell'ambiente. Barra 3D sotto:
+// "Apri su Wikipedia" (scheda nuova) · chiudi.
+const _uoWikiActive = [];
+function startUoWiki(o) {
+  ensureCss3d();
+  const screen = o.group.children.find(m => m.userData.uoHit === 'wiki');
+  if (!screen || o._wiki || !(o.extra && o.extra.url)) return;
+  const W = 640, H = 800;
+  const iframe = document.createElement('iframe');
+  iframe.width = W; iframe.height = H;
+  iframe.style.cssText = 'border:0;border-radius:10px;pointer-events:auto;background:#fff;';
+  // sandbox SENZA allow-top-navigation: la pagina incorporata non può portare via la scena
+  iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  iframe.src = o.extra.url;
+  const obj = new CSS3DObject(iframe);
+  _cssScene.add(obj);
+  o._wiki = { iframe, obj, screen, pxScale: 1.6 / W };
+  const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 134;
+  o._wikiCanvas = cc;
+  const ctex = new THREE.CanvasTexture(cc); ctex.colorSpace = THREE.SRGBColorSpace;
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.21),
+    new THREE.MeshBasicMaterial({ map: ctex, transparent: true, side: THREE.DoubleSide }));
+  bar.position.copy(screen.position); bar.position.y -= 1.14;
+  bar.userData.uoHit = 'wikictrl';
+  o._wikiTex = ctex; o._wikiBar = bar;
+  o.group.add(bar); o.meshes.push(bar);
+  drawUoWikiCtrl(o);
+  _uoWikiActive.push(o);
+}
+function closeUoWiki(o) {
+  if (!o._wiki) return;
+  _cssScene.remove(o._wiki.obj); o._wiki.iframe.remove();
+  const i = _uoWikiActive.indexOf(o); if (i !== -1) _uoWikiActive.splice(i, 1);
+  if (o._wikiBar) { o.group.remove(o._wikiBar); const mi = o.meshes.indexOf(o._wikiBar); if (mi !== -1) o.meshes.splice(mi, 1); o._wikiBar = null; }
+  o._wiki = null;
+}
+function drawUoWikiCtrl(o) {
+  const c = o._wikiCanvas, ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = 'rgba(12,16,24,0.85)'; _roundRect(ctx, 0, 0, c.width, c.height, 40); ctx.fill();
+  const cy = 67, half = c.width / 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(half, 24); ctx.lineTo(half, c.height - 24); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 44px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Apri su Wikipedia ↗', half * 0.5, cy);
+  ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.strokeStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(half * 1.5 - 18, cy - 18); ctx.lineTo(half * 1.5 + 18, cy + 18);
+  ctx.moveTo(half * 1.5 + 18, cy - 18); ctx.lineTo(half * 1.5 - 18, cy + 18); ctx.stroke();
+  if (o._wikiTex) o._wikiTex.needsUpdate = true;
 }
 function uoYtCmd(o, func, args) {
   try { o._yt.iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch {}
@@ -8054,8 +8186,16 @@ function animateUserObjects(t) {
       const s = o._yt.pxScale;
       o._yt.obj.scale.set(s * _uoTmpS.x, s * _uoTmpS.y, s);
     }
+    if (o._wiki) {
+      o._wiki.screen.updateWorldMatrix(true, false);
+      o._wiki.screen.matrixWorld.decompose(_uoTmpP, _uoTmpQ, _uoTmpS);
+      o._wiki.obj.position.copy(_uoTmpP);
+      o._wiki.obj.quaternion.copy(_uoTmpQ);
+      const s = o._wiki.pxScale;
+      o._wiki.obj.scale.set(s * _uoTmpS.x, s * _uoTmpS.y, s);
+    }
   }
-  if (_cssRenderer && _uoYtActive.length) _cssRenderer.render(_cssScene, viewCam());
+  if (_cssRenderer && (_uoYtActive.length || _uoWikiActive.length)) _cssRenderer.render(_cssScene, viewCam());
 }
 
 // ── Overlay YouTube + modale portale ──
@@ -8265,7 +8405,7 @@ function openUoEditor(o) {
   }
 }
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
-const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', note: 'Infopoint', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', portal: 'Portal', shape: 'Forma', light: 'Luce', empty: 'Cartella', audio: 'Audio' };
+const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', note: 'Infopoint', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', wiki: 'Wikipedia', portal: 'Portal', shape: 'Forma', light: 'Luce', empty: 'Cartella', audio: 'Audio' };
 function renderUserObjectList() {
   const list = document.getElementById('userobj-list'); if (!list) return;
   list.innerHTML = '';
@@ -8458,6 +8598,22 @@ function selectionTargets() {
     document.getElementById('uo-yt-modal').classList.remove('open');
     await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Video aggiunto');
+  };
+  document.getElementById('uo-wiki-cancel').onclick = () => document.getElementById('uo-wiki-modal').classList.remove('open');
+  document.getElementById('uo-wiki-ok').onclick = async () => {
+    const q = document.getElementById('uo-wiki-q').value.trim();
+    if (!q) { showNotification('Scrivi una voce o incolla un link Wikipedia'); return; }
+    // Accetta un link Wikipedia (qualsiasi lingua, anche .m.) o il titolo di una voce (it)
+    let lang = 'it', slug;
+    const m = q.match(/^https?:\/\/([a-z-]+?)(?:\.m)?\.wikipedia\.org\/wiki\/([^?#]+)/i);
+    if (m) { lang = m[1].toLowerCase(); slug = m[2]; }
+    else if (/^https?:\/\//i.test(q)) { showNotification('Per ora solo pagine Wikipedia (https://…wikipedia.org/wiki/…)'); return; }
+    else slug = encodeURIComponent(q.replace(/\s+/g, '_'));
+    let title = q; try { title = decodeURIComponent(slug).replace(/_/g, ' '); } catch {}
+    const url = 'https://' + lang + '.m.wikipedia.org/wiki/' + slug + '?useskin=minerva';   // skin mobile: leggibile nella finestra
+    document.getElementById('uo-wiki-modal').classList.remove('open');
+    await addUserObject(Object.assign({ type: 'wiki', name: title, extra: { url } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    showNotification('✅ Finestra Wikipedia aggiunta');
   };
   document.getElementById('uo-portal-cancel').onclick = () => { document.getElementById('uo-portal-modal').classList.remove('open'); _uoEditTarget = null; _portalDropPt = null; };
   document.getElementById('uo-portal-ok').onclick = async () => {
@@ -8679,20 +8835,42 @@ async function init() {
   await loadSceneConfig();
   await loadAppConfig();
 
-  // ── Loader "a card": titolo, copertina (dashboard), descrizione, loghi ──────
+  // ── Loader "a card": titolo, copertina, descrizione, loghi — personalizzabili
+  // dalle Impostazioni (sezione Loader); se vuoti si usano nome/copertina del
+  // progetto (dashboard) e la descrizione della scheda progetto ──────────────
   {
-    const name = (CURRENT_PROJECT && CURRENT_PROJECT.name) || 'Esperienza immersiva';
+    const _sset = (SCENE_CONFIG && SCENE_CONFIG.settings) || {};
+    const name = _sset.loaderTitle || (CURRENT_PROJECT && CURRENT_PROJECT.name) || 'Esperienza immersiva';
     const lt = document.getElementById('loader-title'); if (lt) lt.textContent = name;
 
     let coverUrl = '';
-    if (usesStatic32()) coverUrl = 'copertina/Screenshot 2026-06-07 154051.png';
+    if (_sset.loaderCover) coverUrl = _sset.loaderCover;
+    else if (usesStatic32()) coverUrl = 'copertina/Screenshot 2026-06-07 154051.png';
     else if (CURRENT_PROJECT && CURRENT_PROJECT.cover) coverUrl = CURRENT_PROJECT.cover;
     const _cov = document.getElementById('loader-cover-img'), _bg = document.getElementById('ld-bg-img');
     if (coverUrl) { if (_cov) _cov.src = coverUrl; if (_bg) _bg.src = coverUrl; }
     else { const c = document.getElementById('ld-cover'); if (c) c.style.display = 'none'; const b = document.getElementById('ld-bg'); if (b) b.style.display = 'none'; }
 
-    const desc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || (SCENE_CONFIG && SCENE_CONFIG.description) || '';
+    // La descrizione scritta nell'editor (salvata nella scena) vince su quella
+    // della scheda progetto in dashboard, che resta il fallback
+    const desc = (SCENE_CONFIG && SCENE_CONFIG.description) || (CURRENT_PROJECT && CURRENT_PROJECT.description) || '';
     const ld = document.getElementById('loader-desc'); if (ld) { if (desc) ld.textContent = desc; else ld.style.display = 'none'; }
+
+    // Scheda iniziale (splash didattica): in visita il loader mostra gli obiettivi e resta
+    // aperto a fine caricamento col pulsante "Inizia" (vedi _hideLoaderSoon)
+    _splashStart = !!_sset.splashStart;
+    _splashGoals = Array.isArray(_sset.splashGoals) ? _sset.splashGoals.filter(g => typeof g === 'string' && g.trim()) : [];
+    if (!EDIT_MODE && _splashStart && _splashGoals.length) {
+      const ul = document.getElementById('ld-goals');
+      if (ul) {
+        const CAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>';
+        const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12.5 2 2 4.5-4.5"/></svg>';
+        ul.innerHTML = '<div class="ldg-head">' + CAP + 'Obiettivi</div>' + _splashGoals.map(() => '<li>' + CHECK + '<span></span></li>').join('');
+        const spans = ul.querySelectorAll('li span');   // testo via textContent: mai markup dai dati del progetto
+        _splashGoals.forEach((g, i) => { if (spans[i]) spans[i].textContent = g; });
+        ul.style.display = 'block';
+      }
+    }
 
     // Loghi: partner a sinistra (opzionale, dalle Impostazioni) + CarraroLAB a destra (sempre)
     _partnerLogo = (SCENE_CONFIG && SCENE_CONFIG.settings && SCENE_CONFIG.settings.partnerLogo) || '';
@@ -9220,11 +9398,55 @@ async function init() {
     if (lClear) lClear.addEventListener('click', () => { _partnerLogo = ''; refreshLogo(); markDirty(); });
     refreshLogo();
   }
-  // ── Descrizione mostrata nel loader (opzionale) ─────────────────────────────
+  // ── Descrizione mostrata nel loader (opzionale) — quella della scena vince
+  // sulla descrizione del progetto in dashboard (fallback) ────────────────────
   {
     const dIn = document.getElementById('set-desc');
-    _sceneDesc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || SCENE_CONFIG.description || '';
+    _sceneDesc = SCENE_CONFIG.description || (CURRENT_PROJECT && CURRENT_PROJECT.description) || '';
     if (dIn) { dIn.value = _sceneDesc; dIn.addEventListener('input', () => { _sceneDesc = dIn.value; markDirty(); }); }
+  }
+  // ── Titolo e copertina della scheda del loader (vuoti = nome/cover progetto) ──
+  {
+    const tIn = document.getElementById('set-ldtitle');
+    const st = SCENE_CONFIG.settings || {};
+    _loaderTitle = st.loaderTitle || '';
+    _loaderCover = st.loaderCover || '';
+    if (tIn) { tIn.value = _loaderTitle; tIn.addEventListener('input', () => { _loaderTitle = tIn.value.trim(); markDirty(); }); }
+    const cBtn = document.getElementById('set-ldcover-btn');
+    const cInput = document.getElementById('set-ldcover-input');
+    const cPrev = document.getElementById('set-ldcover-prev');
+    const cClearRow = document.getElementById('set-ldcover-clear-row');
+    const cClear = document.getElementById('set-ldcover-clear');
+    const refreshCover = () => {
+      if (_loaderCover) { if (cPrev) { cPrev.src = _loaderCover; cPrev.style.display = 'inline-block'; } if (cClearRow) cClearRow.style.display = ''; }
+      else { if (cPrev) cPrev.style.display = 'none'; if (cClearRow) cClearRow.style.display = 'none'; }
+    };
+    if (cBtn && cInput) {
+      cBtn.addEventListener('click', () => cInput.click());
+      cInput.addEventListener('change', () => {
+        const f = cInput.files && cInput.files[0]; if (!f) return;
+        if (f.size > 800 * 1024) { showNotification('Copertina troppo pesante: usa un file sotto gli 800 KB.'); cInput.value = ''; return; }
+        const rd = new FileReader();
+        rd.onload = () => { _loaderCover = rd.result; refreshCover(); markDirty(); };
+        rd.readAsDataURL(f);
+        cInput.value = '';
+      });
+    }
+    if (cClear) cClear.addEventListener('click', () => { _loaderCover = ''; refreshCover(); markDirty(); });
+    refreshCover();
+  }
+  // ── Scheda iniziale: pulsante "Inizia" + obiettivi didattici nel loader ─────
+  {
+    const sCb = document.getElementById('set-splash');
+    const gIn = document.getElementById('set-goals');
+    const st = SCENE_CONFIG.settings || {};
+    _splashStart = !!st.splashStart;
+    _splashGoals = Array.isArray(st.splashGoals) ? st.splashGoals.slice() : [];
+    if (sCb) { sCb.checked = _splashStart; sCb.addEventListener('change', () => { _splashStart = sCb.checked; markDirty(); }); }
+    if (gIn) {
+      gIn.value = _splashGoals.join('\n');
+      gIn.addEventListener('input', () => { _splashGoals = gIn.value.split('\n').map(s => s.trim()).filter(Boolean); markDirty(); });
+    }
   }
   // ── Sezione "Loader" comprimibile ──────────────────────────────────────────
   {
@@ -9710,6 +9932,21 @@ function makeCustomCtx(resolve, base, manifest) {
 }
 
 function _hideLoaderSoon() {
+  // Scheda iniziale: al posto di dissolversi, il loader nasconde la barra e mostra "Inizia".
+  // Si entra col click — che è anche il gesto utente che sblocca l'audio della scena
+  // (startBackgroundAudio riprova su pointerdown) e l'autoplay degli audiopoint.
+  if (!EDIT_MODE && _splashStart && !_splashShown) {
+    const b = document.getElementById('ld-start');
+    if (b) {
+      _splashShown = true;
+      const pr = document.getElementById('ld-progrow'), pb = document.getElementById('progress-bar');
+      if (pr) pr.style.display = 'none';
+      if (pb) pb.style.display = 'none';
+      b.style.display = 'inline-flex';
+      b.addEventListener('click', () => _hideLoaderSoon(), { once: true });
+      return;
+    }
+  }
   setTimeout(() => {
     const ld = document.getElementById('loader');
     if (ld) { ld.style.transition = 'opacity .5s'; ld.style.opacity = '0'; setTimeout(() => { ld.style.display = 'none'; }, 500); }
@@ -10305,10 +10542,9 @@ async function loadScene() {
 
   setProgress(100, 'Pronto!');
   setTimeout(() => {
-    document.getElementById('loader').style.opacity = '0';
-    document.getElementById('loader').style.transition = 'opacity .5s';
-    setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 500);
-    // Audio di sottofondo: parte SOLO ora che la scena è caricata
+    _hideLoaderSoon();   // con la scheda iniziale attiva resta aperto col pulsante "Inizia"
+    // Audio di sottofondo: parte SOLO ora che la scena è caricata (se il browser lo
+    // blocca senza gesto, riparte al primo click — tipicamente proprio "Inizia")
     startBackgroundAudio();
   }, 400);
 }
@@ -13146,7 +13382,7 @@ function buildSceneConfigObject() {
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
     description:    _sceneDesc || undefined,
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined, splashStart: _splashStart || undefined, splashGoals: _splashGoals.length ? _splashGoals.slice() : undefined, loaderTitle: _loaderTitle || undefined, loaderCover: _loaderCover || undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
     ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
         // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
@@ -13434,13 +13670,14 @@ const SVG_BOLT = _SVG('<polygon points="13 2 4 14 11 14 11 22 20 10 13 10 13 2"/
 const SVG_IMG = _SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>');
 const SVG_VIDEO = _SVG('<rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>');
 const SVG_PDF = _SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>');
+const SVG_WIKI = _SVG('<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>');
 const SVG_PORTAL = _SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>');
 const SVG_360 = _SVG('<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/>');
 const SVG_AXES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 12V3M12 12l7 5M12 12l-7 5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
 const SVG_SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
 // Cartella (ex "Empty"): contenitore per ordinare gli oggetti. Il tipo interno resta 'empty'.
 const SVG_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
-const UO_ICON = t => ({ model: SVG_CUBE, image: SVG_IMG, bg360: SVG_360, youtube: SVG_VIDEO, mp4: SVG_VIDEO, pdf: SVG_PDF, portal: SVG_PORTAL, empty: SVG_FOLDER, audio: SVG_SPEAKER }[t] || SVG_CUBE);
+const UO_ICON = t => ({ model: SVG_CUBE, image: SVG_IMG, bg360: SVG_360, youtube: SVG_VIDEO, mp4: SVG_VIDEO, pdf: SVG_PDF, wiki: SVG_WIKI, portal: SVG_PORTAL, empty: SVG_FOLDER, audio: SVG_SPEAKER }[t] || SVG_CUBE);
 const SVG_GRID = _SVG('<rect x="3" y="3" width="18" height="18" rx="1"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>');
 const SVG_FLOOR = _SVG('<path d="M2 16l10-5 10 5-10 5z"/><path d="M2 16v-1.6l10-5 10 5V16"/>');
 const SVG_CHEVRON = _SVG('<polyline points="9 6 15 12 9 18"/>');                         // tendina categoria
