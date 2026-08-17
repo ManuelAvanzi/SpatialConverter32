@@ -1467,6 +1467,15 @@
         <div class="set-row" id="set-logo-clear-row" style="display:none;cursor:default"><button id="set-logo-clear" class="set-link-btn">Rimuovi logo partner</button></div>
         <input type="file" id="set-logo-input" accept="image/png,image/webp,image/jpeg,image/svg+xml" style="display:none">
         <div class="sf-hint">Mostrato a sinistra nel loader (es. logo dell'ente o della scuola). Il logo CarraroLAB è sempre a destra. Consigliato PNG/WebP con sfondo trasparente, file piccolo (&lt; 400 KB).</div>
+        <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Titolo</span></div>
+        <input type="text" id="set-ldtitle" maxlength="90" placeholder="Vuoto = nome del progetto" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px">
+        <div class="set-row" style="margin-top:8px;cursor:default"><span style="flex:1">Copertina</span>
+          <img id="set-ldcover-prev" style="display:none;height:20px;width:auto;margin-right:8px;background:#fff;border-radius:3px;padding:1px 3px" alt="">
+          <button id="set-ldcover-btn" class="set-upload-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica</button>
+        </div>
+        <div class="set-row" id="set-ldcover-clear-row" style="display:none;cursor:default"><button id="set-ldcover-clear" class="set-link-btn">Rimuovi copertina personalizzata</button></div>
+        <input type="file" id="set-ldcover-input" accept="image/png,image/webp,image/jpeg" style="display:none">
+        <div class="sf-hint">Titolo e copertina della scheda del loader: se vuoti si usano il nome e la copertina del progetto (dashboard). Copertina consigliata in WebP/JPG, max 800 KB.</div>
         <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Descrizione</span></div>
         <textarea id="set-desc" rows="3" placeholder="Mostrata nel loader sotto il titolo (opzionale)" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
         <label class="set-row" style="margin-top:8px" title="A fine caricamento il loader resta aperto: si entra premendo Inizia"><input type="checkbox" id="set-splash"> Scheda iniziale con pulsante &#8220;Inizia&#8221;</label>
@@ -2198,6 +2207,8 @@ let _partnerLogo = '';   // logo partner del loader (a sinistra, opzionale) — 
 let _splashStart = false;   // scheda iniziale: a fine caricamento il loader resta aperto col pulsante "Inizia" (settings.splashStart)
 let _splashGoals = [];      // obiettivi didattici mostrati nella scheda iniziale (settings.splashGoals, una voce per riga)
 let _splashShown = false;   // true dopo il click su "Inizia": il loader può dissolversi
+let _loaderTitle = '';      // titolo della scheda del loader (settings.loaderTitle) — vuoto = nome del progetto
+let _loaderCover = '';      // copertina della scheda del loader (settings.loaderCover, dataURL) — vuota = cover dashboard
 let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salvata col progetto
 // Logo CarraroLAB ufficiale (sempre a destra nel loader)
 const CARRARO_LOGO_HTML = '<img class="ld-carraro-img" src="carrarolab.webp" alt="CarraroLAB — innovation design">';
@@ -8703,24 +8714,29 @@ async function init() {
   await loadSceneConfig();
   await loadAppConfig();
 
-  // ── Loader "a card": titolo, copertina (dashboard), descrizione, loghi ──────
+  // ── Loader "a card": titolo, copertina, descrizione, loghi — personalizzabili
+  // dalle Impostazioni (sezione Loader); se vuoti si usano nome/copertina del
+  // progetto (dashboard) e la descrizione della scheda progetto ──────────────
   {
-    const name = (CURRENT_PROJECT && CURRENT_PROJECT.name) || 'Esperienza immersiva';
+    const _sset = (SCENE_CONFIG && SCENE_CONFIG.settings) || {};
+    const name = _sset.loaderTitle || (CURRENT_PROJECT && CURRENT_PROJECT.name) || 'Esperienza immersiva';
     const lt = document.getElementById('loader-title'); if (lt) lt.textContent = name;
 
     let coverUrl = '';
-    if (usesStatic32()) coverUrl = 'copertina/Screenshot 2026-06-07 154051.png';
+    if (_sset.loaderCover) coverUrl = _sset.loaderCover;
+    else if (usesStatic32()) coverUrl = 'copertina/Screenshot 2026-06-07 154051.png';
     else if (CURRENT_PROJECT && CURRENT_PROJECT.cover) coverUrl = CURRENT_PROJECT.cover;
     const _cov = document.getElementById('loader-cover-img'), _bg = document.getElementById('ld-bg-img');
     if (coverUrl) { if (_cov) _cov.src = coverUrl; if (_bg) _bg.src = coverUrl; }
     else { const c = document.getElementById('ld-cover'); if (c) c.style.display = 'none'; const b = document.getElementById('ld-bg'); if (b) b.style.display = 'none'; }
 
-    const desc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || (SCENE_CONFIG && SCENE_CONFIG.description) || '';
+    // La descrizione scritta nell'editor (salvata nella scena) vince su quella
+    // della scheda progetto in dashboard, che resta il fallback
+    const desc = (SCENE_CONFIG && SCENE_CONFIG.description) || (CURRENT_PROJECT && CURRENT_PROJECT.description) || '';
     const ld = document.getElementById('loader-desc'); if (ld) { if (desc) ld.textContent = desc; else ld.style.display = 'none'; }
 
     // Scheda iniziale (splash didattica): in visita il loader mostra gli obiettivi e resta
     // aperto a fine caricamento col pulsante "Inizia" (vedi _hideLoaderSoon)
-    const _sset = (SCENE_CONFIG && SCENE_CONFIG.settings) || {};
     _splashStart = !!_sset.splashStart;
     _splashGoals = Array.isArray(_sset.splashGoals) ? _sset.splashGoals.filter(g => typeof g === 'string' && g.trim()) : [];
     if (!EDIT_MODE && _splashStart && _splashGoals.length) {
@@ -9261,11 +9277,42 @@ async function init() {
     if (lClear) lClear.addEventListener('click', () => { _partnerLogo = ''; refreshLogo(); markDirty(); });
     refreshLogo();
   }
-  // ── Descrizione mostrata nel loader (opzionale) ─────────────────────────────
+  // ── Descrizione mostrata nel loader (opzionale) — quella della scena vince
+  // sulla descrizione del progetto in dashboard (fallback) ────────────────────
   {
     const dIn = document.getElementById('set-desc');
-    _sceneDesc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || SCENE_CONFIG.description || '';
+    _sceneDesc = SCENE_CONFIG.description || (CURRENT_PROJECT && CURRENT_PROJECT.description) || '';
     if (dIn) { dIn.value = _sceneDesc; dIn.addEventListener('input', () => { _sceneDesc = dIn.value; markDirty(); }); }
+  }
+  // ── Titolo e copertina della scheda del loader (vuoti = nome/cover progetto) ──
+  {
+    const tIn = document.getElementById('set-ldtitle');
+    const st = SCENE_CONFIG.settings || {};
+    _loaderTitle = st.loaderTitle || '';
+    _loaderCover = st.loaderCover || '';
+    if (tIn) { tIn.value = _loaderTitle; tIn.addEventListener('input', () => { _loaderTitle = tIn.value.trim(); markDirty(); }); }
+    const cBtn = document.getElementById('set-ldcover-btn');
+    const cInput = document.getElementById('set-ldcover-input');
+    const cPrev = document.getElementById('set-ldcover-prev');
+    const cClearRow = document.getElementById('set-ldcover-clear-row');
+    const cClear = document.getElementById('set-ldcover-clear');
+    const refreshCover = () => {
+      if (_loaderCover) { if (cPrev) { cPrev.src = _loaderCover; cPrev.style.display = 'inline-block'; } if (cClearRow) cClearRow.style.display = ''; }
+      else { if (cPrev) cPrev.style.display = 'none'; if (cClearRow) cClearRow.style.display = 'none'; }
+    };
+    if (cBtn && cInput) {
+      cBtn.addEventListener('click', () => cInput.click());
+      cInput.addEventListener('change', () => {
+        const f = cInput.files && cInput.files[0]; if (!f) return;
+        if (f.size > 800 * 1024) { showNotification('Copertina troppo pesante: usa un file sotto gli 800 KB.'); cInput.value = ''; return; }
+        const rd = new FileReader();
+        rd.onload = () => { _loaderCover = rd.result; refreshCover(); markDirty(); };
+        rd.readAsDataURL(f);
+        cInput.value = '';
+      });
+    }
+    if (cClear) cClear.addEventListener('click', () => { _loaderCover = ''; refreshCover(); markDirty(); });
+    refreshCover();
   }
   // ── Scheda iniziale: pulsante "Inizia" + obiettivi didattici nel loader ─────
   {
@@ -13214,7 +13261,7 @@ function buildSceneConfigObject() {
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
     description:    _sceneDesc || undefined,
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined, splashStart: _splashStart || undefined, splashGoals: _splashGoals.length ? _splashGoals.slice() : undefined },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined, splashStart: _splashStart || undefined, splashGoals: _splashGoals.length ? _splashGoals.slice() : undefined, loaderTitle: _loaderTitle || undefined, loaderCover: _loaderCover || undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
     ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
         // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
