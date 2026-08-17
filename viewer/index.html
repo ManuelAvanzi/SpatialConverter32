@@ -1928,6 +1928,14 @@
     <div class="lp-row"><label>Colore sfondo</label><input type="color" id="apc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <div class="sf-hint" style="margin-top:6px">In play l'audio parte da solo quando il visitatore entra nel raggio (se "al passaggio") oppure cliccando l'<b>altoparlante</b>; uscendo dal raggio si ferma. Mentre suona compare la <b>barra di riproduzione</b> (durata e avanzamento, trascinabile). Titolo e immagine, se presenti, appaiono in una scheda sopra il marker entro il raggio. "Registra" usa il microfono del browser.</div>
   </div>
+  <!-- Componente Audio di scena — opzioni dell'oggetto audio del ＋ Oggetti -->
+  <div id="uoaudio-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"/></svg>Audio di scena</div>
+    <label class="set-row"><input type="checkbox" id="uoa-auto" checked> Parte da solo (avvicinandosi)</label>
+    <label class="set-row"><input type="checkbox" id="uoa-loop" checked> Riproduci in loop</label>
+    <div class="lp-row"><label>Portata (m)</label><input type="range" id="uoa-range" min="3" max="60" step="1" class="lp-slider" style="flex:1"><span id="uoa-range-val" style="flex:0 0 40px;text-align:right;font-size:.75rem;opacity:.75">12 m</span></div>
+    <div class="sf-hint" style="margin-top:6px">Con "parte da solo" spento l'audio resta muto finché un'azione <b>Avvia audio</b> (di un interagibile o di un trigger) non lo avvia. Senza loop suona una volta e si ferma.</div>
+  </div>
   <!-- Componente Portal — bolla/link del menu +: parametri modificabili dopo la creazione -->
   <div id="portal-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Portal</div>
@@ -3730,7 +3738,7 @@ function togglePreview() {
   }
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
-  for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); if (!inPlay()) { o._triggered = false; o._stoppedByAction = false; } }   // icone Empty/Audio: solo in editor; reset audio triggerati/fermati
+  for (const o of userObjects) { if (o._icon) o._icon.visible = !inPlay(); if (o._hit) o._hit.visible = !inPlay(); if (!inPlay()) { o._triggered = false; o._stoppedByAction = false; o._audioEnded = false; } }   // icone Empty/Audio: solo in editor; reset audio triggerati/fermati
   if (typeof syncInvisibleShapes === 'function') syncInvisibleShapes();   // forme "Invisibile": fantasma in editor, sparite in play
   // Animazioni con "Parte da sola in play" spenta: ferme al primo frame in anteprima/play, libere in editor
   for (const c of gltfCharacters) if (c.action && c._auto === false) {
@@ -5539,7 +5547,7 @@ function execActions(actions) {
       const uo = a.target.startsWith('u:') ? userObjects.find(u => String(u.id) === a.target.slice(2)) : null;
       if (a.op === 'audio-play' || a.op === 'audio-stop') {
         if (uo && uo._audio) {
-          if (a.op === 'audio-play') { uo._triggered = true; uo._stoppedByAction = false; uo._audio.currentTime = 0; const pr = uo._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+          if (a.op === 'audio-play') { uo._triggered = true; uo._stoppedByAction = false; uo._audioEnded = false; uo._audio.currentTime = 0; const pr = uo._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
           // fermato da un'azione: RESTA fermo anche dentro il range di prossimità (prima il loop lo riavviava al frame dopo)
           else { uo._triggered = false; uo._stoppedByAction = true; uo._audio.pause(); uo._audio.currentTime = 0; }
         }
@@ -7208,7 +7216,38 @@ function buildUoPortal(o) {
   o.group.add(sphere, ringPivot, ringPivot2, label);
 }
 // ── Portal: pannello Inspector coi parametri modificabili (nome/link/colore) ──
-let _selPortal = null;
+let _selPortal = null, _selUoAudio = null;
+// ── Pannello "Audio di scena": parte da solo / loop / portata (oggetto audio del ＋) ──
+function syncUoAudioUI(o) {
+  const x = o.extra || {};
+  const a = document.getElementById('uoa-auto'); if (a) a.checked = x.auto !== false;
+  const l = document.getElementById('uoa-loop'); if (l) l.checked = x.loop !== false;
+  const r = document.getElementById('uoa-range'); if (r) r.value = (+x.range || 12);
+  const rv = document.getElementById('uoa-range-val'); if (rv) rv.textContent = (+x.range || 12) + ' m';
+}
+function setupUoAudioPanel() {
+  const a = document.getElementById('uoa-auto'), l = document.getElementById('uoa-loop'), r = document.getElementById('uoa-range');
+  if (!a) return;
+  a.addEventListener('change', () => {
+    const o = _selUoAudio; if (!o) return;
+    (o.extra = o.extra || {}).auto = a.checked ? undefined : false;   // undefined: la chiave sparisce dal salvataggio
+    if (!a.checked && o._audio && !o._audio.paused && !o._triggered) o._audio.pause();
+    saveUserObjects(); markDirty();
+  });
+  l.addEventListener('change', () => {
+    const o = _selUoAudio; if (!o) return;
+    (o.extra = o.extra || {}).loop = l.checked ? undefined : false;
+    if (o._audio) o._audio.loop = l.checked;
+    saveUserObjects(); markDirty();
+  });
+  r.addEventListener('input', () => {
+    const o = _selUoAudio; if (!o) return;
+    (o.extra = o.extra || {}).range = +r.value;
+    const rv = document.getElementById('uoa-range-val'); if (rv) rv.textContent = r.value + ' m';
+  });
+  r.addEventListener('change', () => { if (_selUoAudio) { saveUserObjects(); markDirty(); } });
+}
+setupUoAudioPanel();
 function rebuildPortalVisual(o) {
   if (!o.group) return;
   for (const ch of [...o.group.children]) {   // via i vecchi visual (sfera/anelli/etichetta), poi ricostruisco
@@ -7944,10 +7983,12 @@ function animateUserObjects(t) {
           const prox = Math.max(0, 1 - d / Math.max(1, range));
           o._audio.volume = Math.max(0, Math.min(1, prox * (typeof _masterVol === 'number' ? _masterVol : 1)));
           o._audio.muted = (typeof _masterMuted !== 'undefined' && _masterMuted) || prox <= 0;
-          if (prox > 0 && o._audio.paused && !o._stoppedByAction) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
-          else if (prox <= 0 && !o._audio.paused) o._audio.pause();
+          // niente avvio per prossimità se: fermato da un'azione, già suonato (senza loop),
+          // o l'oggetto è "solo con azioni" (extra.auto === false)
+          if (prox > 0 && o._audio.paused && !o._stoppedByAction && !o._audioEnded && !(o.extra && o.extra.auto === false)) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
+          else if (prox <= 0) { if (!o._audio.paused) o._audio.pause(); o._audioEnded = false; }
         }
-      } else if (!o._audio.paused) { o._audio.pause(); o._triggered = false; o._stoppedByAction = false; }
+      } else if (!o._audio.paused) { o._audio.pause(); o._triggered = false; o._stoppedByAction = false; o._audioEnded = false; }
     }
     // (la gestione dei video mp4 — poster, autoplay, cap — sta in updateUoVideos, chiamata sopra)
     if (o._portalMat) {
@@ -11072,6 +11113,13 @@ function refreshInspectorProps() {
     apComp.style.display = _selAudiopoint ? 'block' : 'none';
     if (_selAudiopoint) syncAudiopointUI(_selAudiopoint);
   }
+  // Pannello "Audio di scena": opzioni dell'oggetto audio (parte da solo / loop / portata)
+  const uaComp = document.getElementById('uoaudio-comp');
+  if (uaComp) {
+    _selUoAudio = gizmoTarget ? (userObjects.find(o => o.group === gizmoTarget && o.type === 'audio') || null) : null;
+    uaComp.style.display = _selUoAudio ? 'block' : 'none';
+    if (_selUoAudio) syncUoAudioUI(_selUoAudio);
+  }
   // Pannello "Portal": parametri (nome / link / colore) modificabili dopo la creazione
   const ptComp = document.getElementById('portal-comp');
   if (ptComp) {
@@ -13608,8 +13656,10 @@ async function buildUoAudio(o) {
   await healUoSrc(o);   // audio rimasto solo su questo browser → sul server (ora accetta i formati audio)
   const url = await resolveUoSrc(o.src);
   if (url) {
-    const a = new Audio(); a.src = url; a.loop = true; a.preload = 'auto';
+    const a = new Audio(); a.src = url; a.loop = !(o.extra && o.extra.loop === false); a.preload = 'auto';
     try { a.crossOrigin = 'anonymous'; } catch {}
+    // senza loop: finito il giro resta fermo (si riavvia con un'azione o rientrando nella portata)
+    a.addEventListener('ended', () => { if (!a.loop) { o._triggered = false; o._audioEnded = true; } });
     o._audio = a;
   }
 }
@@ -13850,7 +13900,7 @@ async function addAudioObject(file) {
   showNotification('Carico l\'audio…');
   const src = await storeUserFile(file);
   const o = await addUserObject({ type: 'audio', name: _uniqueUoName(file.name.replace(/\.[^.]+$/, '') || 'Audio'), src, extra: { range: 12 }, pos: _spawnPoint() }, { fresh: true, own: false });
-  if (o) { pushUoAddUndo(o, 'Audio'); showNotification('Audio aggiunto: in play suona in loop, più forte da vicino'); }
+  if (o) { pushUoAddUndo(o, 'Audio'); showNotification('Audio aggiunto: in play suona in loop, più forte da vicino — avvio e loop si regolano dall\'Inspector'); }
 }
 // Nome univoco fra gli user-object (evita "Cubo" doppio)
 function _uniqueUoName(base) {
