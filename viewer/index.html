@@ -357,9 +357,14 @@
       display: none; align-items: center; justify-content: center; }
     #video-overlay.open { display: flex; }
     #video-overlay iframe { width: min(1100px, 94vw); aspect-ratio: 16/9; border: none; border-radius: 12px; }
-    #video-overlay .vo-close { position: absolute; top: 16px; right: 18px; width: 42px; height: 42px;
+    #video-overlay .vo-close, #wiki-overlay .vo-close { position: absolute; top: 16px; right: 18px; width: 42px; height: 42px;
       border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08);
       color: #fff; font-size: 1.1rem; cursor: pointer; }
+    /* Overlay Wikipedia: la finestra della scena letta comoda a schermo intero */
+    #wiki-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 150;
+      display: none; align-items: center; justify-content: center; }
+    #wiki-overlay.open { display: flex; }
+    #wiki-overlay iframe { width: min(880px, 94vw); height: 92vh; border: none; border-radius: 12px; background: #fff; }
     /* Pill oggetto proprio (play) */
     #uo-pill { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); z-index: 60;
       display: none; gap: 6px; align-items: center; background: rgba(16,20,28,.94); border: 1px solid rgba(255,255,255,.14);
@@ -1322,6 +1327,7 @@
 </div></div>
 
 <div id="video-overlay"><button class="vo-close" title="Chiudi">✕</button></div>
+<div id="wiki-overlay"><button class="vo-close" title="Chiudi">✕</button></div>
 <!-- Transform compatto sopra la pill (stile Spatial): valori live X/Y/Z, editabili -->
 <div id="uo-xyz">
   <span id="uo-xyz-cap">Posizione</span>
@@ -1340,6 +1346,8 @@
   <button id="uo-pill-lock" title="Blocca l'oggetto (resta fermo)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></button>
   <button id="uo-pill-move" title="Portalo davanti a me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <button class="del" id="uo-pill-del" title="Elimina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  <span class="uo-pill-sep"></span>
+  <button id="uo-pill-close" title="Chiudi (deseleziona l'oggetto)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
 </div>
 
 <!-- UI -->
@@ -7969,7 +7977,9 @@ function interactUserObject(o, hit, fromVR) {
     return true;
   }
   if (kind === 'wikictrl' && hit.uv) {
-    if (hit.uv.x < 0.5) { try { window.open(String(o.extra.url || '').replace('.m.wikipedia.org', '.wikipedia.org'), '_blank', 'noopener'); } catch {} }
+    const z = Math.floor(hit.uv.x * 3);
+    if (z === 0) openWikiOverlay(o.extra.url);   // lettura comoda: scroll col mouse normale
+    else if (z === 1) { try { window.open(String(o.extra.url || '').replace('.m.wikipedia.org', '.wikipedia.org'), '_blank', 'noopener'); } catch {} }
     else closeUoWiki(o);
     return true;
   }
@@ -8079,6 +8089,10 @@ function startUoWiki(o) {
   o.group.add(bar); o.meshes.push(bar);
   drawUoWikiCtrl(o);
   _uoWikiActive.push(o);
+  if (!window._wikiHintShown) {
+    window._wikiHintShown = true;
+    showNotification('🖱️ Rotella del mouse per scorrere la pagina — oppure "Schermo intero" nella barra sotto la finestra');
+  }
 }
 function closeUoWiki(o) {
   if (!o._wiki) return;
@@ -8091,15 +8105,16 @@ function drawUoWikiCtrl(o) {
   const c = o._wikiCanvas, ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
   ctx.fillStyle = 'rgba(12,16,24,0.85)'; _roundRect(ctx, 0, 0, c.width, c.height, 40); ctx.fill();
-  const cy = 67, half = c.width / 2;
+  const cy = 67, seg = c.width / 3;
   ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(half, 24); ctx.lineTo(half, c.height - 24); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 44px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('Apri su Wikipedia ↗', half * 0.5, cy);
+  for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(seg * i, 24); ctx.lineTo(seg * i, c.height - 24); ctx.stroke(); }
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 38px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Schermo intero', seg * 0.5, cy);
+  ctx.fillText('Wikipedia ↗', seg * 1.5, cy);
   ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.strokeStyle = '#fff';
   ctx.beginPath();
-  ctx.moveTo(half * 1.5 - 18, cy - 18); ctx.lineTo(half * 1.5 + 18, cy + 18);
-  ctx.moveTo(half * 1.5 + 18, cy - 18); ctx.lineTo(half * 1.5 - 18, cy + 18); ctx.stroke();
+  ctx.moveTo(seg * 2.5 - 18, cy - 18); ctx.lineTo(seg * 2.5 + 18, cy + 18);
+  ctx.moveTo(seg * 2.5 + 18, cy - 18); ctx.lineTo(seg * 2.5 - 18, cy + 18); ctx.stroke();
   if (o._wikiTex) o._wikiTex.needsUpdate = true;
 }
 function uoYtCmd(o, func, args) {
@@ -8209,6 +8224,20 @@ function openVideoOverlay(videoId) {
 }
 function closeVideoOverlay() {
   const ov = document.getElementById('video-overlay');
+  const f = ov.querySelector('iframe'); if (f) f.src = '';
+  ov.classList.remove('open');
+}
+// Overlay Wikipedia a schermo intero: lettura e scroll comodi col mouse normale
+function openWikiOverlay(url) {
+  if (!url) return;
+  const ov = document.getElementById('wiki-overlay');
+  let f = ov.querySelector('iframe');
+  if (!f) { f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); ov.appendChild(f); }
+  f.src = url;
+  ov.classList.add('open');
+}
+function closeWikiOverlay() {
+  const ov = document.getElementById('wiki-overlay');
   const f = ov.querySelector('iframe'); if (f) f.src = '';
   ov.classList.remove('open');
 }
@@ -8724,6 +8753,7 @@ function selectionTargets() {
     for (const id of ['uo-go-ename', 'uo-go-eurl']) { const el = document.getElementById(id); if (el) { el.addEventListener('keydown', ev => ev.stopPropagation()); el.addEventListener('keyup', ev => ev.stopPropagation()); } }
   }
   document.querySelector('#video-overlay .vo-close').onclick = closeVideoOverlay;
+  document.querySelector('#wiki-overlay .vo-close').onclick = closeWikiOverlay;
   // lista "I miei oggetti" (solo play)
   document.getElementById('uo-list-btn').addEventListener('click', () => {
     const p = document.getElementById('uo-list');
@@ -8737,6 +8767,7 @@ function selectionTargets() {
     }
   });
   // pill: gestione del proprio oggetto in play (gizmo + modalità)
+  document.getElementById('uo-pill-close').onclick = () => hideUoPill();
   document.getElementById('uo-pill-t').onclick = () => setUoPillMode('translate');
   document.getElementById('uo-pill-r').onclick = () => setUoPillMode('rotate');
   document.getElementById('uo-pill-s').onclick = () => setUoPillMode('scale');
