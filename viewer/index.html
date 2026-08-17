@@ -1848,6 +1848,7 @@
     <button class="preset-btn" id="tp-move-pad" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:4px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>Sposta il pad (dove sali)</button>
     <button class="preset-btn" id="tp-set-dest" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>Imposta destinazione (dove arrivi)</button>
     <button class="preset-btn" id="tp-goto" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>Vai al pad</button>
+    <button class="preset-btn" id="tp-godest" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px" title="Sposta la camera sul punto di arrivo: verifichi la destinazione senza rifare il percorso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Vai alla destinazione</button>
     <div class="sf-hint" style="margin-top:8px">Il <b>pad</b> è dove sali, la <b>destinazione</b> dove arrivi. Premi "Imposta destinazione" e clicca una superficie solida (verde = ok), come per il punto di partenza.</div>
   </div>
   <!-- Componente Pulsante del Menu di scena — camera (inquadratura) o teleporter (punto avatar) -->
@@ -3117,11 +3118,20 @@ function buildSceneMenuOverlay() {
 // Sposta la camera davanti al pad del teleport (helper usato anche dal pannello Inspector).
 function gotoTeleportPad(tp) {
   if (cameraMode !== 'fps') toggleOverhead();
-  const p = tp.padGroup.position;
+  const p = tp.padGroup.getWorldPosition(_tpPadW);   // world: vale anche coi pad in cartella
   camera.position.set(p.x, p.y + 1.7, p.z + 4);
   cameraYaw = 0; cameraPitch = 0;
   camera.rotation.order = 'YXZ'; camera.rotation.y = 0; camera.rotation.x = 0;
   showNotification(`Teleport ${tp.id}`);
+}
+// Sposta la camera sulla DESTINAZIONE del teleport: si verifica dove si atterra senza rifare il percorso
+function gotoTeleportDest(tp) {
+  if (cameraMode !== 'fps') toggleOverhead();
+  const t = tp.targetGroup.getWorldPosition(_tpTgtW);
+  camera.position.set(t.x, t.y + 1.7, t.z + 4);
+  cameraYaw = 0; cameraPitch = 0;
+  camera.rotation.order = 'YXZ'; camera.rotation.y = 0; camera.rotation.x = 0;
+  showNotification(tp.destLabel ? '🎯 ' + tp.destLabel : `🎯 Destinazione del teleport ${tp.id}`);
 }
 function addTeleportRow(tp) {
   const list = document.getElementById('teleport-list');
@@ -3444,16 +3454,18 @@ function placeEntranceAt(clientX, clientY) {
 }
 
 // Controlla se il player è su un pad → teletrasporta sulla destinazione
+const _tpPadW = new THREE.Vector3(), _tpTgtW = new THREE.Vector3();
 function checkTeleports() {
   if (!teleports.length || performance.now() < teleportCooldownUntil) return;
   const pw = playerWorld();   // posizione world (corretta anche in VR)
   for (const tp of teleports) {
-    const p = tp.padGroup.position;
+    // world, non position: dentro una cartella la position è LOCALE e il pad "non trasportava"
+    const p = tp.padGroup.getWorldPosition(_tpPadW);
     const dx = pw.x - p.x;
     const dz = pw.z - p.z;
     if (dx * dx + dz * dz > TP_TRIGGER_R * TP_TRIGGER_R) continue;
     if (Math.abs(pw.y - (p.y + PLAYER_HEIGHT)) > 2.2) continue; // non da piani sopra
-    const t = tp.targetGroup.position;
+    const t = tp.targetGroup.getWorldPosition(_tpTgtW);
     // Atterra sul pavimento VERO: raycast in giù da poco sopra la destinazione
     // (collider inclusi) — altrimenti si finisce dentro gli oggetti
     let gy = t.y;
@@ -3479,7 +3491,8 @@ function animateTeleports(t) {
     if (tp.padGroup.userData.ring)    tp.padGroup.userData.ring.rotation.z    += 0.02;
     if (tp.targetGroup.userData.ring) tp.targetGroup.userData.ring.rotation.z -= 0.015;
     if (tp.link) {
-      const a = tp.padGroup.position, b = tp.targetGroup.position;
+      // il link è figlio della scena: coordinate WORLD (i pad possono stare in cartelle)
+      const a = tp.padGroup.getWorldPosition(_tpPadW), b = tp.targetGroup.getWorldPosition(_tpTgtW);
       const pos = tp.link.geometry.attributes.position;
       pos.setXYZ(0, a.x, a.y + 0.05, a.z);
       pos.setXYZ(1, b.x, b.y + 0.05, b.z);
@@ -12090,6 +12103,8 @@ function setupCoordEditor() {
   if (tpSetDest) tpSetDest.addEventListener('click', () => { if (_selTeleport) enterPlaceTargetMode(_selTeleport); });
   const tpGoto = document.getElementById('tp-goto');
   if (tpGoto) tpGoto.addEventListener('click', () => { if (_selTeleport) gotoTeleportPad(_selTeleport); });
+  const tpGoDest = document.getElementById('tp-godest');
+  if (tpGoDest) tpGoDest.addEventListener('click', () => { if (_selTeleport) gotoTeleportDest(_selTeleport); });
   // Pannello "Pulsante del menu di scena" (nell'Inspector)
   const smcLabel = document.getElementById('smc-label');
   if (smcLabel) {
