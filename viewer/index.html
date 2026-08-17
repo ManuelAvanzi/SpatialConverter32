@@ -6699,14 +6699,22 @@ async function uoIdbPut(key, blob) { const db = await uoIdb(); return new Promis
 async function uoIdbGet(key) { const db = await uoIdb(); return new Promise((res, rej) => { const rq = db.transaction('files').objectStore('files').get(key); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error); }); }
 async function uoIdbDel(key) { try { const db = await uoIdb(); db.transaction('files', 'readwrite').objectStore('files').delete(key); } catch {} }
 
+// Posa nel MONDO per il salvataggio (flag wp:1): dentro una cartella la posa locale
+// dipendeva dal parenting (salvato a parte, su un altro canale) e al reload senza
+// parenting l'oggetto "saltava" — stesso fix già fatto per le feature spatial.
+const _uoPoseP = new THREE.Vector3(), _uoPoseQ = new THREE.Quaternion(), _uoPoseS = new THREE.Vector3(), _uoPoseE = new THREE.Euler();
+function _uoPoseWorld(g) {
+  g.updateWorldMatrix(true, false);
+  g.matrixWorld.decompose(_uoPoseP, _uoPoseQ, _uoPoseS);
+  _uoPoseE.setFromQuaternion(_uoPoseQ);
+  return { wp: 1, pos: _uoPoseP.toArray(), rot: [_uoPoseE.x, _uoPoseE.y, _uoPoseE.z], scale: _uoPoseS.toArray() };
+}
 function serializeUserObjects(ownOnly) {
   return userObjects.filter(o => (ownOnly ? o.own : !o.own) && o.type !== '_dead')
     .map(o => ({ id: o.id, type: o.type, name: o.name, src: o.src, locked: !!o.locked, extra: o.extra || {},
       ...(o._pv === 2 ? { pv: 2 } : {}),   // perno al centro: la pos salvata è il CENTRO della geometria
       ...(o.group && o.group.visible === false ? { hidden: true } : {}),   // occhio chiuso: persiste
-      pos: o.group ? o.group.position.toArray() : [0, 0, 0],
-      rot: o.group ? [o.group.rotation.x, o.group.rotation.y, o.group.rotation.z] : [0, 0, 0],
-      scale: o.group ? o.group.scale.toArray() : [1, 1, 1] }));
+      ...(o.group ? _uoPoseWorld(o.group) : { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }) }));
 }
 function saveUserObjects() {
   markDirty();
@@ -6882,7 +6890,28 @@ function uoSpawnPose() {
   const p = head.clone().addScaledVector(dir, 2);
   // il gruppo sta "ai piedi": le mesh hanno già il loro offset in altezza
   p.y = Math.max(0.05, head.y - 1.65);
+  // vista AEREA dell'editor: il contenuto nasce a terra sotto la vista, non a mezz'aria
+  if (typeof cameraMode !== 'undefined' && cameraMode === 'overhead') { p.copy(head).addScaledVector(dir, 3); p.y = 1; }
   return { pos: p.toArray(), rot: [0, Math.atan2(head.x - p.x, head.z - p.z), 0], scale: [1, 1, 1] };
+}
+// Flusso di creazione di un contenuto del ＋ (condiviso: menu ＋ del play e ＋ CONTENUTI dell'editor)
+function openAddContentFlow(t) {
+  if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
+  else if (t === 'youtube') { document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-modal').classList.add('open'); }
+  else if (t === 'portal') { openPortalCreateModal(); }
+  else if (t === 'note') {
+    _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
+    document.getElementById('uo-note-title').value = '';
+    document.getElementById('uo-note-text').value = '';
+    document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
+    _noteImgUrl = null; _noteImgSync();
+    const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
+    const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
+    document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
+    document.getElementById('uo-note-modal').classList.add('open');
+    setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
+  }
+  else document.getElementById('uo-in-' + t).click();
 }
 
 // ── Perno al CENTRO della geometria ─────────────────────────────────────────
@@ -6919,6 +6948,7 @@ async function addUserObject(data, opts = {}) {
   // il record col suo originale (il preset "vetro" su uno diventava vetro anche sull'altro)
   const o = { id: data.id || ('uo' + Date.now() + '_' + (_uoSeq++)), type: data.type, name: data.name || data.type,
     src: data.src || null, extra: JSON.parse(JSON.stringify(data.extra || {})), own: !!opts.own, locked: !!data.locked, group: null, meshes: [] };
+  o._wp = !!data.wp;   // posa salvata nel MONDO: al load il parenting usa attach (non add)
   if (o.type === 'bg360') {
     await healUoSrc(o);   // sfondo 360 rimasto solo su questo browser → sul server
     const url = await resolveUoSrc(o.src); if (!url) return null;
@@ -8373,24 +8403,8 @@ function selectionTargets() {
     if (menu.classList.contains('open')) { const l = document.getElementById('uo-list'); if (l) l.classList.remove('open'); }   // mai sotto la lista ≡
   });
   document.querySelectorAll('#add-menu .am-row').forEach(rowEl => rowEl.addEventListener('click', () => {
-    const t = rowEl.dataset.add;
     fab.classList.remove('open'); menu.classList.remove('open');
-    if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
-    else if (t === 'youtube') { document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-modal').classList.add('open'); }
-    else if (t === 'portal') { openPortalCreateModal(); }
-    else if (t === 'note') {
-      _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
-      document.getElementById('uo-note-title').value = '';
-      document.getElementById('uo-note-text').value = '';
-      document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
-      _noteImgUrl = null; _noteImgSync();
-      const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
-      const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
-      document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
-      document.getElementById('uo-note-modal').classList.add('open');
-      setTimeout(() => document.getElementById('uo-note-title').focus(), 50);
-    }
-    else document.getElementById('uo-in-' + t).click();
+    openAddContentFlow(rowEl.dataset.add);
   }));
   // ── Sketchfab (menu ＋ ▸ Modello 3D): cerca modelli CC e importali nella scena ──
   {
@@ -11502,9 +11516,7 @@ function uoToData(o) {
   return { id: o.id, type: o.type, name: o.name, src: o.src, extra: o.extra, locked: o.locked,
     ...(o._pv === 2 ? { pv: 2 } : {}),   // perno al centro: la pos è il CENTRO della geometria
     ...(g && g.visible === false ? { hidden: true } : {}),
-    pos:   g ? g.position.toArray() : undefined,
-    rot:   g ? [g.rotation.x, g.rotation.y, g.rotation.z] : undefined,
-    scale: g ? g.scale.toArray() : undefined };
+    ...(g ? _uoPoseWorld(g) : {}) };
 }
 // Cancella un user-object con UNDO (Ctrl+Z lo ripristina). Usato dal tasto Canc e dal cestino dell'outliner.
 function deleteUserObjectWithUndo(o) {
@@ -11676,7 +11688,9 @@ function duplicateRef(ref) {
       if (parentKey && copy.group) {
         const parent = _resolveHierKey(parentKey);
         if (parent) {
-          parent.add(copy.group);   // add (non attach): data.pos è già la posa LOCALE dell'originale
+          // formato nuovo (wp): data.pos è la posa nel MONDO → attach la conserva;
+          // dati storici: posa LOCALE → add come prima
+          if (data.wp) parent.attach(copy.group); else parent.add(copy.group);
           (SCENE_CONFIG.parenting = SCENE_CONFIG.parenting || {})['u:' + copy.id] = parentKey;
           markDirty(); scheduleExtras();
         }
@@ -13970,6 +13984,32 @@ function closePrimitiveMenu() {
   const m = document.getElementById('prim-menu'); if (m) m.remove();
   document.removeEventListener('mousedown', _primOutside);
 }
+// Menu "+" della categoria CONTENUTI: i media si aggiungono anche dall'EDITOR (nascono
+// davanti alla camera; in vista aerea a terra sotto la vista) — prima solo dal ＋ del play.
+function openContentMenu(anchorBtn) {
+  closePrimitiveMenu();
+  const menu = document.createElement('div'); menu.id = 'prim-menu';
+  const addRow = (ico, label, fn, hint, icoColor) => {
+    const row = document.createElement('div'); row.className = 'prim-row';
+    row.innerHTML = `<span class="prim-ico"${icoColor ? ` style="color:${icoColor}"` : ''}>${ico}</span>${label}` + (hint ? `<span style="margin-left:auto;opacity:.45;font-size:.62rem;padding-left:8px">${hint}</span>` : '');
+    row.addEventListener('click', () => { closePrimitiveMenu(); fn(); });
+    menu.appendChild(row);
+  };
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  addRow(SVG_FOLDER, 'Cartella', addContentFolder, null, '#e0b34d');
+  addRow(svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'), 'Immagine…', () => openAddContentFlow('image'), 'JPG / PNG');
+  addRow(svg('<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'), 'Infopoint…', () => openAddContentFlow('note'), 'testo');
+  addRow(svg('<rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>'), 'Video YouTube…', () => openAddContentFlow('youtube'));
+  addRow(svg('<polygon points="6 4 20 12 6 20 6 4"/>'), 'Video MP4…', () => openAddContentFlow('mp4'));
+  addRow(svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>'), 'PDF…', () => openAddContentFlow('pdf'), 'sfogliabile');
+  addRow(svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>'), 'Portal…', () => openAddContentFlow('portal'), 'URL');
+  addRow(svg('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/><path d="M12 3a17 17 0 0 1 0 18"/>'), 'Sfondo 360°…', () => openAddContentFlow('bg360'), 'equirett.');
+  document.body.appendChild(menu);
+  const r = anchorBtn.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left - 6, window.innerWidth - 168)) + 'px';
+  menu.style.top = (r.bottom + 5) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', _primOutside), 0);
+}
 // Menu "+" della categoria AMBIENTE (per ora: solo Mare). Riusa il popover delle primitive.
 function openAmbienteMenu(anchorBtn) {
   closePrimitiveMenu();
@@ -14441,8 +14481,9 @@ function rebuildSceneExtras() {
   // il "＋" crea una cartella, si trascinano i contenuti sulla sua riga per metterli dentro.
   const media = userObjects.filter(o => o.group && !['shape', 'light', 'empty', 'audio'].includes(o.type));
   const cFolders = userObjects.filter(o => _isContentFolder(o) && o.group);
-  if (media.length || cFolders.length) {
-    const ch = makeCatHead({ label: 'Contenuti', key: 'contenuti', onPlus: addContentFolder });
+  // In editor la categoria c'è SEMPRE: il suo ＋ è la via per aggiungere i contenuti (immagini…)
+  if (EDIT_MODE || media.length || cFolders.length) {
+    const ch = makeCatHead({ label: 'Contenuti', key: 'contenuti', onPlus: openContentMenu });
     list.appendChild(ch);
     _wireHeaderDnd(ch);   // trascina qui una riga per tirarla FUORI dalla cartella
     const entries = [];
@@ -14571,10 +14612,11 @@ function applyParenting() {
   for (const [ck, pk] of Object.entries(map)) {
     const c = _resolveHierKey(ck), p = _resolveHierKey(pk);
     if (!c || !p || c === p || c.parent === p) continue;
-    if (ck.startsWith('sf:') && _sfWorldSaved(ck)) p.attach(c);
+    if ((ck.startsWith('sf:') && _sfWorldSaved(ck)) || (ck.startsWith('u:') && _uoWorldSaved(ck))) p.attach(c);
     else p.add(c);
   }
 }
+function _uoWorldSaved(ck) { const o = userObjects.find(u => 'u:' + u.id === ck); return !!(o && o._wp); }
 function _sfWorldSaved(ck) {
   const kind = ck.slice(3, 5), id = ck.slice(6);
   const by = arr => { const x = arr.find(e => String(e.id) === id); return !!(x && x._wp); };
