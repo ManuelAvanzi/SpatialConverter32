@@ -37,6 +37,21 @@
     #ld-progrow #progress-label { color: #e8761a; font-weight: 700; font-variant-numeric: tabular-nums; }
     #progress-bar { width: 100%; height: 8px; background: #ece4db; border-radius: 4px; overflow: hidden; }
     #progress-fill { height: 100%; background: linear-gradient(90deg,#ef7d18,#f7a23e); width: 0%; transition: width .25s; border-radius: 4px; }
+    /* Scheda iniziale (splash didattica): obiettivi + pulsante "Inizia" (settings.splashStart) */
+    #ld-goals { display: none; list-style: none; margin: 0 0 clamp(14px,2.6vh,24px); padding: 0; }
+    #ld-goals .ldg-head { display: flex; align-items: center; gap: 7px; font-size: .72rem; font-weight: 700;
+      letter-spacing: .07em; text-transform: uppercase; color: #e8761a; margin-bottom: 9px; }
+    #ld-goals .ldg-head svg { width: 15px; height: 15px; }
+    #ld-goals li { display: flex; align-items: flex-start; gap: 9px; font-size: clamp(.84rem,2.2vw,.95rem);
+      line-height: 1.5; color: #3a4a62; margin: 0 0 7px; }
+    #ld-goals li svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; color: #e8761a; }
+    #ld-start { display: none; align-items: center; justify-content: center; gap: 9px; border: none; cursor: pointer;
+      background: linear-gradient(90deg,#ef7d18,#f7a23e); color: #fff; font: inherit; font-size: 1.02rem; font-weight: 700;
+      padding: 13px 34px; border-radius: 12px; box-shadow: 0 10px 26px rgba(232,118,26,.35);
+      animation: ldStartIn .4s cubic-bezier(.2,.7,.2,1) both; }
+    #ld-start:hover { filter: brightness(1.06); }
+    #ld-start svg { width: 15px; height: 15px; }
+    @keyframes ldStartIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
     #ld-logos { display: flex; align-items: center; gap: 20px; margin-top: 30px; padding-top: 24px; border-top: 1px solid #e6ebf2; min-height: 40px; }
     #ld-logos .ld-partner { height: clamp(40px,7.5vw,50px); width: auto; object-fit: contain; }
     /* CarraroLAB ufficiale (sempre a destra) */
@@ -1181,8 +1196,10 @@
         <div id="loader-mode"></div>
         <h1 id="loader-title">Caricamento…</h1>
         <p id="loader-desc"></p>
+        <ul id="ld-goals"></ul>
         <div id="ld-progrow"><span id="ld-progtext">Inizializzazione…</span><span id="progress-label">0%</span></div>
         <div id="progress-bar"><div id="progress-fill"></div></div>
+        <button id="ld-start"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>Inizia</button>
       </div>
     </div>
     <div id="ld-logos"></div>
@@ -1452,6 +1469,10 @@
         <div class="sf-hint">Mostrato a sinistra nel loader (es. logo dell'ente o della scuola). Il logo CarraroLAB è sempre a destra. Consigliato PNG/WebP con sfondo trasparente, file piccolo (&lt; 400 KB).</div>
         <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Descrizione</span></div>
         <textarea id="set-desc" rows="3" placeholder="Mostrata nel loader sotto il titolo (opzionale)" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
+        <label class="set-row" style="margin-top:8px" title="A fine caricamento il loader resta aperto: si entra premendo Inizia"><input type="checkbox" id="set-splash"> Scheda iniziale con pulsante &#8220;Inizia&#8221;</label>
+        <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Obiettivi</span></div>
+        <textarea id="set-goals" rows="3" placeholder="Un obiettivo per riga — es. Individua i 5 rischi del reparto" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
+        <div class="sf-hint">Con la scheda attiva chi visita legge titolo, descrizione e obiettivi, poi entra premendo &#8220;Inizia&#8221; (il click attiva anche l'audio della scena). Scheda e obiettivi sono salvati col progetto.</div>
       </div>
     </div>
     <div class="set-group collapsed" id="lg-custom">
@@ -2174,6 +2195,9 @@ let _gridShown = false;       // intento utente sulla griglia (default OFF; la v
 let _floorRemoved = false;    // il pavimento è stato eliminato → non ricrearlo al reload
 let _masterVol = 0.8, _masterMuted = false;   // volume master della scena (pannello Impostazioni del visitatore)
 let _partnerLogo = '';   // logo partner del loader (a sinistra, opzionale) — dataURL, salvato col progetto
+let _splashStart = false;   // scheda iniziale: a fine caricamento il loader resta aperto col pulsante "Inizia" (settings.splashStart)
+let _splashGoals = [];      // obiettivi didattici mostrati nella scheda iniziale (settings.splashGoals, una voce per riga)
+let _splashShown = false;   // true dopo il click su "Inizia": il loader può dissolversi
 let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salvata col progetto
 // Logo CarraroLAB ufficiale (sempre a destra nel loader)
 const CARRARO_LOGO_HTML = '<img class="ld-carraro-img" src="carrarolab.webp" alt="CarraroLAB — innovation design">';
@@ -8694,6 +8718,23 @@ async function init() {
     const desc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || (SCENE_CONFIG && SCENE_CONFIG.description) || '';
     const ld = document.getElementById('loader-desc'); if (ld) { if (desc) ld.textContent = desc; else ld.style.display = 'none'; }
 
+    // Scheda iniziale (splash didattica): in visita il loader mostra gli obiettivi e resta
+    // aperto a fine caricamento col pulsante "Inizia" (vedi _hideLoaderSoon)
+    const _sset = (SCENE_CONFIG && SCENE_CONFIG.settings) || {};
+    _splashStart = !!_sset.splashStart;
+    _splashGoals = Array.isArray(_sset.splashGoals) ? _sset.splashGoals.filter(g => typeof g === 'string' && g.trim()) : [];
+    if (!EDIT_MODE && _splashStart && _splashGoals.length) {
+      const ul = document.getElementById('ld-goals');
+      if (ul) {
+        const CAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>';
+        const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12.5 2 2 4.5-4.5"/></svg>';
+        ul.innerHTML = '<div class="ldg-head">' + CAP + 'Obiettivi</div>' + _splashGoals.map(() => '<li>' + CHECK + '<span></span></li>').join('');
+        const spans = ul.querySelectorAll('li span');   // testo via textContent: mai markup dai dati del progetto
+        _splashGoals.forEach((g, i) => { if (spans[i]) spans[i].textContent = g; });
+        ul.style.display = 'block';
+      }
+    }
+
     // Loghi: partner a sinistra (opzionale, dalle Impostazioni) + CarraroLAB a destra (sempre)
     _partnerLogo = (SCENE_CONFIG && SCENE_CONFIG.settings && SCENE_CONFIG.settings.partnerLogo) || '';
     const _lg = document.getElementById('ld-logos');
@@ -9226,6 +9267,19 @@ async function init() {
     _sceneDesc = (CURRENT_PROJECT && CURRENT_PROJECT.description) || SCENE_CONFIG.description || '';
     if (dIn) { dIn.value = _sceneDesc; dIn.addEventListener('input', () => { _sceneDesc = dIn.value; markDirty(); }); }
   }
+  // ── Scheda iniziale: pulsante "Inizia" + obiettivi didattici nel loader ─────
+  {
+    const sCb = document.getElementById('set-splash');
+    const gIn = document.getElementById('set-goals');
+    const st = SCENE_CONFIG.settings || {};
+    _splashStart = !!st.splashStart;
+    _splashGoals = Array.isArray(st.splashGoals) ? st.splashGoals.slice() : [];
+    if (sCb) { sCb.checked = _splashStart; sCb.addEventListener('change', () => { _splashStart = sCb.checked; markDirty(); }); }
+    if (gIn) {
+      gIn.value = _splashGoals.join('\n');
+      gIn.addEventListener('input', () => { _splashGoals = gIn.value.split('\n').map(s => s.trim()).filter(Boolean); markDirty(); });
+    }
+  }
   // ── Sezione "Loader" comprimibile ──────────────────────────────────────────
   {
     const head = document.getElementById('lg-loader-head'), grp = document.getElementById('lg-loader');
@@ -9710,6 +9764,21 @@ function makeCustomCtx(resolve, base, manifest) {
 }
 
 function _hideLoaderSoon() {
+  // Scheda iniziale: al posto di dissolversi, il loader nasconde la barra e mostra "Inizia".
+  // Si entra col click — che è anche il gesto utente che sblocca l'audio della scena
+  // (startBackgroundAudio riprova su pointerdown) e l'autoplay degli audiopoint.
+  if (!EDIT_MODE && _splashStart && !_splashShown) {
+    const b = document.getElementById('ld-start');
+    if (b) {
+      _splashShown = true;
+      const pr = document.getElementById('ld-progrow'), pb = document.getElementById('progress-bar');
+      if (pr) pr.style.display = 'none';
+      if (pb) pb.style.display = 'none';
+      b.style.display = 'inline-flex';
+      b.addEventListener('click', () => _hideLoaderSoon(), { once: true });
+      return;
+    }
+  }
   setTimeout(() => {
     const ld = document.getElementById('loader');
     if (ld) { ld.style.transition = 'opacity .5s'; ld.style.opacity = '0'; setTimeout(() => { ld.style.display = 'none'; }, 500); }
@@ -10305,10 +10374,9 @@ async function loadScene() {
 
   setProgress(100, 'Pronto!');
   setTimeout(() => {
-    document.getElementById('loader').style.opacity = '0';
-    document.getElementById('loader').style.transition = 'opacity .5s';
-    setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 500);
-    // Audio di sottofondo: parte SOLO ora che la scena è caricata
+    _hideLoaderSoon();   // con la scheda iniziale attiva resta aperto col pulsante "Inizia"
+    // Audio di sottofondo: parte SOLO ora che la scena è caricata (se il browser lo
+    // blocca senza gesto, riparte al primo click — tipicamente proprio "Inizia")
     startBackgroundAudio();
   }, 400);
 }
@@ -13146,7 +13214,7 @@ function buildSceneConfigObject() {
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
     description:    _sceneDesc || undefined,
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined, splashStart: _splashStart || undefined, splashGoals: _splashGoals.length ? _splashGoals.slice() : undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
     ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
         // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
