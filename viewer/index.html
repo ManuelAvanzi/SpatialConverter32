@@ -2629,11 +2629,16 @@ function removeTeleport(tp) {
   if (undoStack.length > 60) undoStack.shift();
 }
 
+// Posa WORLD per il salvataggio delle feature spatial (+ flag wp:1 nel dato): dentro
+// una cartella la .position è LOCALE, e salvarla faceva "saltare" la feature quando il
+// parenting non era ancora applicato o andava perso (segnalazione interact in cartella).
+const _swpV = new THREE.Vector3();
+function _swp(g) { return g.getWorldPosition(_swpV).toArray().map(v => +v.toFixed(3)); }
 function saveTeleports() {
   scheduleExtras();
   const data = teleports.map(tp => ({
-    id: tp.id,
-    pad:    tp.padGroup.position.toArray().map(v => +v.toFixed(3)),
+    id: tp.id, wp: 1,
+    pad:    _swp(tp.padGroup),
     target: tp.targetGroup.position.toArray().map(v => +v.toFixed(3)),
     ...(tp.label ? { label: tp.label } : {}),
     ...(tp.destLabel ? { destLabel: tp.destLabel } : {}),
@@ -3984,8 +3989,8 @@ function removeInfopoint(ip) {
 function saveInfopoints() {
   scheduleExtras();
   const data = infopoints.map(ip => ({
-    id: ip.id,
-    pos: ip.group.position.toArray().map(v => +v.toFixed(3)),
+    id: ip.id, wp: 1,
+    pos: _swp(ip.group),
     title: ip.title || '', text: ip.text || '',
     ...(ip.img ? { img: ip.img } : {}),
     ...(ip.fg ? { fg: ip.fg } : {}),
@@ -4240,8 +4245,8 @@ function removeAudiopoint(ap) {
 function saveAudiopoints() {
   scheduleExtras();
   const data = audiopoints.map(ap => ({
-    id: ap.id,
-    pos: ap.group.position.toArray().map(v => +v.toFixed(3)),
+    id: ap.id, wp: 1,
+    pos: _swp(ap.group),
     ...(ap.audio ? { audio: ap.audio } : {}),
     ...(ap.volume !== 1 ? { volume: +ap.volume.toFixed(2) } : {}),
     ...(ap.auto === false ? { auto: false } : {}),
@@ -4657,8 +4662,8 @@ function removeInteractable(ia) {
 function saveInteractables() {
   scheduleExtras();
   const data = interactables.map(ia => ({
-    id: ia.id,
-    pos: ia.group.position.toArray().map(v => +v.toFixed(3)),
+    id: ia.id, wp: 1,
+    pos: _swp(ia.group),
     text: ia.text || '', radius: +ia.radius.toFixed(3), anim: ia.anim || '', showRing: ia.showRing !== false,
     ...(ia.desc ? { desc: ia.desc } : {}),
     ...(ia.uid ? { uid: ia.uid } : {}),
@@ -4812,8 +4817,9 @@ function saveQuestProgress() {
   localStorage.setItem(QUEST_PROGRESS_KEY, JSON.stringify(out));
 }
 function questTriggerDefArray() {
-  return questTriggers.map(t => ({ questId: t.questId, taskId: t.taskId, name: t.name,
-    pos: t.group.position.toArray().map(v => +v.toFixed(3)), radius: +(t.radius || QUEST_TRIGGER_R).toFixed(2),
+  // id nel dato: senza, al load venivano RIGENERATI e il parenting sf:tr:<id> puntava nel vuoto
+  return questTriggers.map(t => ({ id: t.id, wp: 1, questId: t.questId, taskId: t.taskId, name: t.name,
+    pos: _swp(t.group), radius: +(t.radius || QUEST_TRIGGER_R).toFixed(2),
     ...(t.uiName ? { uiName: t.uiName } : {}),
     ...(Array.isArray(t.actions) && t.actions.length ? { actions: t.actions } : {}) }));
 }
@@ -4834,7 +4840,8 @@ function loadQuests() {
   // zone-trigger delle task (oggetti gizmo-movable)
   clearQuestTriggers();
   for (const t of loadQuestTriggerDefs()) {
-    const tr = addQuestTrigger([t.pos[0], t.pos[1] || 0, t.pos[2]], t.questId, t.taskId, t.radius || QUEST_TRIGGER_R, null, false, t.name);
+    const tr = addQuestTrigger([t.pos[0], t.pos[1] || 0, t.pos[2]], t.questId, t.taskId, t.radius || QUEST_TRIGGER_R, t.id != null ? t.id : null, false, t.name);
+    tr._wp = !!t.wp;
     if (Array.isArray(t.actions)) tr.actions = t.actions;   // azioni all'ingresso (editor)
     if (t.uiName) tr.uiName = t.uiName;
   }
@@ -10075,14 +10082,16 @@ async function loadScene() {
       for (const t of loadSavedTeleports()) {
         if (!Array.isArray(t.pad) || !Array.isArray(t.target)) continue;
         const tp = addTeleport(t.pad, t.target, t.id, false);
+        tp._wp = !!t.wp;
         tp.label = t.label || ''; tp.destLabel = t.destLabel || ''; tp.uiName = t.uiName || '';
         updateTeleportLabel(tp);
       }
-      for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
-      for (const d of loadSavedAudiopoints()) addAudiopoint(d.pos, d, d.id, false);
+      for (const d of loadSavedInfopoints()) { const ip = addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d); ip._wp = !!d.wp; }
+      for (const d of loadSavedAudiopoints()) { const ap = addAudiopoint(d.pos, d, d.id, false); ap._wp = !!d.wp; }
       { const _eps = loadSavedEntrances(); if (_eps[0] && Array.isArray(_eps[0].pos)) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
       for (const sd of loadSavedInteractables()) {
         const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
+        ia._wp = !!sd.wp;
         if (sd.desc) ia.desc = sd.desc; if (sd.uiName) ia.uiName = sd.uiName;
         if (sd.enabled === false) ia.enabled = false;
         if (Array.isArray(sd.actions)) ia.actions = sd.actions;
@@ -10149,15 +10158,16 @@ async function loadScene() {
   // Ricrea i teleport salvati (Spatial features)
   for (const t of loadSavedTeleports()) {
     const tp = addTeleport(t.pad, t.target, t.id, false);
+    tp._wp = !!t.wp;
     tp.label = t.label || ''; tp.destLabel = t.destLabel || ''; tp.uiName = t.uiName || '';
     updateTeleportLabel(tp);   // insegna sopra il pad (se c'è un testo)
   }
 
   // Ricrea gli infopoint salvati (marker + scheda con titolo/testo/foto)
-  for (const d of loadSavedInfopoints()) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
+  for (const d of loadSavedInfopoints()) { const ip = addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d); ip._wp = !!d.wp; }
 
   // Ricrea gli audiopoint salvati (marker altoparlante + audio al passaggio/al clic)
-  for (const d of loadSavedAudiopoints()) addAudiopoint(d.pos, d, d.id, false);
+  for (const d of loadSavedAudiopoints()) { const ap = addAudiopoint(d.pos, d, d.id, false); ap._wp = !!d.wp; }
 
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
@@ -10172,6 +10182,7 @@ async function loadScene() {
   // Ricrea gli interactable salvati (dopo i personaggi → animazioni disponibili nel select)
   for (const sd of loadSavedInteractables()) {
     const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
+    ia._wp = !!sd.wp;
     if (sd.desc) ia.desc = sd.desc; if (sd.uiName) ia.uiName = sd.uiName;
     if (sd.enabled === false) ia.enabled = false;
     if (Array.isArray(sd.actions)) ia.actions = sd.actions;
@@ -13054,13 +13065,13 @@ function applySceneConfig(cfg) {
   if (cfg.environment === 'sea') setSeaEnvironment(true);
   // 8) entrate / 9) teleport / 10) interagibili
   for (const e of (cfg.entrances || [])) addEntrance(e.pos, e.yaw || 0, e.radius || 1, e.id, false);
-  for (const t of (cfg.teleports || [])) addTeleport(t.pad, t.target, t.id, false);
+  for (const t of (cfg.teleports || [])) { const tp = addTeleport(t.pad, t.target, t.id, false); tp._wp = !!t.wp; }
   for (const sd of (cfg.interactables || [])) {
     const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
-    if (ia) { if (sd.enabled === false) ia.enabled = false; if (Array.isArray(sd.actions)) ia.actions = sd.actions; if (sd.uiName) ia.uiName = sd.uiName; ia.on = ia.enabled !== false; if (typeof applyIaRuntimeVisibility === 'function') applyIaRuntimeVisibility(ia); }
+    if (ia) { ia._wp = !!sd.wp; if (sd.enabled === false) ia.enabled = false; if (Array.isArray(sd.actions)) ia.actions = sd.actions; if (sd.uiName) ia.uiName = sd.uiName; ia.on = ia.enabled !== false; if (typeof applyIaRuntimeVisibility === 'function') applyIaRuntimeVisibility(ia); }
   }
   // 10-bis) infopoint (etichette descrittive): prima l'import li ignorava e al Salva andavano persi
-  for (const d of (cfg.infopoints || [])) addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d);
+  for (const d of (cfg.infopoints || [])) { const ip = addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d); ip._wp = !!d.wp; }
   if (cfg.infopoints && cfg.infopoints.length && typeof saveInfopoints === 'function') saveInfopoints();
   // 11) settings (floor/grid esistono solo nella scena vuota)
   const s = cfg.settings || {};
@@ -14473,13 +14484,28 @@ function reparentByKeys(childKey, parentKey, opts = {}) {
   }
   return true;
 }
-// Al load: ricrea la gerarchia salvata. add() (non attach) = conserva le pose LOCALI salvate.
+// Al load: ricrea la gerarchia salvata. Modelli/oggetti (e feature storiche) salvano pose
+// LOCALI → add() le conserva. Le feature spatial dal formato nuovo (flag wp) salvano la
+// posa nel MONDO → attach(): così restano al loro posto anche se il parenting arriva
+// dopo, manca o viene perso (era il bug "interact in cartella da riposizionare").
 function applyParenting() {
   const map = SCENE_CONFIG.parenting || {};
   for (const [ck, pk] of Object.entries(map)) {
     const c = _resolveHierKey(ck), p = _resolveHierKey(pk);
-    if (c && p && c !== p && c.parent !== p) p.add(c);
+    if (!c || !p || c === p || c.parent === p) continue;
+    if (ck.startsWith('sf:') && _sfWorldSaved(ck)) p.attach(c);
+    else p.add(c);
   }
+}
+function _sfWorldSaved(ck) {
+  const kind = ck.slice(3, 5), id = ck.slice(6);
+  const by = arr => { const x = arr.find(e => String(e.id) === id); return !!(x && x._wp); };
+  if (kind === 'tp') return by(teleports);
+  if (kind === 'ia') return by(interactables);
+  if (kind === 'tr') return by(questTriggers);
+  if (kind === 'ip') return by(infopoints);
+  if (kind === 'ap') return by(audiopoints);
+  return false;
 }
 // Prima di eliminare un genitore: i figli tornano alla radice (mantenendo la posa nel mondo).
 function releaseParentedChildren(key) {
