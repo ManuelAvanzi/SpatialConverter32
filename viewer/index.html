@@ -1738,6 +1738,7 @@
     <button id="ce-prop-collider" class="ce-prop" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">Mesh collider</button>
     <button id="ce-prop-wire" class="ce-prop" title="Mostra il modello in fil di ferro (wireframe) — salvato col progetto, si vede anche in play" style="display:none">Wireframe</button>
     <button id="ce-prop-lock" class="ce-prop" title="Blocca l'oggetto: resta selezionabile ma non si può più spostare (né gizmo né coordinate) finché non lo sblocchi">Blocca</button>
+    <button id="ce-prop-place" class="ce-prop" title="Scegli con un clic il punto della scena dove posizionarlo (vista dall'alto, ESC per annullare)" style="display:none">Riposiziona (clic sulla scena)</button>
     <button id="ce-prop-swapimg" class="ce-prop" title="Sostituisci il file dell'immagine: posizione, rotazione e scala restano quelle" style="display:none">Sostituisci immagine</button>
     <button id="ce-prop-edituo" class="ce-prop" title="Modifica titolo e testo dell'infopoint" style="display:none">Modifica contenuto</button>
   </div>
@@ -2966,7 +2967,7 @@ function placePointAt(clientX, clientY) {
   if (!_entranceMarker || !_entranceMarker.visible) { showNotification('Clic fuori dalla scena — riprova'); return; }
   if (!_entranceValid) { showNotification('❌ Qui non c\'è una superficie solida (collider): scegli un punto verde.'); return; }
   const p = _entranceMarker.position;
-  t.group.position.set(p.x, p.y, p.z);
+  if (t.place) t.place(p); else t.group.position.set(p.x, p.y, p.z);
   t.save();
   markDirty();
   exitPointPlaceMode();
@@ -8607,6 +8608,25 @@ function selectionTargets() {
   if (ceSwap) ceSwap.addEventListener('click', () => _openSwap(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
   const ceEdit = document.getElementById('ce-prop-edituo');
   if (ceEdit) ceEdit.addEventListener('click', () => openUoEditor(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
+  // "Riposiziona (clic sulla scena)": scegli il punto dalla vista dall'alto (come per infopoint/audiopoint)
+  const cePlace = document.getElementById('ce-prop-place');
+  if (cePlace) cePlace.addEventListener('click', () => {
+    const o = gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null;
+    if (!o || !o.group) return;
+    const label = o.name || UO_TYPE_LABEL[o.type] || 'Oggetto';
+    // perno al centro (immagini, pannelli, forme…): si APPOGGIA con mezza altezza; gli altri vanno al punto
+    const lift = _UO_PIVOT_SKIP.has(o.type) ? 0
+      : (() => { const bb = new THREE.Box3().setFromObject(o.group); return isFinite(bb.max.y - bb.min.y) ? Math.max(0, (bb.max.y - bb.min.y) / 2) : 0; })();
+    enterPointPlaceMode({
+      group: o.group, label,
+      save: saveUserObjects,
+      place: p => {
+        const tgt = new THREE.Vector3(p.x, p.y + lift, p.z);
+        if (o.group.parent && o.group.parent !== scene) o.group.parent.worldToLocal(tgt);   // dentro una cartella la position è LOCALE
+        o.group.position.copy(tgt);
+      }
+    });
+  });
   swapIn.addEventListener('change', async () => {
     const f = swapIn.files && swapIn.files[0]; swapIn.value = '';
     if (f && _swapTarget) await swapUoImage(_swapTarget, f);
@@ -11219,10 +11239,12 @@ function refreshInspectorProps() {
   // "Sostituisci immagine" / "Modifica contenuto": solo per gli oggetti del ＋ giusti
   const swbtn = document.getElementById('ce-prop-swapimg');
   const edbtn = document.getElementById('ce-prop-edituo');
-  if (swbtn || edbtn) {
+  const plbtn = document.getElementById('ce-prop-place');
+  if (swbtn || edbtn || plbtn) {
     const uoSel = !_inspectorModel && gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null;
     if (swbtn) swbtn.style.display = (uoSel && uoSel.type === 'image') ? '' : 'none';
     if (edbtn) edbtn.style.display = (uoSel && uoSel.type === 'note') ? '' : 'none';   // i portal hanno già il loro pannello
+    if (plbtn) plbtn.style.display = (uoSel && uoSel.type !== 'bg360') ? '' : 'none';  // lo sfondo 360 non ha un "punto"
   }
   // Pannello "Animazione": solo per i modelli con una clip
   const ch = _inspectorModel;
