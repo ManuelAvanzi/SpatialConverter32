@@ -6703,6 +6703,7 @@ function serializeUserObjects(ownOnly) {
   return userObjects.filter(o => (ownOnly ? o.own : !o.own) && o.type !== '_dead')
     .map(o => ({ id: o.id, type: o.type, name: o.name, src: o.src, locked: !!o.locked, extra: o.extra || {},
       ...(o._pv === 2 ? { pv: 2 } : {}),   // perno al centro: la pos salvata è il CENTRO della geometria
+      ...(o.group && o.group.visible === false ? { hidden: true } : {}),   // occhio chiuso: persiste
       pos: o.group ? o.group.position.toArray() : [0, 0, 0],
       rot: o.group ? [o.group.rotation.x, o.group.rotation.y, o.group.rotation.z] : [0, 0, 0],
       scale: o.group ? o.group.scale.toArray() : [1, 1, 1] }));
@@ -6938,6 +6939,7 @@ async function addUserObject(data, opts = {}) {
   group.position.fromArray(data.pos || [0, 1, 0]);
   if (data.rot) group.rotation.set(data.rot[0], data.rot[1], data.rot[2]);
   if (data.scale) group.scale.fromArray(data.scale);
+  if (data.hidden) group.visible = false;   // occhio chiuso salvato: nascosto anche al reload
   scene.add(group);
   userObjects.push(o);
   try {
@@ -7973,7 +7975,10 @@ function animateUserObjects(t) {
     // Se un'azione lo ha AVVIATO (_triggered), suona a volume pieno ovunque finché non lo si ferma.
     if (o._audio) {
       if (inPlay()) {
-        if (o._triggered) {
+        // occhio chiuso (anche su una cartella antenata) = MUTO: prima l'audio suonava pure nascosto
+        let _vis = true; for (let n = o.group; n; n = n.parent) if (n.visible === false) { _vis = false; break; }
+        if (!_vis) { if (!o._audio.paused) o._audio.pause(); }
+        else if (o._triggered) {
           o._audio.volume = Math.max(0, Math.min(1, typeof _masterVol === 'number' ? _masterVol : 1));
           o._audio.muted = (typeof _masterMuted !== 'undefined' && _masterMuted);
           if (o._audio.paused) { const pr = o._audio.play(); if (pr && pr.catch) pr.catch(() => {}); }
@@ -11351,6 +11356,8 @@ function renderActionList(listId, holder, onSave) {
     const syncKind = () => { tgSel.style.display = isImg() ? 'none' : ''; imgBtn.style.display = isImg() ? '' : 'none'; };
     if (!isImg()) fill();
     syncImg(); syncKind();
+    // lista sempre fresca all'apertura: un audio/oggetto aggiunto DOPO il render della riga non compariva
+    tgSel.addEventListener('mousedown', () => { if (!isImg()) fill(); });
     imgBtn.addEventListener('click', () => { _actImgPick = { a, onSave, sync: syncImg }; const inp = document.getElementById('iac-img-in'); if (inp) inp.click(); });
     const del = document.createElement('button'); del.className = 'ce-prop iac-act-del'; del.innerHTML = SVG_TRASH; del.title = 'Rimuovi azione';
     opSel.addEventListener('change', () => { a.op = opSel.value; if (isImg()) delete a.target; else { fill(); a.target = tgSel.value; } syncKind(); onSave(); });
@@ -11494,6 +11501,7 @@ function uoToData(o) {
   const g = o.group;
   return { id: o.id, type: o.type, name: o.name, src: o.src, extra: o.extra, locked: o.locked,
     ...(o._pv === 2 ? { pv: 2 } : {}),   // perno al centro: la pos è il CENTRO della geometria
+    ...(g && g.visible === false ? { hidden: true } : {}),
     pos:   g ? g.position.toArray() : undefined,
     rot:   g ? [g.rotation.x, g.rotation.y, g.rotation.z] : undefined,
     scale: g ? g.scale.toArray() : undefined };
@@ -13802,11 +13810,11 @@ function buildLightObjRow(o) {
   item.innerHTML =
     `<span class="out-ico" style="color:#ffd45a">${LIGHT_ICON[kind] || SVG_BULB}</span>`
     + `<span class="model-name">${_escOutliner(o.name || LIGHT_LABEL[kind] || 'Luce')}</span>`
-    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="vis-btn" title="Mostra / nascondi nella scena (si salva col progetto)">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectUserObject(o); });
   const vb = item.querySelector('.vis-btn'); if (!visible) vb.classList.add('off');
-  vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
+  vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; saveUserObjects(); markDirty(); });
   item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteUserObjectWithUndo(o); });
   return item;
 }
@@ -14303,7 +14311,7 @@ function buildFloorRow() {
   item.innerHTML =
     `<span class="out-ico" style="color:#8ea0b8">${SVG_FLOOR}</span>`
     + `<span class="model-name">Pavimento</span>`
-    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="vis-btn" title="Mostra / nascondi nella scena (si salva col progetto)">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectGeneric(_sceneFloor, 'Pavimento'); });
   const vb = item.querySelector('.vis-btn');
@@ -14782,7 +14790,7 @@ function buildObjectRow(ch) {
     `<span class="out-ico" style="color:${ch.action ? '#4a9eff' : '#4aff8a'}" title="${ch.action ? 'Modello animato' : 'Mesh statica'}">${icon}</span>`
     + `<span class="model-name">${_escOutliner(ch.label || ch.name)}</span>`
     + (ch._locked ? `<span class="row-lock" title="Bloccato — si sblocca dalle Caratteristiche (Inspector)">${UO_LOCK_SVG(true)}</span>` : '')
-    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="vis-btn" title="Mostra / nascondi nella scena (si salva col progetto)">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectProjectModel(ch); });
   // Doppio clic sul nome = rinomina (il nome interno resta il file: le posizioni non si perdono)
@@ -14838,7 +14846,7 @@ function buildShapeRow(o) {
     `<span class="out-ico" style="color:${ico.c}" title="${ico.t}">${ico.s}</span>`
     + `<span class="model-name">${_escOutliner(o.name || UO_TYPE_LABEL[o.type] || PRIM_LABEL[shape] || 'Oggetto')}</span>`
     + (o.locked ? `<span class="row-lock" title="Bloccato — si sblocca dalle Caratteristiche (Inspector)">${UO_LOCK_SVG(true)}</span>` : '')
-    + `<button class="vis-btn" title="Mostra / nascondi nell'editor">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
+    + `<button class="vis-btn" title="Mostra / nascondi nella scena (si salva col progetto)">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
   // Cartella: freccina a sinistra per aprirla/chiuderla (i figli spariscono dall'elenco)
   if (o.type === 'empty') {
@@ -14858,7 +14866,7 @@ function buildShapeRow(o) {
   wireRename(item, () => o.name || '', nv => { o.name = nv; saveUserObjects(); scheduleExtras(); });
   const vb = item.querySelector('.vis-btn');
   if (!visible) vb.classList.add('off');
-  vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
+  vb.addEventListener('click', e => { e.stopPropagation(); o.group.visible = !o.group.visible; vb.classList.toggle('off', !o.group.visible); vb.innerHTML = o.group.visible ? SVG_EYE : SVG_EYE_OFF; saveUserObjects(); markDirty(); });
   item.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); deleteUserObjectWithUndo(o); });
   return item;
 }
