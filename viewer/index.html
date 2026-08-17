@@ -11576,7 +11576,9 @@ function duplicateGltfCharacter(ch) {
 function currentDuplicableRef() { return duplicableRefOf(gizmoTarget, _uoSelected); }
 // Versione parametrica (riusata dalla duplicazione multipla): g = radice, uoHint = user-object già noto
 function duplicableRefOf(g, uoHint) {
-  const uo = uoHint || (g && userObjects.find(o => o.group === g));
+  // uoHint vale solo se coerente con la selezione col gizmo: un contenuto rimasto in
+  // _uoSelected non deve vincere sull'oggetto realmente selezionato.
+  const uo = (uoHint && (!g || uoHint.group === g)) ? uoHint : (g ? userObjects.find(o => o.group === g) : null);
   if (uo && uo.type !== 'bg360') return { kind: 'uo', uo, name: uo.name || 'oggetto' };   // lo sfondo 360° è unico
   if (!g) return null;
   const ch = gltfCharacters.find(c => c.root === g);
@@ -11595,6 +11597,8 @@ function duplicableRefOf(g, uoHint) {
     if (trg) return { kind: 'trigger', trg, name: 'Trigger ' + trg.id };
     const ip = infopoints.find(i => i.group === n);
     if (ip) return { kind: 'infopoint', ip, name: ip.title || ('Infopoint ' + ip.id) };
+    const ap = audiopoints.find(a => a.group === n);
+    if (ap) return { kind: 'audiopoint', ap, name: ap.title || ('Audiopoint ' + ap.id) };
   }
   return null;
 }
@@ -11690,6 +11694,19 @@ function duplicateRef(ref) {
     _sfInheritFolder('ip', ip.id, copy.id, copy.group);
     _undoRemove(() => removeInfopoint(copy));
     selectExclusive(() => selectGeneric(copy.group, 'Infopoint ' + copy.id));
+    showNotification('⧉ ' + ref.name + ' duplicato'); return true;
+  }
+  if (ref.kind === 'audiopoint') {
+    const a = ref.ap; if (!audiopoints.includes(a)) return false;
+    const p = _wpos(a.group);
+    const copy = addAudiopoint([p.x + 1, p.y, p.z],
+      { audio: a.audio, radius: a.radius, volume: a.volume, auto: a.auto, loop: a.loop, title: a.title, img: a.img, fg: a.fg, bg: a.bg, fs: a.fs, pad: a.pad }, null, true);
+    copy._wp = true;   // appena salvato col formato world
+    _sfInheritFolder('ap', a.id, copy.id, copy.group);
+    if (a.uiName) copy.uiName = copyNumberName(a.uiName, nm => audiopoints.some(x => x.uiName === nm));
+    saveAudiopoints();
+    _undoRemove(() => removeAudiopoint(copy));
+    selectExclusive(() => selectGeneric(copy.group, 'Audiopoint ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   return false;
@@ -14142,6 +14159,9 @@ function selectGeneric(obj, name) {
   if (!obj) return;
   if (additiveSelect(obj)) return;   // Ctrl+click = selezione multipla
   clearMultiSel();
+  // Il contenuto del ＋ eventualmente ancora "attivo" si deseleziona: restava in _uoSelected
+  // e Ctrl+C/D duplicavano LUI al posto della feature appena selezionata.
+  if (_uoSelected && _uoSelected.group !== obj) hideUoPill();
   captureUndo(obj);
   transformControls.attach(obj); gizmoTarget = obj;
   showCoordEditor(obj, name || (obj.userData && obj.userData.gizmoName) || 'oggetto');
