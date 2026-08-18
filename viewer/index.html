@@ -222,8 +222,9 @@
       width: 30px; height: 30px; border-radius: 9px; cursor: pointer; }
     #uq-close:hover { background: rgba(255,90,90,.4); }
     #uq-text { white-space: pre-line; font-size: .92rem; line-height: 1.45; margin-bottom: 14px; max-height: 46vh; overflow-y: auto; }
-    #uq-answers { display: flex; gap: 12px; justify-content: center; }
-    .uq-btn { min-width: 64px; padding: 12px 0; font-size: 1.15rem; font-weight: 800; border-radius: 12px;
+    /* Risposte AD ELENCO: una per riga, testo come scritto dal docente (niente maiuscole forzate) */
+    #uq-answers { display: flex; flex-direction: column; gap: 8px; }
+    .uq-btn { width: 100%; box-sizing: border-box; text-align: left; padding: 11px 16px; font-size: .98rem; font-weight: 600; border-radius: 12px;
       background: rgba(74,158,255,.18); border: 1px solid rgba(74,158,255,.45); color: #d8eaff; cursor: pointer; transition: all .12s; }
     .uq-btn:hover { background: rgba(74,158,255,.45); color: #fff; }
     #uq-feed { min-height: 26px; text-align: center; margin-top: 12px; font-weight: 700; }
@@ -467,8 +468,6 @@
       #lv-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
       .lv-tile { min-width: 0; padding: 12px 8px; }
       #uiquiz-panel { padding: 14px 12px; max-height: 86vh; overflow-y: auto; }
-      #uq-answers { flex-wrap: wrap; }
-      .uq-btn { flex: 1 1 30%; }
     }
 
 
@@ -516,6 +515,20 @@
       display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; color: #06210f; font-weight: 700; transition: all .15s; }
     .quest-task.done .qt-check { background: #4aff8a; border-color: #4aff8a; }
     .quest-task.done .qt-name { text-decoration: line-through; color: #7e8a9c; }
+
+    /* Contatore quiz (stile checklist quest, accento rosa): quanti quiz risolti nella scena */
+    #quiz-checklist { position: fixed; left: 16px; bottom: 16px; width: 270px; z-index: 47; color: #eef2f8; display: none;
+      background: linear-gradient(180deg, rgba(18,24,34,.92), rgba(12,16,24,.92)); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 12px 14px;
+      box-shadow: 0 12px 38px rgba(0,0,0,.5); transition: width .18s ease, bottom .18s ease; }
+    #quiz-checklist .quest-eyebrow { color: #ff9fb0; }
+    #quiz-checklist .quest-count { font-size: .78rem; color: #ffb3c1; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,143,163,.14); border: 1px solid rgba(255,143,163,.32); white-space: nowrap; }
+    #quiz-checklist .quest-count.done { color: #8effb4; background: rgba(74,255,138,.16); border-color: rgba(74,255,138,.35); }
+    #quiz-checklist.collapsed { width: max-content; max-width: 250px; }
+    #quiz-checklist.collapsed .quest-body { display: none; }
+    #quiz-checklist .quest-task { cursor: pointer; }
+    body:not(.play-mode) #quiz-checklist { left: auto; right: 16px; bottom: 108px; z-index: 40; }
 
     /* Celebrazione quest completata + coriandoli */
     #quest-celebrate { position: fixed; inset: 0; pointer-events: none; z-index: 60; display: flex; align-items: flex-start; justify-content: center; opacity: 0; transition: opacity .3s; overflow: hidden; }
@@ -1414,6 +1427,7 @@
 
 <!-- Quest checklist (play + anteprima editor) -->
 <div id="quest-checklist"></div>
+<div id="quiz-checklist"></div>
 <div id="quest-celebrate"><div class="qc-text"></div></div>
 
 <!-- Overlay progresso upload -->
@@ -4140,15 +4154,25 @@ function addInfopointInFront() {
 // Il quiz vive in uiQuizzes (salvato in sceneConfig.quizzes, formato già usato dai
 // progetti Unity e dall'overlay #uiquiz-panel): il quiz-point è un quiz con `pos`.
 const quizPoints = [];   // { q (voce di uiQuizzes), group }
-function createQuizVisual() {
+// Faccia del marker: "?" rosa da fare, spunta VERDE quando il quiz è stato risolto
+function _drawQuizMarkerFace(c, done) {
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2);
+  ctx.fillStyle = done ? '#35c56f' : '#ff8fa3'; ctx.fill();
+  ctx.lineWidth = 7; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  if (done) {
+    ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(38, 66); ctx.lineTo(56, 84); ctx.lineTo(92, 46); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 74px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('?', 64, 70);
+  }
+}
+function createQuizVisual(done) {
   const group = new THREE.Group();
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2);
-  ctx.fillStyle = '#ff8fa3'; ctx.fill();
-  ctx.lineWidth = 7; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 74px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('?', 64, 70);
+  _drawQuizMarkerFace(c, !!done);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
   sp.scale.set(0.55, 0.55, 1);
@@ -4156,7 +4180,87 @@ function createQuizVisual() {
   sp.renderOrder = 940;
   group.add(sp);
   group.userData.marker = sp;
+  group.userData.markerCanvas = c;
+  group.userData.markerTex = tex;
   return group;
+}
+function refreshQuizMarker(qp) {
+  const u = qp.group.userData;
+  if (!u.markerCanvas) return;
+  _drawQuizMarkerFace(u.markerCanvas, quizDoneSet().has(qp.q.id));
+  if (u.markerTex) u.markerTex.needsUpdate = true;
+}
+// ── Quiz risolti dal visitatore: persistono in locale per progetto ──
+let _quizDoneCache = null;
+function quizDoneSet() {
+  if (!_quizDoneCache) {
+    try { _quizDoneCache = new Set(JSON.parse(localStorage.getItem('sc32-quizdone' + _KP) || '[]')); }
+    catch { _quizDoneCache = new Set(); }
+  }
+  return _quizDoneCache;
+}
+function markQuizDone(id) {
+  const s = quizDoneSet();
+  if (s.has(id)) { renderQuizChecklist(); return; }
+  s.add(id);
+  try { localStorage.setItem('sc32-quizdone' + _KP, JSON.stringify([...s])); } catch {}
+  const qp = quizPoints.find(p => p.q.id === id);
+  if (qp) refreshQuizMarker(qp);
+  renderQuizChecklist();
+}
+// ── Contatore a schermo (stile checklist quest): quanti quiz della scena sono risolti ──
+let _quizCollapsed = EDIT_MODE;
+function _syncQuizChecklistPos() {
+  const el = document.getElementById('quiz-checklist'); if (!el) return;
+  if (!document.body.classList.contains('play-mode')) { el.style.bottom = ''; return; }   // in editor: posizione dal CSS
+  const qc = document.getElementById('quest-checklist');
+  const questVisible = qc && qc.style.display === 'block';
+  el.style.bottom = questVisible ? (16 + qc.offsetHeight + 10) + 'px' : '16px';   // impilato sopra la quest
+}
+function renderQuizChecklist() {
+  const panel = document.getElementById('quiz-checklist');
+  if (!panel) return;
+  if (!quizPoints.length) { panel.style.display = 'none'; return; }
+  const s = quizDoneSet();
+  const doneN = quizPoints.filter(p => s.has(p.q.id)).length, totN = quizPoints.length;
+  const complete = doneN >= totN;
+  let html = `<div class="quest-head">`
+           + `<div class="quest-titles">`
+           +   `<div class="quest-eyebrow">QUIZ${complete ? ' · tutti risolti ✓' : ''}</div>`
+           +   `<div class="quest-title">Quiz della scena</div>`
+           + `</div>`
+           + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
+           + `<button class="quest-toggle" title="Comprimi / espandi">${_quizCollapsed ? '▸' : '▾'}</button>`
+           + `</div>`;
+  html += `<div class="quest-body"><div class="quest-tasks">`;
+  for (const qp of quizPoints) {
+    const done = s.has(qp.q.id);
+    html += `<div class="quest-task${done ? ' done' : ''}" data-quiz="${qp.q.id}">`
+          + `<span class="qt-check">${done ? '✓' : ''}</span><span class="qt-name">${escHtml(qp.q.title || ('Quiz ' + qp.q.id))}</span></div>`;
+  }
+  html += `</div></div>`;
+  panel.innerHTML = html;
+  panel.classList.toggle('collapsed', _quizCollapsed);
+  panel.style.display = 'block';
+  const toggle = panel.querySelector('.quest-toggle');
+  const head = panel.querySelector('.quest-head');
+  const doToggle = e => { if (e) e.stopPropagation(); _quizCollapsed = !_quizCollapsed; panel.classList.toggle('collapsed', _quizCollapsed); toggle.textContent = _quizCollapsed ? '▸' : '▾'; };
+  toggle.onclick = doToggle;
+  head.onclick = e => { if (e.target !== toggle) doToggle(e); };
+  // clic su una voce: in play apre quel quiz, in editor seleziona il marker
+  panel.querySelectorAll('.quest-task').forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    const qp = quizPoints.find(p => String(p.q.id) === el.dataset.quiz);
+    if (!qp) return;
+    if (inPlay()) openQuizPoint(qp);
+    else selectGeneric(qp.group, qp.q.title || ('Quiz ' + qp.q.id));
+  });
+  // resta impilato sopra la checklist quest anche quando quella cambia dimensione
+  if (!window._qzRO && window.ResizeObserver) {
+    const qc = document.getElementById('quest-checklist');
+    if (qc) { window._qzRO = new ResizeObserver(_syncQuizChecklistPos); window._qzRO.observe(qc); }
+  }
+  _syncQuizChecklistPos();
 }
 function addQuizPoint(posArr, q, save) {
   if (!q) {
@@ -4166,7 +4270,7 @@ function addQuizPoint(posArr, q, save) {
       pos: [posArr[0], posArr[1] || 0, posArr[2]] };
     uiQuizzes.push(q);
   }
-  const group = createQuizVisual();
+  const group = createQuizVisual(quizDoneSet().has(q.id));
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
   group.userData.gizmoName = 'Quiz ' + q.id;
   scene.add(group);
@@ -4174,6 +4278,7 @@ function addQuizPoint(posArr, q, save) {
   quizPoints.push(qp);
   if (save) { saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); }
   if (typeof scheduleExtras === 'function') scheduleExtras();
+  renderQuizChecklist();
   return qp;
 }
 function addQuizPointInFront() {
@@ -4190,6 +4295,7 @@ function removeQuizPoint(qp) {
   scene.remove(qp.group);
   saveUiQuizzes(); if (typeof markDirty === 'function') markDirty();
   if (typeof scheduleExtras === 'function') scheduleExtras();
+  renderQuizChecklist();
   showNotification('🗑 Quiz ' + qp.q.id + ' rimosso — Ctrl+Z per annullare');
   undoStack.push(() => {
     scene.add(qp.group);
@@ -4212,6 +4318,7 @@ function buildQuizPoints() {
   for (const qp of quizPoints) scene.remove(qp.group);
   quizPoints.length = 0;
   for (const q of uiQuizzes) if (Array.isArray(q.pos)) addQuizPoint(q.pos, q, false);
+  renderQuizChecklist();
 }
 // Clic sul marker "?" in play → apre il quiz (overlay esistente)
 function pickQuizPoint(clientX, clientY) {
@@ -6420,6 +6527,7 @@ function answerUiQuiz(a) {
       else {
         closeQuiz();
         showNotification('🎉 ' + q.title + ' completato!');
+        if (typeof markQuizDone === 'function') markQuizDone(q.id);   // marker verde + contatore
         if (inPlay()) execActions(q.onComplete || []);
       }
     }, 650);
@@ -6443,7 +6551,7 @@ function renderQuizQuestion() {
   box.innerHTML = '';
   for (const a of d.answers.filter(a => (a.label || '').trim())) {   // gli slot vuoti del pannello editor non compaiono
     const b = document.createElement('button');
-    b.className = 'uq-btn'; b.textContent = (a.label || '?').toUpperCase();
+    b.className = 'uq-btn'; b.textContent = a.label || '?';   // testo com'è scritto: elenco, niente maiuscole forzate
     b.addEventListener('click', () => answerUiQuiz(a));
     box.appendChild(b);
   }
@@ -14060,6 +14168,7 @@ const SVG_IMG = _SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><circle c
 const SVG_VIDEO = _SVG('<rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>');
 const SVG_PDF = _SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>');
 const SVG_WIKI = _SVG('<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>');
+const SVG_QUIZ = _SVG('<circle cx="12" cy="8" r="6"/><path d="M8.6 12.9 7 22l5-3 5 3-1.6-9.1"/>');
 const SVG_PORTAL = _SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>');
 const SVG_360 = _SVG('<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/>');
 const SVG_AXES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 12V3M12 12l7 5M12 12l-7 5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
@@ -14719,6 +14828,7 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_SPEAKER,  label: 'Audiopoint',   fn: addAudiopointInFront },
     { ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>',
       label: 'Portal',       fn: openPortalCreateModal, color: '#4fc3f7' },
+    { ico: SVG_QUIZ,     label: 'Quiz',         fn: addQuizPointInFront, color: '#ff8fa3' },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
   ];
   for (const it of items) {
@@ -15408,7 +15518,7 @@ function rebuildModelsList() {
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
   // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
-  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quests.length + sceneMenu.items.length;
+  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quizPoints.length + quests.length + sceneMenu.items.length;
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
   // Feature ad ALBERO: le CARTELLE create dal ＋ di questa sezione + le feature trascinabili dentro
   {
@@ -15419,6 +15529,7 @@ function rebuildModelsList() {
     for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
     for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); sfEntries.push({ key: 'sf:ip:' + ip.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } }) }); }
     for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
+    for (const qp of quizPoints) { const nm = qp.q.title || `Quiz ${qp.q.id}`; sfEntries.push({ key: 'sf:qz:' + qp.q.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#ff8fa3', obj: qp.group, onSelect: () => selectGeneric(qp.group, nm), onDelete: () => removeQuizPoint(qp), onRename: nv => { qp.q.title = nv; qp.group.userData.gizmoName = nv; saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); scheduleExtras(); } }) }); }
     emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
   }
   for (const q of quests) after(buildQuestRow(q));
