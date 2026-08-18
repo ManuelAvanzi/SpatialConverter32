@@ -1924,6 +1924,16 @@
     <button class="preset-btn" id="smc-test" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;padding:7px 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Prova</span></button>
     <div class="sf-hint" id="smc-hint" style="margin-top:8px"></div>
   </div>
+  <!-- Componente Quiz — marker "?" che al clic apre domande a risposta multipla -->
+  <div id="quiz-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M8.6 12.9 7 22l5-3 5 3-1.6-9.1"/></svg>Quiz</div>
+    <div class="set-row" style="cursor:default;margin-top:2px"><span style="flex:1">Titolo</span></div>
+    <input type="text" id="qzc-title" maxlength="80" placeholder="es. Verifica: la sicurezza in cucina" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-family:inherit;font-size:.82rem;margin:2px 0 8px">
+    <div id="qzc-list"></div>
+    <button class="ce-prop" id="qzc-addq" style="width:100%;margin-bottom:7px">＋ Aggiungi domanda</button>
+    <div class="sf-hint">In play il marker &#8220;?&#8221; apre il quiz: risposta giusta → si avanza, sbagliata → riprova. Le risposte vuote non compaiono. Salvato col progetto.</div>
+    <button class="ce-prop" id="qzc-del" style="width:100%;color:#ffb0a8">Elimina quiz</button>
+  </div>
   <!-- Componente Infopoint — marker che mostra una scheda (titolo/testo/foto) avvicinandosi -->
   <div id="infopoint-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Infopoint</div>
@@ -3204,7 +3214,7 @@ function addTeleportRow(tp) {
 
 // Palette Spatial Features (draggabile)
 // Colore d'accento per feature (bordo del chip di drag, coerente con le icone dell'outliner)
-const SF_COLORS = { teleport: '#b48bff', interactable: '#ffb74d', trigger: '#ffe24a', infopoint: '#8ab8ff', audiopoint: '#7fd4a0', menu: '#7fd4a8', portal: '#4fc3f7' };
+const SF_COLORS = { teleport: '#b48bff', interactable: '#ffb74d', trigger: '#ffe24a', infopoint: '#8ab8ff', audiopoint: '#7fd4a0', menu: '#7fd4a8', portal: '#4fc3f7', quiz: '#ff8fa3' };
 // Immagine di drag personalizzata: chip icona+nome (il default del browser è uno screenshot ritagliato della card)
 function _setFeatureDragImage(e, card) {
   try {
@@ -3237,6 +3247,7 @@ function buildSpatialPalette() {
     + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
     + featureCardHTML('audiopoint',   '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>', 'Audiopoint', 'Audio da file o registrato: parte al passaggio o al clic')
     + featureCardHTML('portal',       '<svg viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>', 'Portal', 'Bolla col link: avvicinati e clicca → si apre la pagina')
+    + featureCardHTML('quiz',         '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8fa3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="8" r="6"/><path d="M8.6 12.9 7 22l5-3 5 3-1.6-9.1"/></svg>', 'Quiz', 'Marker con domande a risposta multipla: clic → quiz')
     + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare')
     + featureCardHTML('menu',         '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a8" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', 'Menu di scena', 'Pannello a schermo: pulsanti che inquadrano o teletrasportano');
 
@@ -3259,6 +3270,7 @@ function buildSpatialPalette() {
       else if (kind === 'infopoint') addInfopointInFront();
       else if (kind === 'audiopoint') addAudiopointInFront();
       else if (kind === 'quest') addQuestFromEditor();
+      else if (kind === 'quiz') addQuizPointInFront();
       else if (kind === 'menu') addSceneMenuButton('view');   // ＋ = pulsante Camera con la vista attuale
       else if (kind === 'portal') openPortalCreateModal();    // il modale chiede link/nome/colore
       else addInteractableInFront();
@@ -3293,7 +3305,7 @@ function screenToScenePoint(clientX, clientY) {
 
 function onCanvasDrop(e) {
   const kind = _draggingFeature;
-  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint' && kind !== 'audiopoint' && kind !== 'menu' && kind !== 'portal') return;
+  if (kind !== 'teleport' && kind !== 'entrance' && kind !== 'interactable' && kind !== 'trigger' && kind !== 'infopoint' && kind !== 'audiopoint' && kind !== 'menu' && kind !== 'portal' && kind !== 'quiz') return;
   e.preventDefault();
   const pt = screenToScenePoint(e.clientX, e.clientY);
   _draggingFeature = null;
@@ -3311,6 +3323,13 @@ function onCanvasDrop(e) {
     switchMenuTab('spatial');
     selectGeneric(ip.group, 'Infopoint ' + ip.id);
     showNotification('Infopoint creato: scrivi titolo e testo nell\'Inspector');
+    return;
+  }
+  if (kind === 'quiz') {
+    const qp = addQuizPoint([pt.x, pt.y, pt.z], null, true);
+    switchMenuTab('spatial');
+    selectGeneric(qp.group, 'Quiz ' + qp.q.id);
+    showNotification('Quiz creato: scrivi domanda e risposte nell\'Inspector');
     return;
   }
   if (kind === 'audiopoint') {
@@ -4117,6 +4136,166 @@ function addInfopointInFront() {
   selectGeneric(ip.group, 'Infopoint ' + ip.id);   // pannello subito aperto per scrivere titolo/testo
   showNotification('Infopoint creato: scrivi titolo e testo nell\'Inspector');
 }
+// ─── Quiz-point: marker nella scena che al clic apre un quiz a risposta multipla ───
+// Il quiz vive in uiQuizzes (salvato in sceneConfig.quizzes, formato già usato dai
+// progetti Unity e dall'overlay #uiquiz-panel): il quiz-point è un quiz con `pos`.
+const quizPoints = [];   // { q (voce di uiQuizzes), group }
+function createQuizVisual() {
+  const group = new THREE.Group();
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff8fa3'; ctx.fill();
+  ctx.lineWidth = 7; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 74px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('?', 64, 70);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+  sp.scale.set(0.55, 0.55, 1);
+  sp.position.y = 1.6;
+  sp.renderOrder = 940;
+  group.add(sp);
+  group.userData.marker = sp;
+  return group;
+}
+function addQuizPoint(posArr, q, save) {
+  if (!q) {
+    const nid = uiQuizzes.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1;
+    q = { id: nid, title: 'Quiz ' + nid, questions: [{ text: '', answers: [
+      { label: '', correct: true }, { label: '', correct: false }, { label: '', correct: false }, { label: '', correct: false }] }],
+      pos: [posArr[0], posArr[1] || 0, posArr[2]] };
+    uiQuizzes.push(q);
+  }
+  const group = createQuizVisual();
+  group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
+  group.userData.gizmoName = 'Quiz ' + q.id;
+  scene.add(group);
+  const qp = { q, group };
+  quizPoints.push(qp);
+  if (save) { saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); }
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  return qp;
+}
+function addQuizPointInFront() {
+  // nasce all'origine come gli infopoint: si sistema col gizmo (in vista aerea "davanti a me" finiva a caso)
+  const qp = addQuizPoint([0, 0, 0], null, true);
+  switchMenuTab('spatial');
+  selectGeneric(qp.group, 'Quiz ' + qp.q.id);
+  showNotification('Quiz creato: scrivi domanda e risposte nell\'Inspector');
+}
+function removeQuizPoint(qp) {
+  if (gizmoTarget === qp.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  const idx = quizPoints.indexOf(qp); if (idx !== -1) quizPoints.splice(idx, 1);
+  const qi = uiQuizzes.indexOf(qp.q); if (qi !== -1) uiQuizzes.splice(qi, 1);
+  scene.remove(qp.group);
+  saveUiQuizzes(); if (typeof markDirty === 'function') markDirty();
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  showNotification('🗑 Quiz ' + qp.q.id + ' rimosso — Ctrl+Z per annullare');
+  undoStack.push(() => {
+    scene.add(qp.group);
+    if (quizPoints.indexOf(qp) === -1) quizPoints.push(qp);
+    if (uiQuizzes.indexOf(qp.q) === -1) uiQuizzes.push(qp.q);
+    saveUiQuizzes();
+    showNotification('↩️ Quiz ' + qp.q.id + ' ripristinato');
+    return true;
+  });
+  if (undoStack.length > 60) undoStack.shift();
+}
+function syncQuizPointPositions() {
+  for (const qp of quizPoints) {
+    const p = qp.group.position;
+    qp.q.pos = [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)];
+  }
+}
+// I marker per i quiz posizionati (q.pos) — chiamata dopo loadUiQuizzes()
+function buildQuizPoints() {
+  for (const qp of quizPoints) scene.remove(qp.group);
+  quizPoints.length = 0;
+  for (const q of uiQuizzes) if (Array.isArray(q.pos)) addQuizPoint(q.pos, q, false);
+}
+// Clic sul marker "?" in play → apre il quiz (overlay esistente)
+function pickQuizPoint(clientX, clientY) {
+  const targets = quizPoints.filter(p => p.group.visible).map(p => p.group.userData.marker).filter(Boolean);
+  if (!targets.length) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  _qNdc.x = ((clientX - r.left) / r.width) * 2 - 1;
+  _qNdc.y = -((clientY - r.top) / r.height) * 2 + 1;
+  _qRay.setFromCamera(_qNdc, viewCam());
+  const hits = _qRay.intersectObjects(targets, false);
+  if (!hits.length) return null;
+  return quizPoints.find(p => p.group.userData.marker === hits[0].object) || null;
+}
+function openQuizPoint(qp) {
+  const q = qp.q;
+  const ready = (q.questions || []).some(d => (d.text || '').trim() && (d.answers || []).some(a => (a.label || '').trim()));
+  if (!ready) { showNotification('📝 Quiz non ancora compilato'); return; }
+  openQuiz(q.id);
+}
+// ── Pannello Inspector del quiz: titolo + domande con risposte e "giusta" ──
+let _selQuizPoint = null, _qzBound = false;
+function _qzSave() { saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); }
+function renderQzcList(q) {
+  const box = document.getElementById('qzc-list'); if (!box) return;
+  box.innerHTML = '';
+  const inSt = 'width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:7px;color:#e8edf5;padding:5px 8px;font-family:inherit;font-size:.8rem';
+  q.questions.forEach((d, qi) => {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:8px;margin-bottom:8px';
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;color:#9fb2cc;font-size:.74rem;font-weight:700';
+    head.textContent = 'Domanda ' + (qi + 1);
+    if (q.questions.length > 1) {
+      const del = document.createElement('button');
+      del.className = 'set-link-btn'; del.textContent = 'rimuovi';
+      del.addEventListener('click', () => { q.questions.splice(qi, 1); _qzSave(); renderQzcList(q); });
+      head.appendChild(del);
+    }
+    wrap.appendChild(head);
+    const ta = document.createElement('textarea');
+    ta.rows = 2; ta.placeholder = 'Testo della domanda';
+    ta.style.cssText = inSt + ';resize:vertical;margin-bottom:6px';
+    ta.value = d.text || '';
+    ta.addEventListener('input', () => { d.text = ta.value; _qzSave(); });
+    wrap.appendChild(ta);
+    while (d.answers.length < 4) d.answers.push({ label: '', correct: false });
+    d.answers.slice(0, 4).forEach((a, ai) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:4px';
+      const rb = document.createElement('input');
+      rb.type = 'radio'; rb.name = 'qzc-cor-' + qi; rb.checked = !!a.correct;
+      rb.title = 'Risposta giusta';
+      rb.addEventListener('change', () => { d.answers.forEach((x, i) => x.correct = i === ai); _qzSave(); });
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.placeholder = 'Risposta ' + 'ABCD'[ai] + (ai === 0 ? ' (spunta la giusta)' : '');
+      inp.style.cssText = inSt;
+      inp.value = a.label || '';
+      inp.addEventListener('input', () => { a.label = inp.value; _qzSave(); });
+      row.appendChild(rb); row.appendChild(inp);
+      wrap.appendChild(row);
+    });
+    box.appendChild(wrap);
+  });
+}
+function syncQuizUI(qp) {
+  const q = qp.q;
+  if (!_qzBound) {
+    _qzBound = true;
+    const t = document.getElementById('qzc-title');
+    if (t) t.addEventListener('input', () => { if (_selQuizPoint) { _selQuizPoint.q.title = t.value; _qzSave(); } });
+    const add = document.getElementById('qzc-addq');
+    if (add) add.addEventListener('click', () => {
+      if (!_selQuizPoint) return;
+      _selQuizPoint.q.questions.push({ text: '', answers: [
+        { label: '', correct: true }, { label: '', correct: false }, { label: '', correct: false }, { label: '', correct: false }] });
+      _qzSave(); renderQzcList(_selQuizPoint.q);
+    });
+    const del = document.getElementById('qzc-del');
+    if (del) del.addEventListener('click', () => { if (_selQuizPoint) removeQuizPoint(_selQuizPoint); });
+  }
+  const t = document.getElementById('qzc-title'); if (t && t !== document.activeElement) t.value = q.title || '';
+  if (!document.activeElement || !document.getElementById('qzc-list').contains(document.activeElement)) renderQzcList(q);
+}
+
 // In play la scheda si accende entro il raggio; in editor è sempre visibile (per comporla).
 function checkInfopoints() {
   if (!infopoints.length) return;
@@ -6179,6 +6358,7 @@ function playClick() {
 const uiQuizzes = [];        // {id, level, title, questions:[{text, answers:[{label,correct}]}], onComplete}
 let levelSpawns = {};        // key → [x,y,z] (coordinate viewer)
 function saveUiQuizzes() {
+  if (typeof syncQuizPointPositions === 'function') syncQuizPointPositions();   // pos fresche dei quiz-point
   localStorage.setItem('sc32-quizzes' + _KP, JSON.stringify(uiQuizzes));
   localStorage.setItem('sc32-levelspawns' + _KP, JSON.stringify(levelSpawns));
 }
@@ -6261,7 +6441,7 @@ function renderQuizQuestion() {
   syncQuizFeed();
   const box = document.getElementById('uq-answers');
   box.innerHTML = '';
-  for (const a of d.answers) {
+  for (const a of d.answers.filter(a => (a.label || '').trim())) {   // gli slot vuoti del pannello editor non compaiono
     const b = document.createElement('button');
     b.className = 'uq-btn'; b.textContent = (a.label || '?').toUpperCase();
     b.addEventListener('click', () => answerUiQuiz(a));
@@ -7983,6 +8163,17 @@ function interactUserObject(o, hit, fromVR) {
     else closeUoWiki(o);
     return true;
   }
+  if (kind === 'wikitrack' && hit.uv) {   // click sul binario: salta a quella posizione
+    const se = wikiScrollEl(o);
+    if (se) se.scrollTo(0, (1 - hit.uv.y) * Math.max(0, se.scrollHeight - se.clientHeight));
+    return true;
+  }
+  if (kind === 'wikithumb') return true;   // il trascinamento parte dal pointerdown globale
+  if (kind === 'wikiup' || kind === 'wikidown') {
+    const se = wikiScrollEl(o);
+    if (se) se.scrollBy(0, (kind === 'wikiup' ? -0.75 : 0.75) * se.clientHeight);
+    return true;
+  }
   if (o.type === 'portal') {
     if (fromVR) { openUoGoVr(o); return true; }
     if (!inPlay()) return false;
@@ -8059,25 +8250,162 @@ function stopUoYoutube(o) {
   if (o._yt.screen) o._yt.screen.material.color = new THREE.Color(0xffffff);
   o._yt = null;
 }
-// ── Wikipedia NELLA scena: pagina vera in un iframe CSS3D allineato al pannello.
-// A differenza di YouTube l'iframe riceve il mouse (pointer-events:auto): la pagina
-// si scorre e i link interni si navigano restando nell'ambiente. Barra 3D sotto:
-// "Apri su Wikipedia" (scheda nuova) · chiudi.
+// ── Wikipedia NELLA scena: la pagina viene scaricata dall'API REST di Wikipedia
+// (mobile-html, CORS aperto) e iniettata in un iframe srcdoc SAME-ORIGIN: così lo
+// scroll è nostro — scrollbar 3D di fianco (binario cliccabile + maniglia
+// trascinabile + frecce), rotella ovunque sul pannello, link interni che navigano
+// tra le voci restando nella finestra. Barra 3D sotto: schermo intero · scheda · ✕.
 const _uoWikiActive = [];
+let _wikiDrag = null;          // drag della maniglia in corso: { o }
+const WIKI_PANEL_H = 2.0;      // altezza del pannello (PlaneGeometry di buildUoWiki)
+function _wikiLangSlug(url) {
+  const m = String(url || '').match(/^https?:\/\/([a-z-]+?)(?:\.m)?\.wikipedia\.org\/wiki\/([^?#]+)/i);
+  return m ? { lang: m[1].toLowerCase(), slug: m[2] } : null;
+}
+async function wikiFetchHtml(lang, slug) {
+  const r = await fetch('https://' + lang + '.wikipedia.org/api/rest_v1/page/mobile-html/' + slug);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+  doc.querySelectorAll('script, base').forEach(n => n.remove());
+  // URL protocol-relative (//meta.wikimedia.org/…): in srcdoc non hanno protocollo → https
+  doc.querySelectorAll('link[href], img[src], source[srcset]').forEach(n => {
+    for (const a of ['href', 'src']) { const v = n.getAttribute(a); if (v && v.startsWith('//')) n.setAttribute(a, 'https:' + v); }
+    const ss = n.getAttribute('srcset'); if (ss) n.setAttribute('srcset', ss.replace(/(^|,\s*)\/\//g, '$1https://'));
+  });
+  // immagini lazy del formato mobile: senza gli script i placeholder restano vuoti → <img> vere
+  doc.querySelectorAll('span.pcs-lazy-load-placeholder').forEach(sp => {
+    let src = sp.getAttribute('data-src') || ''; if (src.startsWith('//')) src = 'https:' + src;
+    if (!src) { sp.remove(); return; }
+    const img = doc.createElement('img');
+    img.src = src; img.style.maxWidth = '100%'; img.style.height = 'auto';
+    sp.replaceWith(img);
+  });
+  // il formato mobile nasce con le sezioni collassate (le apre il JS di Wikipedia,
+  // che qui è disattivato): apriamo tutto già nell'HTML
+  doc.querySelectorAll('section[data-mw-section-id]').forEach(s => { s.style.display = ''; s.classList.remove('pcs-section-hidden'); });
+  doc.querySelectorAll('.pcs-section-hidden').forEach(s => s.classList.remove('pcs-section-hidden'));
+  doc.querySelectorAll('.pcs-collapse-table-content').forEach(s => { s.style.display = ''; });
+  const st = doc.createElement('style');
+  st.textContent = 'body{margin:10px 14px;overscroll-behavior:contain} a{color:#2f6ad9} section[data-mw-section-id]{display:block !important}';
+  (doc.head || doc.documentElement).appendChild(st);
+  return '<!DOCTYPE html>' + doc.documentElement.outerHTML;
+}
+function wikiScrollEl(o) {
+  try { return o._wiki && o._wiki.iframe.contentDocument && o._wiki.iframe.contentDocument.scrollingElement; } catch { return null; }
+}
+// Carica (o cambia) voce nella finestra: srcdoc + intercettazione dei link interni
+async function wikiNavigate(o, lang, slug) {
+  const w = o._wiki; if (!w) return;
+  w.iframe.srcdoc = '<div style="font:15px Segoe UI,sans-serif;color:#5a6b82;padding:28px;text-align:center">Caricamento della voce…</div>';
+  try {
+    const html = await wikiFetchHtml(lang, slug);
+    if (!o._wiki || o._wiki !== w) return;   // finestra chiusa nel frattempo
+    w.iframe.srcdoc = html;
+    o.extra.url = 'https://' + lang + '.m.wikipedia.org/wiki/' + slug;   // per "Apri su Wikipedia"/overlay
+    w.iframe.onload = () => {
+      try {
+        w.iframe.contentDocument.addEventListener('click', e => {
+          const a = e.target && e.target.closest ? e.target.closest('a') : null;
+          if (!a) return;
+          const href = a.getAttribute('href') || '';
+          if (href.startsWith('#')) return;              // note e ancore: scroll nativo nella pagina
+          e.preventDefault();
+          let m = href.match(/^\.\/(.+)$/) || href.match(/^\/wiki\/([^?#]+)/);
+          if (m) { wikiNavigate(o, lang, m[1]); return; }
+          const ws = _wikiLangSlug(href);
+          if (ws) { wikiNavigate(o, ws.lang, ws.slug); return; }
+          showNotification('🌐 Link esterno: usa "Apri su Wikipedia" nella barra');
+        });
+      } catch {}
+    };
+  } catch (e) {
+    if (o._wiki === w) w.iframe.srcdoc = '<div style="font:15px Segoe UI,sans-serif;color:#5a6b82;padding:28px;text-align:center">Voce non raggiungibile.<br>Usa "Apri su Wikipedia" nella barra qui sotto.</div>';
+  }
+}
 function startUoWiki(o) {
   ensureCss3d();
   const screen = o.group.children.find(m => m.userData.uoHit === 'wiki');
   if (!screen || o._wiki || !(o.extra && o.extra.url)) return;
+  const ws = _wikiLangSlug(o.extra.url); if (!ws) return;
   const W = 640, H = 800;
   const iframe = document.createElement('iframe');
   iframe.width = W; iframe.height = H;
   iframe.style.cssText = 'border:0;border-radius:10px;pointer-events:auto;background:#fff;';
-  // sandbox SENZA allow-top-navigation: la pagina incorporata non può portare via la scena
-  iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-  iframe.src = o.extra.url;
+  // srcdoc + allow-same-origin (niente script): contenuto statico, scroll comandabile da fuori
+  iframe.setAttribute('sandbox', 'allow-same-origin');
   const obj = new CSS3DObject(iframe);
   _cssScene.add(obj);
   o._wiki = { iframe, obj, screen, pxScale: 1.6 / W };
+  wikiNavigate(o, ws.lang, ws.slug);
+  // ── Scrollbar 3D a destra del pannello: binario + maniglia + frecce ──
+  const mkTexPlane = (w, h, draw) => {
+    const cv = document.createElement('canvas'); cv.width = 96; cv.height = 96;
+    draw(cv.getContext('2d'));
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.DoubleSide }));
+  };
+  const sx = screen.position.x + 0.92;
+  const track = new THREE.Mesh(new THREE.PlaneGeometry(0.11, WIKI_PANEL_H - 0.34),
+    new THREE.MeshBasicMaterial({ color: 0x10141c, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  track.position.set(sx, screen.position.y, screen.position.z);
+  track.userData.uoHit = 'wikitrack';
+  const thumb = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 1),
+    new THREE.MeshBasicMaterial({ color: 0xf0f3f8, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
+  thumb.position.set(sx, screen.position.y, screen.position.z + 0.004);
+  thumb.scale.y = 0.25;
+  thumb.userData.uoHit = 'wikithumb';
+  const arrow = dir => mkTexPlane(0.13, 0.13, ctx => {
+    ctx.fillStyle = 'rgba(12,16,24,0.85)'; _roundRect(ctx, 0, 0, 96, 96, 22); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath();
+    if (dir < 0) { ctx.moveTo(48, 26); ctx.lineTo(22, 62); ctx.lineTo(74, 62); }
+    else { ctx.moveTo(48, 70); ctx.lineTo(22, 34); ctx.lineTo(74, 34); }
+    ctx.closePath(); ctx.fill();
+  });
+  const up = arrow(-1), down = arrow(+1);
+  up.position.set(sx, screen.position.y + WIKI_PANEL_H / 2 - 0.07, screen.position.z);
+  down.position.set(sx, screen.position.y - WIKI_PANEL_H / 2 + 0.07, screen.position.z);
+  up.userData.uoHit = 'wikiup'; down.userData.uoHit = 'wikidown';
+  o._wikiScroll = { track, thumb, up, down };
+  for (const m of [track, thumb, up, down]) { o.group.add(m); o.meshes.push(m); }
+  // ── Rotella e trascinamento della maniglia: listener globali (una volta sola) ──
+  if (!window._wikiGlobalBound) {
+    window._wikiGlobalBound = true;
+    renderer.domElement.addEventListener('wheel', e => {
+      if (!_uoWikiActive.length) return;
+      const p = pickUserObject(e.clientX, e.clientY);
+      if (!p || !p.o._wiki) return;
+      const k = p.hit.object.userData.uoHit;
+      if (k === 'wiki' || k === 'wikitrack' || k === 'wikithumb') {
+        const se = wikiScrollEl(p.o); if (se) { se.scrollBy(0, e.deltaY); e.preventDefault(); }
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (!_wikiDrag) return;
+      const o2 = _wikiDrag.o, se = wikiScrollEl(o2); const sc = o2._wikiScroll;
+      if (!se || !sc) { _wikiDrag = null; return; }
+      // proiezione del puntatore sul piano del binario → frazione lungo l'altezza
+      const r = renderer.domElement.getBoundingClientRect();
+      _qNdc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      _qNdc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      _qRay.setFromCamera(_qNdc, viewCam());
+      const n = new THREE.Vector3(0, 0, 1).applyQuaternion(sc.track.getWorldQuaternion(new THREE.Quaternion()));
+      const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, sc.track.getWorldPosition(new THREE.Vector3()));
+      const hitP = new THREE.Vector3();
+      if (!_qRay.ray.intersectPlane(pl, hitP)) return;
+      const local = sc.track.worldToLocal(hitP.clone());
+      const trackH = sc.track.geometry.parameters.height;
+      const f = Math.min(1, Math.max(0, 0.5 - local.y / trackH));   // 0 in alto, 1 in basso
+      se.scrollTo(0, f * Math.max(0, se.scrollHeight - se.clientHeight));
+    });
+    const endDrag = () => { _wikiDrag = null; };
+    renderer.domElement.addEventListener('pointerup', endDrag);
+    renderer.domElement.addEventListener('pointerleave', endDrag);
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (!_uoWikiActive.length) return;
+      const p = pickUserObject(e.clientX, e.clientY);
+      if (p && p.o._wiki && (p.hit.object.userData.uoHit === 'wikithumb' || p.hit.object.userData.uoHit === 'wikitrack')) _wikiDrag = { o: p.o };
+    });
+  }
   const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 134;
   o._wikiCanvas = cc;
   const ctex = new THREE.CanvasTexture(cc); ctex.colorSpace = THREE.SRGBColorSpace;
@@ -8099,6 +8427,11 @@ function closeUoWiki(o) {
   _cssScene.remove(o._wiki.obj); o._wiki.iframe.remove();
   const i = _uoWikiActive.indexOf(o); if (i !== -1) _uoWikiActive.splice(i, 1);
   if (o._wikiBar) { o.group.remove(o._wikiBar); const mi = o.meshes.indexOf(o._wikiBar); if (mi !== -1) o.meshes.splice(mi, 1); o._wikiBar = null; }
+  if (o._wikiScroll) {
+    for (const m of Object.values(o._wikiScroll)) { o.group.remove(m); const mi = o.meshes.indexOf(m); if (mi !== -1) o.meshes.splice(mi, 1); }
+    o._wikiScroll = null;
+  }
+  if (_wikiDrag && _wikiDrag.o === o) _wikiDrag = null;
   o._wiki = null;
 }
 function drawUoWikiCtrl(o) {
@@ -8208,6 +8541,18 @@ function animateUserObjects(t) {
       o._wiki.obj.quaternion.copy(_uoTmpQ);
       const s = o._wiki.pxScale;
       o._wiki.obj.scale.set(s * _uoTmpS.x, s * _uoTmpS.y, s);
+      // maniglia della scrollbar 3D: dimensione e posizione dallo scroll reale della pagina
+      const sc = o._wikiScroll, se = sc && wikiScrollEl(o);
+      if (sc && se && se.scrollHeight > 0) {
+        const trackH = sc.track.geometry.parameters.height;
+        const frac = Math.min(1, se.clientHeight / se.scrollHeight);
+        const thumbH = Math.max(0.16, trackH * frac);
+        const denom = Math.max(1, se.scrollHeight - se.clientHeight);
+        const f = Math.min(1, Math.max(0, se.scrollTop / denom));
+        sc.thumb.scale.y = thumbH;
+        sc.thumb.position.y = sc.track.position.y + trackH / 2 - thumbH / 2 - f * (trackH - thumbH);
+        sc.thumb.visible = sc.track.visible = frac < 1;   // pagina corta: niente scrollbar
+      }
     }
   }
   if (_cssRenderer && (_uoYtActive.length || _uoWikiActive.length)) _cssRenderer.render(_cssScene, viewCam());
@@ -9069,6 +9414,9 @@ async function init() {
       // Infopoint: clic sulla lente (o sulla "i") entro il raggio → scheda a schermo intero
       const ipl = pickInfopointLens(e.clientX, e.clientY);
       if (ipl) { openInfopointOverlay(ipl); isDragging = false; return; }
+      // Quiz-point: clic sul marker "?" → quiz a risposta multipla
+      const qzp = pickQuizPoint(e.clientX, e.clientY);
+      if (qzp) { openQuizPoint(qzp); isDragging = false; return; }
       // Infopoint del ＋ con la lente: stesso overlay a schermo intero
       const nl = pickNoteLens(e.clientX, e.clientY);
       if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); isDragging = false; return; }
@@ -9144,10 +9492,12 @@ async function init() {
       // tap pulito: lente infopoint, poi oggetti utente (PDF/video/portal), poi interact
       const t = e.changedTouches[0];
       const ipl = inPlay() ? pickInfopointLens(t.clientX, t.clientY) : null;
-      const nl = (!ipl && inPlay()) ? pickNoteLens(t.clientX, t.clientY) : null;
-      const apm = (!ipl && !nl && inPlay()) ? pickAudiopointMarker(t.clientX, t.clientY) : null;
-      const up = (ipl || nl || apm) ? null : pickUserObject(t.clientX, t.clientY);
+      const qzp = (!ipl && inPlay()) ? pickQuizPoint(t.clientX, t.clientY) : null;
+      const nl = (!ipl && !qzp && inPlay()) ? pickNoteLens(t.clientX, t.clientY) : null;
+      const apm = (!ipl && !qzp && !nl && inPlay()) ? pickAudiopointMarker(t.clientX, t.clientY) : null;
+      const up = (ipl || qzp || nl || apm) ? null : pickUserObject(t.clientX, t.clientY);
       if (ipl) { openInfopointOverlay(ipl); }
+      else if (qzp) { openQuizPoint(qzp); }
       else if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); }
       else if (apm) { toggleAudiopointAudio(apm); }
       else if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
@@ -10554,6 +10904,7 @@ async function loadScene() {
   loadQuests();
   loadActionZones();
   loadUiQuizzes();
+  buildQuizPoints();   // marker "?" per i quiz con posizione nella scena
   deriveLevels();
 
   // Applica l'illuminazione salvata (dopo che il pannello Luce esiste)
@@ -11424,6 +11775,13 @@ function refreshInspectorProps() {
     _selInfopoint = gizmoTarget ? (infopoints.find(i => i.group === gizmoTarget) || null) : null;
     ipComp.style.display = _selInfopoint ? 'block' : 'none';
     if (_selInfopoint) syncInfopointUI(_selInfopoint);
+  }
+  // Pannello "Quiz": visibile quando è selezionato un quiz-point
+  const qzComp = document.getElementById('quiz-comp');
+  if (qzComp) {
+    _selQuizPoint = gizmoTarget ? (quizPoints.find(p => p.group === gizmoTarget) || null) : null;
+    qzComp.style.display = _selQuizPoint ? 'block' : 'none';
+    if (_selQuizPoint) syncQuizUI(_selQuizPoint);
   }
   // Pannello "Audiopoint": visibile quando è selezionato un audiopoint
   const apComp = document.getElementById('audiopoint-comp');
@@ -13375,7 +13733,7 @@ function buildSceneConfigObject() {
     quests:        questDefArray(),
     taskTriggers:  questTriggerDefArray(),
     actionZones:   actionZoneDefArray(),
-    quizzes:       uiQuizzes,
+    quizzes:       (syncQuizPointPositions(), uiQuizzes),
     levelSpawns:   levelSpawns,
     infopoints:    loadSavedInfopoints(),   // schede informative (marker + titolo/testo/foto)
     audiopoints:   loadSavedAudiopoints(),  // punti audio (al passaggio o al clic, volume/loop)
