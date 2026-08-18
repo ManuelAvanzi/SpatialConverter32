@@ -521,9 +521,9 @@
       background: linear-gradient(180deg, rgba(18,24,34,.92), rgba(12,16,24,.92)); backdrop-filter: blur(12px);
       border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 12px 14px;
       box-shadow: 0 12px 38px rgba(0,0,0,.5); transition: width .18s ease, bottom .18s ease; }
-    #quiz-checklist .quest-eyebrow { color: #ff9fb0; }
-    #quiz-checklist .quest-count { font-size: .78rem; color: #ffb3c1; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-      background: rgba(255,143,163,.14); border: 1px solid rgba(255,143,163,.32); white-space: nowrap; }
+    #quiz-checklist .quest-eyebrow { color: #6fb5ff; }
+    #quiz-checklist .quest-count { font-size: .78rem; color: #8ec6ff; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(74,158,255,.14); border: 1px solid rgba(74,158,255,.32); white-space: nowrap; }
     #quiz-checklist .quest-count.done { color: #8effb4; background: rgba(74,255,138,.16); border-color: rgba(74,255,138,.35); }
     #quiz-checklist.collapsed { width: max-content; max-width: 250px; }
     #quiz-checklist.collapsed .quest-body { display: none; }
@@ -3229,7 +3229,7 @@ function addTeleportRow(tp) {
 
 // Palette Spatial Features (draggabile)
 // Colore d'accento per feature (bordo del chip di drag, coerente con le icone dell'outliner)
-const SF_COLORS = { teleport: '#b48bff', interactable: '#ffb74d', trigger: '#ffe24a', infopoint: '#8ab8ff', audiopoint: '#7fd4a0', menu: '#7fd4a8', portal: '#4fc3f7', quiz: '#ff8fa3' };
+const SF_COLORS = { teleport: '#b48bff', interactable: '#ffb74d', trigger: '#ffe24a', infopoint: '#8ab8ff', audiopoint: '#7fd4a0', menu: '#7fd4a8', portal: '#4fc3f7', quiz: '#4a9eff' };
 // Immagine di drag personalizzata: chip icona+nome (il default del browser è uno screenshot ritagliato della card)
 function _setFeatureDragImage(e, card) {
   try {
@@ -3262,7 +3262,7 @@ function buildSpatialPalette() {
     + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
     + featureCardHTML('audiopoint',   '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>', 'Audiopoint', 'Audio da file o registrato: parte al passaggio o al clic')
     + featureCardHTML('portal',       '<svg viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>', 'Portal', 'Bolla col link: avvicinati e clicca → si apre la pagina')
-    + featureCardHTML('quiz',         '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8fa3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>', 'Quiz conoscenze', 'Domande a risposta multipla, ognuna un marker nella scena')
+    + featureCardHTML('quiz',         '<svg viewBox="0 0 24 24" fill="none" stroke="#4a9eff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>', 'Quiz conoscenze', 'Domande a risposta multipla, ognuna un marker nella scena')
     + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare')
     + featureCardHTML('menu',         '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a8" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', 'Menu di scena', 'Pannello a schermo: pulsanti che inquadrano o teletrasportano');
 
@@ -4159,28 +4159,34 @@ function addInfopointInFront() {
 const quizPoints = [];   // { q (quiz), d (domanda), group } — un marker per DOMANDA
 const _QZ_CAP_TOP = new Path2D('M22 10 12 5 2 10l10 5 10-5z');
 const _QZ_CAP_BODY = new Path2D('M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5');
+// Stesso linguaggio della lente degli infopoint: dischetto scuro, alone luminoso,
+// anello chiaro e icona bianca spessa. BLU = domanda da fare, VERDE = risolta.
 function _drawQuizMarkerFace(c, done) {
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 128, 128);
-  ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2);
-  ctx.fillStyle = done ? '#35c56f' : '#ff8fa3'; ctx.fill();
-  ctx.lineWidth = 7; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  // cappello da studente sempre presente: stesso path dell'icona SVG, scalato sul canvas
-  ctx.save();
-  ctx.translate(64, 62); ctx.scale(3.1, 3.1); ctx.translate(-12, -12);
-  ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#ffffff';
-  ctx.stroke(_QZ_CAP_TOP); ctx.stroke(_QZ_CAP_BODY);
-  ctx.restore();
-  if (done) {   // risolta: badge con la spunta in basso a destra, il cappello resta
-    ctx.beginPath(); ctx.arc(94, 94, 24, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff'; ctx.fill();
-    ctx.lineWidth = 7; ctx.strokeStyle = '#35c56f'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(83, 95); ctx.lineTo(91, 103); ctx.lineTo(106, 85); ctx.stroke();
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+  g.beginPath(); g.arc(128, 128, 100, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(10,14,24,.85)'; g.fill();
+  g.save();
+  g.shadowColor = done ? '#4aff8a' : '#4a9eff'; g.shadowBlur = 26;
+  g.strokeStyle = done ? '#9fe8b6' : '#bdd7ff'; g.lineWidth = 12; g.stroke(); g.stroke();
+  g.restore();
+  // cappello da studente bianco (stesso path dell'icona SVG, scalato)
+  g.save();
+  g.translate(128, 122); g.scale(6.4, 6.4); g.translate(-12, -12);
+  g.lineWidth = 2.1; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#ffffff';
+  g.stroke(_QZ_CAP_TOP); g.stroke(_QZ_CAP_BODY);
+  g.restore();
+  if (done) {   // badge con la spunta in basso a destra: risolta, il cappello resta
+    g.beginPath(); g.arc(186, 186, 44, 0, Math.PI * 2);
+    g.fillStyle = '#35c56f'; g.fill();
+    g.lineWidth = 10; g.strokeStyle = 'rgba(10,14,24,.9)'; g.stroke();
+    g.lineWidth = 14; g.strokeStyle = '#ffffff'; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(165, 187); g.lineTo(180, 202); g.lineTo(208, 169); g.stroke();
   }
 }
 function createQuizVisual(done) {
   const group = new THREE.Group();
-  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
   _drawQuizMarkerFace(c, !!done);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
@@ -4191,12 +4197,15 @@ function createQuizVisual(done) {
   group.userData.marker = sp;
   group.userData.markerCanvas = c;
   group.userData.markerTex = tex;
+  group.userData.bornT = performance.now();   // pop d'ingresso (vedi animateUserObjects)
   return group;
 }
 function refreshQuizMarker(qp) {
   const u = qp.group.userData;
   if (!u.markerCanvas) return;
-  _drawQuizMarkerFace(u.markerCanvas, _qzDone(qp.q, qp.d));
+  const done = _qzDone(qp.q, qp.d);
+  _drawQuizMarkerFace(u.markerCanvas, done);
+  if (done && !u.doneT) u.doneT = performance.now();   // piccolo pop quando diventa verde
   if (u.markerTex) u.markerTex.needsUpdate = true;
 }
 // ── Domande risolte dal visitatore: persistono in locale per progetto ──
@@ -8747,6 +8756,26 @@ function animateUserObjects(t) {
         sc.thumb.position.y = sc.track.position.y + trackH / 2 - thumbH / 2 - f * (trackH - thumbH);
         sc.thumb.visible = sc.track.visible = frac < 1;   // pagina corta: niente scrollbar
       }
+    }
+  }
+  // Marker quiz: pop d'ingresso + respiro continuo che invita al click (come la
+  // lente degli infopoint); le domande risolte fanno solo un pop quando diventano verdi
+  if (quizPoints.length) {
+    if (inPlay()) {
+      const now = performance.now();
+      for (const qp of quizPoints) {
+        const u = qp.group.userData, m = u.marker;
+        if (!m) continue;
+        if (_qzDone(qp.q, qp.d)) {
+          const dp = u.doneT ? (now - u.doneT) / 1000 : 9;
+          m.scale.setScalar(0.55 * (1 + (dp < 2 ? 0.3 * Math.exp(-3.5 * dp) : 0)));
+        } else {
+          const dt = (now - (u.bornT || now)) / 1000;
+          m.scale.setScalar(0.55 * (1 + 0.25 * Math.exp(-3.5 * dt) + 0.05 * Math.sin(dt * 5)));
+        }
+      }
+    } else {
+      for (const qp of quizPoints) { const m = qp.group.userData.marker; if (m && m.scale.x !== 0.55) m.scale.setScalar(0.55); }
     }
   }
   if (_cssRenderer && (_uoYtActive.length || _uoWikiActive.length)) _cssRenderer.render(_cssScene, viewCam());
@@ -14914,7 +14943,7 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_SPEAKER,  label: 'Audiopoint',   fn: addAudiopointInFront },
     { ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>',
       label: 'Portal',       fn: openPortalCreateModal, color: '#4fc3f7' },
-    { ico: SVG_QUIZ,     label: _sceneQuiz() ? 'Domanda del quiz' : 'Quiz conoscenze', fn: addQuizKnowledgeInFront, color: '#ff8fa3' },
+    { ico: SVG_QUIZ,     label: _sceneQuiz() ? 'Domanda del quiz' : 'Quiz conoscenze', fn: addQuizKnowledgeInFront, color: '#4a9eff' },
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
   ];
   for (const it of items) {
@@ -15618,8 +15647,8 @@ function rebuildModelsList() {
     for (const q of [...new Set(quizPoints.map(p => p.q))]) {   // riga del QUIZ + una riga per domanda
       const pts = quizPoints.filter(p => p.q === q);
       const qnm = q.title || `Quiz ${q.id}`;
-      sfEntries.push({ key: 'sf:qz:' + q.id, name: qnm, mk: () => buildExtraRow({ name: qnm, icon: SVG_QUIZ, color: '#ff8fa3', obj: pts[0] ? pts[0].group : null, onSelect: () => { if (pts[0]) selectGeneric(pts[0].group, pts[0].group.userData.gizmoName); }, onDelete: () => removeQuizKnowledge(q), onRename: nv => { q.title = nv; _qzRefreshNames(q); saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); renderQuizChecklist(); } }) });
-      for (const qp of pts) { const qi = q.questions.indexOf(qp.d); const nm = `· Domanda ${qi + 1}`; sfEntries.push({ key: 'sf:qzd:' + q.id + ':' + qp.d.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#c98a97', obj: qp.group, onSelect: () => selectGeneric(qp.group, qp.group.userData.gizmoName), onDelete: () => removeQuizQuestion(qp) }) }); }
+      sfEntries.push({ key: 'sf:qz:' + q.id, name: qnm, mk: () => buildExtraRow({ name: qnm, icon: SVG_QUIZ, color: '#4a9eff', obj: pts[0] ? pts[0].group : null, onSelect: () => { if (pts[0]) selectGeneric(pts[0].group, pts[0].group.userData.gizmoName); }, onDelete: () => removeQuizKnowledge(q), onRename: nv => { q.title = nv; _qzRefreshNames(q); saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); renderQuizChecklist(); } }) });
+      for (const qp of pts) { const qi = q.questions.indexOf(qp.d); const nm = `· Domanda ${qi + 1}`; sfEntries.push({ key: 'sf:qzd:' + q.id + ':' + qp.d.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#7fa8d8', obj: qp.group, onSelect: () => selectGeneric(qp.group, qp.group.userData.gizmoName), onDelete: () => removeQuizQuestion(qp) }) }); }
     }
     emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
   }
