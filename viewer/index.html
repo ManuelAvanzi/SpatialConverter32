@@ -4145,6 +4145,7 @@ async function buildInfopointCard(ip) {
     sp.scale.set((W / H) * HU, HU, 1);
   }
   sp.renderOrder = 945;
+  if (ip.still) _addReadableBack(sp);   // scheda fissa: leggibile anche da dietro
   sp.position.y = 1.85 + HU / 2;
   sp.visible = !inPlay();   // in play la accende la distanza (checkInfopoints)
   ip.group.add(sp); ip.group.userData.card = sp;
@@ -7794,6 +7795,7 @@ async function buildUoImage(o) {
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.01 }));
   mesh.position.y = H / 2 + 0.1;
   o.group.add(mesh);
+  _addReadableBack(mesh);
   _uoLensCorner(o, mesh, H * aspect, H);
 }
 // Infopoint del menu ＋ (solo testo): scheda piana con titolo e testo, stessa grafica
@@ -7874,6 +7876,7 @@ async function buildUoNote(o) {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
   mesh.position.y = 1.35 + HU / 2;   // scheda "a mezz'aria", leggibile in piedi
   o.group.add(mesh);
+  _addReadableBack(mesh);
   o.group.userData.noteLens = null;
   if (o.extra.lens) {
     const lsp = _uoLensSprite();
@@ -7881,6 +7884,24 @@ async function buildUoNote(o) {
     o.group.add(lsp);
     o.group.userData.noteLens = lsp;
   }
+}
+// Un piano DoubleSide mostra il RETRO SPECCHIATO: girando attorno a una scheda il
+// testo si legge riflesso (segnalato dalla redazione). Qui la faccia posteriore
+// diventa una COPIA ruotata di 180 gradi, cosi' si legge da qualunque lato senza
+// spostare il pannello da dove l'ha messo chi l'ha composto.
+// E' FIGLIA del pannello: eredita posizione e visibilita', e finisce comunque tra i
+// bersagli del click (raccolti con traverse). Niente z-fighting: sono due facce
+// opposte a faccia singola, quindi da ogni lato se ne disegna una sola.
+function _addReadableBack(mesh) {
+  if (!mesh || !mesh.material) return null;
+  mesh.material.side = THREE.FrontSide;
+  const back = new THREE.Mesh(mesh.geometry, mesh.material);
+  back.rotation.y = Math.PI;
+  back.renderOrder = mesh.renderOrder;
+  back.userData.uoBack = true;                                  // UV speculari: vedi interactUserObject
+  if (mesh.userData.uoHit) back.userData.uoHit = mesh.userData.uoHit;
+  mesh.add(back);
+  return back;
 }
 // Lente d'ingrandimento: nata sugli infopoint, ora usata anche da immagini e PDF
 // (clic in play → contenuto a schermo intero, dove lo zoom della rotella non basta)
@@ -8385,6 +8406,7 @@ async function buildUoPdf(o) {
   mesh.position.y = (W / aspect) / 2 + 0.25; mesh.userData.uoHit = 'pdf';
   o._navRatio = UO_PDF_NAV / c.height;
   o.group.add(mesh);
+  _addReadableBack(mesh);
   _uoLensCorner(o, mesh, W, W / aspect);
 }
 async function renderUoPdfPage(o) {
@@ -8678,6 +8700,9 @@ function pickUserObjectFromController(ctrl) {
 // Interazione su un oggetto colpito; ritorna true se ha consumato il click
 function interactUserObject(o, hit, fromVR) {
   const kind = hit.object.userData.uoHit;
+  // colpita la faccia posteriore: la U e' specchiata, va raddrizzata prima di usarla
+  // per le zone a fasce (frecce del PDF, comandi del video)
+  if (hit.object.userData.uoBack && hit.uv) hit.uv.x = 1 - hit.uv.x;
   if (kind === 'pdf' && hit.uv) {
     if (hit.uv.y < (o._navRatio || 0.1)) {
       if (hit.uv.x < 0.25) { changeUoPdfPage(o, -1); return true; }
