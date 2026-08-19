@@ -255,6 +255,8 @@
     .ipo-btns button svg { width: 15px; height: 15px; }
     #ipo-close:hover { background: rgba(255,90,90,.4); }
     #ipo-edit:hover { background: rgba(74,158,255,.4); }
+    /* Solo immagine (lente su foto e PDF): niente testo da leggere, la pagina puo' prendersi lo schermo */
+    #ip-overlay.media-only #ipo-img { max-height: 82vh; margin-bottom: 4px; }
     #ipo-img { display: none; width: 100%; border-radius: 14px; margin-bottom: 14px; max-height: 62vh; object-fit: contain; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.06); }
     #ipo-text { white-space: pre-line; font-size: .95rem; line-height: 1.6; letter-spacing: .01em; }
     #ipo-editbox { display: none; }
@@ -1356,6 +1358,9 @@
     <button type="button" class="ce-prop" id="uo-note-img-clear" style="display:none">Rimuovi</button>
   </div>
   <input type="file" id="uo-note-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
+  <label style="margin-top:10px;display:block">Grandezza testo <span id="uo-note-fs-val" style="float:right;color:#8ea0b8">29</span></label>
+  <input type="range" id="uo-note-fs" min="14" max="72" step="1" value="29" style="width:100%;accent-color:#4a9eff;margin-top:2px">
+  <div style="font-size:.68rem;color:#7f8ea3;margin-top:2px;line-height:1.4">La scheda si adatta al testo: poche parole = scheda piccola.</div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-lens" style="margin:0"><span>Lente d'ingrandimento <span style="color:#8ea0b8;font-weight:400">(clic → scheda a schermo intero)</span></span></label>
   <div class="uo-actions"><button class="pri" id="uo-note-ok">Crea infopoint</button><button id="uo-note-cancel">Annulla</button></div>
@@ -1873,6 +1878,9 @@
     <button id="ce-prop-place" class="ce-prop" title="Scegli con un clic il punto della scena dove posizionarlo (vista dall'alto, ESC per annullare)" style="display:none">Riposiziona (clic sulla scena)</button>
     <button id="ce-prop-swapimg" class="ce-prop" title="Sostituisci il file dell'immagine: posizione, rotazione e scala restano quelle" style="display:none">Sostituisci immagine</button>
     <button id="ce-prop-edituo" class="ce-prop" title="Modifica titolo e testo dell'infopoint" style="display:none">Modifica contenuto</button>
+    <button id="ce-prop-editurl" class="ce-prop" title="Cambia il link senza rifare l'oggetto: posizione, rotazione e scala restano quelle" style="display:none">Modifica URL</button>
+    <button id="ce-prop-face" class="ce-prop" title="Il pannello si gira verso chi guarda (spento = resta fisso dove l'hai messo)" style="display:none">Ruota verso il giocatore</button>
+    <button id="ce-prop-lens" class="ce-prop" title="Aggiunge la lente: in visita un clic apre il contenuto a schermo intero" style="display:none">Lente d'ingrandimento</button>
   </div>
   <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
   <div id="mat-comp" style="display:none">
@@ -4835,6 +4843,7 @@ function openInfopointOverlay(ip) {
   ov.style.color = ip.fg || '#f2f7ff';
   document.getElementById('ipo-title').textContent = ip.title || 'Infopoint';
   document.getElementById('ipo-text').textContent = ip.text || '';
+  ov.classList.toggle('media-only', !!ip.img && !String(ip.text || '').trim());
   const img = document.getElementById('ipo-img');
   img.removeAttribute('src'); img.style.display = 'none';
   if (ip.img) resolveUoSrc(ip.img).then(u => { if (u && _ovInfopoint === ip) { img.src = u; img.style.display = 'block'; } });
@@ -7641,8 +7650,8 @@ function uoSpawnPose() {
 // Flusso di creazione di un contenuto del ＋ (condiviso: menu ＋ del play e ＋ CONTENUTI dell'editor)
 function openAddContentFlow(t) {
   if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
-  else if (t === 'youtube') { document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-modal').classList.add('open'); }
-  else if (t === 'wiki') { document.getElementById('uo-wiki-q').value = ''; document.getElementById('uo-wiki-modal').classList.add('open'); }
+  else if (t === 'youtube') { _uoUrlEditTarget = null; document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-ok').textContent = 'Aggiungi'; document.getElementById('uo-yt-modal').classList.add('open'); }
+  else if (t === 'wiki') { _uoUrlEditTarget = null; document.getElementById('uo-wiki-q').value = ''; document.getElementById('uo-wiki-ok').textContent = 'Aggiungi'; document.getElementById('uo-wiki-modal').classList.add('open'); }
   else if (t === 'portal') { openPortalCreateModal(); }
   else if (t === 'note') {
     _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
@@ -7650,6 +7659,7 @@ function openAddContentFlow(t) {
     document.getElementById('uo-note-text').value = '';
     document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
     _noteImgUrl = null; _noteImgSync();
+    _noteFsSet(29);
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
     document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
@@ -7784,12 +7794,15 @@ async function buildUoImage(o) {
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false, transparent: true, alphaTest: 0.01 }));
   mesh.position.y = H / 2 + 0.1;
   o.group.add(mesh);
+  _uoLensCorner(o, mesh, H * aspect, H);
 }
 // Infopoint del menu ＋ (solo testo): scheda piana con titolo e testo, stessa grafica
 // delle schede della redazione, orientata verso chi la crea. Niente immagini di proposito.
 async function buildUoNote(o) {
   const title = String(o.extra.title || '').slice(0, 60), text = String(o.extra.text || '').slice(0, IP_TEXT_MAX);
-  const W = 660, PAD = 34, FT = 42, FS = 29, LH = Math.round(FS * 1.42);
+  const FS = Math.max(14, Math.min(72, +o.extra.fs || 29));
+  const FT = Math.round(FS * 1.45), PAD = Math.round(FS * 1.17), LH = Math.round(FS * 1.42);
+  const W_MAX = Math.max(660, FS * 22);
   const c = document.createElement('canvas'); const ctx = c.getContext('2d');
   const wrap = (s, font, maxW) => {
     ctx.font = font; const out = [];
@@ -7803,10 +7816,10 @@ async function buildUoNote(o) {
     }
     return out;
   };
-  const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W_MAX - PAD * 2) : [];
   // Con 1000 caratteri il testo può superare la scheda: fino a 24 righe poi "…"
   // (il testo completo si legge sempre nell'overlay che si apre con la lente)
-  let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W_MAX - PAD * 2) : [];
   if (textLines.length > 24) { textLines = textLines.slice(0, 24); textLines[23] += ' …'; }
   // immagine opzionale in cima (come le schede infopoint della redazione):
   // niente img.decode() — su /api/asset con redirect può restare appeso per sempre
@@ -7821,13 +7834,24 @@ async function buildUoNote(o) {
         img.onerror = () => { clearTimeout(t); rej(new Error('img error')); };
         img.src = url;
       });
-      imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
-    } catch { img = null; imgH = 0; }
+    } catch { img = null; }
   }
-  const H = Math.max(120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
+  // Larghezza = riga piu' lunga + margini, mai oltre il massimo: poche parole
+  // danno un post-it, non una fascia larga mezza scena. Con l'immagine si tiene
+  // una base decente, altrimenti una foto larga finirebbe francobollo.
+  let contentW = 0;
+  ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
+  for (const ln of titleLines) contentW = Math.max(contentW, ctx.measureText(ln).width);
+  ctx.font = `${FS}px 'Segoe UI', sans-serif`;
+  for (const ln of textLines) contentW = Math.max(contentW, ctx.measureText(ln).width);
+  if (img) contentW = Math.max(contentW, W_MAX * 0.62);
+  const W = Math.round(Math.max(FS * 6, Math.min(W_MAX, contentW + PAD * 2)));
+  if (img) imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
+  const H = Math.max(Math.round(FS * 3.2), PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
   c.width = W; c.height = H;
-  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
-  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
+  const R = Math.round(Math.min(26, W / 5, H / 5));   // angoli proporzionali: su un post-it piccolo 26 sarebbe un ovale
+  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, R); ctx.fill();
+  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(1, R - 2)); ctx.stroke();
   let y = PAD;
   if (img && imgH) {
     ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
@@ -7843,35 +7867,75 @@ async function buildUoNote(o) {
   ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const HU = Math.min(2.4, Math.max(0.9, H / 300));
+  // 300 px = 1 metro: cosi' raddoppiando la grandezza nel modale il testo
+  // raddoppia davvero anche nella scena, invece di restare uguale
+  const HU = Math.min(2.6, Math.max(0.32, H / 300));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry((W / H) * HU, HU),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
   mesh.position.y = 1.35 + HU / 2;   // scheda "a mezz'aria", leggibile in piedi
   o.group.add(mesh);
   o.group.userData.noteLens = null;
   if (o.extra.lens) {
-    // lente d'ingrandimento sotto la scheda (come gli infopoint della redazione):
-    // clic in play → scheda a schermo intero (openInfopointOverlay)
-    const lc = document.createElement('canvas'); lc.width = lc.height = 128;
-    const g = lc.getContext('2d');
-    g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = 'rgba(16,22,34,0.92)'; g.fill();
-    g.lineWidth = 5; g.strokeStyle = 'rgba(240,246,255,0.9)'; g.stroke();
-    g.beginPath(); g.arc(58, 58, 22, 0, Math.PI * 2); g.lineWidth = 8; g.strokeStyle = '#eaf2ff'; g.stroke();
-    g.beginPath(); g.moveTo(74, 74); g.lineTo(94, 94); g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = '#eaf2ff'; g.stroke();
-    const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
-    const lsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: true }));
-    lsp.scale.set(0.42, 0.42, 1);
+    const lsp = _uoLensSprite();
     lsp.position.y = Math.max(0.55, 1.35 - 0.32);   // appena sotto la scheda
-    lsp.renderOrder = 946;
     o.group.add(lsp);
     o.group.userData.noteLens = lsp;
   }
+}
+// Lente d'ingrandimento: nata sugli infopoint, ora usata anche da immagini e PDF
+// (clic in play → contenuto a schermo intero, dove lo zoom della rotella non basta)
+function _uoLensSprite() {
+  const lc = document.createElement('canvas'); lc.width = lc.height = 128;
+  const g = lc.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = 'rgba(16,22,34,0.92)'; g.fill();
+  g.lineWidth = 5; g.strokeStyle = 'rgba(240,246,255,0.9)'; g.stroke();
+  g.beginPath(); g.arc(58, 58, 22, 0, Math.PI * 2); g.lineWidth = 8; g.strokeStyle = '#eaf2ff'; g.stroke();
+  g.beginPath(); g.moveTo(74, 74); g.lineTo(94, 94); g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = '#eaf2ff'; g.stroke();
+  const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
+  const lsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, transparent: true, depthTest: true }));
+  lsp.scale.set(0.42, 0.42, 1);
+  lsp.renderOrder = 946;
+  return lsp;
+}
+// Su immagini e PDF la lente sta nell'ANGOLO in basso a destra del pannello, non
+// sotto: appesa sotto finirebbe nel pavimento ogni volta che il quadro e' basso.
+function _uoLensCorner(o, mesh, w, h) {
+  o.group.userData.noteLens = null;
+  if (!o.extra || !o.extra.lens) return;
+  const lsp = _uoLensSprite();
+  lsp.scale.set(0.34, 0.34, 1);
+  lsp.position.set(w / 2 - 0.19, mesh.position.y - h / 2 + 0.19, 0.03);
+  o.group.add(lsp);
+  o.group.userData.noteLens = lsp;
+}
+// Clic sulla lente: schermo intero. Per l'infopoint la scheda, per l'immagine la
+// foto intera, per il PDF la pagina corrente RI-RENDERIZZATA in alta risoluzione
+// (e' il punto della richiesta: lo zoom della rotella non basta).
+async function openUoLens(o) {
+  if (!o) return;
+  if (o.type === 'image') { openInfopointOverlay({ title: o.name || 'Immagine', img: o.src, editable: false }); return; }
+  if (o.type === 'pdf') {
+    const p = o._pdf; if (!p) return;
+    let dataUrl = null;
+    try {
+      const pg = await p.doc.getPage(p.page);
+      const vp1 = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: Math.min(4, 2200 / vp1.width) });
+      const pc = document.createElement('canvas'); pc.width = vp.width; pc.height = vp.height;
+      const cx = pc.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, pc.width, pc.height);
+      await pg.render({ canvasContext: cx, viewport: vp }).promise;
+      dataUrl = pc.toDataURL('image/jpeg', 0.92);
+    } catch {}
+    openInfopointOverlay({ title: (o.name || 'PDF') + ' · pagina ' + p.page + ' di ' + p.total, img: dataUrl, editable: false });
+    return;
+  }
+  openInfopointOverlay({ title: o.extra.title, text: o.extra.text, img: o.extra.img, editable: false });
 }
 // Clic in play sulla lente di un infopoint del ＋ → l'oggetto nota (per l'overlay a schermo intero)
 function pickNoteLens(clientX, clientY) {
   const targets = [], byLens = new Map();
   for (const o of userObjects) {
-    if (o.type !== 'note' || !o.extra || !o.extra.lens || !o.group) continue;
+    if (!UO_LENS_TYPES.has(o.type) || !o.extra || !o.extra.lens || !o.group) continue;
     const l = o.group.userData.noteLens;
     if (l) { targets.push(l); byLens.set(l, o); }
   }
@@ -8321,6 +8385,7 @@ async function buildUoPdf(o) {
   mesh.position.y = (W / aspect) / 2 + 0.25; mesh.userData.uoHit = 'pdf';
   o._navRatio = UO_PDF_NAV / c.height;
   o.group.add(mesh);
+  _uoLensCorner(o, mesh, W, W / aspect);
 }
 async function renderUoPdfPage(o) {
   const { doc, page, total } = o._pdf;
@@ -9281,6 +9346,12 @@ let _portalDropPt = null;   // punto del drop dalla palette Spatial features (il
 // Immagine della scheda infopoint del ＋ (modale): url già salvato, pronto alla conferma
 let _noteImgUrl = null;
 const _noteFaceP = new THREE.Vector3(), _noteFaceC = new THREE.Vector3();   // riusati dal loop "ruota verso il giocatore"
+function _noteFsSet(v) {
+  const sl = document.getElementById('uo-note-fs'), lb = document.getElementById('uo-note-fs-val');
+  const n = Math.max(14, Math.min(72, +v || 29));
+  if (sl) sl.value = n; if (lb) lb.textContent = n;
+}
+function _noteFsGet() { const sl = document.getElementById('uo-note-fs'); return Math.max(14, Math.min(72, +(sl && sl.value) || 29)); }
 function _noteImgSync() {
   const pv = document.getElementById('uo-note-img-prev'), cl = document.getElementById('uo-note-img-clear');
   if (pv) {
@@ -9308,6 +9379,7 @@ function openUoEditor(o) {
     const t = document.getElementById('uo-note-text'); t.value = (o.extra && o.extra.text) || '';
     document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
     _noteImgUrl = (o.extra && o.extra.img) || null; _noteImgSync();
+    _noteFsSet((o.extra && o.extra.fs) || 29);
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = !!(o.extra && o.extra.face);
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = !!(o.extra && o.extra.lens);
     document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
@@ -9322,7 +9394,31 @@ function openUoEditor(o) {
     document.getElementById('uo-portal-modal').classList.add('open');
   }
 }
+// ── "Modifica URL": cambia il video o la voce senza rifare l'oggetto ─────────
+// Serve per le rassegne di video: si incolla il link nuovo e posizione, rotazione
+// e scala del pannello restano quelle che si erano sistemate.
+let _uoUrlEditTarget = null;
+function openUoUrlEditor(o) {
+  if (!o) return;
+  if (o.type === 'youtube') {
+    _uoUrlEditTarget = o;
+    const id = (o.extra && o.extra.videoId) || '';
+    document.getElementById('uo-yt-url').value = id ? 'https://youtu.be/' + id : '';
+    document.getElementById('uo-yt-ok').textContent = 'Salva modifiche';
+    document.getElementById('uo-yt-modal').classList.add('open');
+    setTimeout(() => { const el = document.getElementById('uo-yt-url'); el.focus(); el.select(); }, 50);
+  } else if (o.type === 'wiki') {
+    _uoUrlEditTarget = o;
+    document.getElementById('uo-wiki-q').value = (o.extra && o.extra.url) || '';
+    document.getElementById('uo-wiki-ok').textContent = 'Salva modifiche';
+    document.getElementById('uo-wiki-modal').classList.add('open');
+    setTimeout(() => { const el = document.getElementById('uo-wiki-q'); el.focus(); el.select(); }, 50);
+  }
+}
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
+// Tipi che possono avere la lente d'ingrandimento e il "ruota verso il giocatore":
+// nati sull'infopoint del +, chiesti anche su immagini e PDF caricati da editor
+const UO_LENS_TYPES = new Set(['note', 'image', 'pdf']);
 const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', note: 'Infopoint', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', wiki: 'Wikipedia', portal: 'Portal', shape: 'Forma', light: 'Luce', empty: 'Cartella', audio: 'Audio' };
 function renderUserObjectList() {
   const list = document.getElementById('userobj-list'); if (!list) return;
@@ -9508,16 +9604,28 @@ function selectionTargets() {
       handleUserFile(t, e.target.files[0]); e.target.value = '';
     });
   }
-  document.getElementById('uo-yt-cancel').onclick = () => document.getElementById('uo-yt-modal').classList.remove('open');
+  document.getElementById('uo-yt-cancel').onclick = () => { document.getElementById('uo-yt-modal').classList.remove('open'); _uoUrlEditTarget = null; };
   document.getElementById('uo-yt-ok').onclick = async () => {
     const url = document.getElementById('uo-yt-url').value.trim();
     const m = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([\w-]{6,})/);
     if (!m) { showNotification('Link YouTube non riconosciuto'); return; }
     document.getElementById('uo-yt-modal').classList.remove('open');
+    // MODIFICA URL di un video esistente: il pannello non cambia aspetto (l'etichetta
+    // e' generica), basta il nuovo id — e se sta suonando riparte sul video nuovo
+    if (_uoUrlEditTarget && _uoUrlEditTarget.type === 'youtube') {
+      const o = _uoUrlEditTarget; _uoUrlEditTarget = null;
+      o.extra = o.extra || {}; o.extra.videoId = m[1];
+      if (o._yt) { stopUoYoutube(o); startUoYoutube(o); }
+      saveUserObjects();
+      if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+      if (_uoSelected === o) showUoPill(o);
+      showNotification('✅ Video aggiornato');
+      return;
+    }
     await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Video aggiunto');
   };
-  document.getElementById('uo-wiki-cancel').onclick = () => document.getElementById('uo-wiki-modal').classList.remove('open');
+  document.getElementById('uo-wiki-cancel').onclick = () => { document.getElementById('uo-wiki-modal').classList.remove('open'); _uoUrlEditTarget = null; };
   document.getElementById('uo-wiki-ok').onclick = async () => {
     const q = document.getElementById('uo-wiki-q').value.trim();
     if (!q) { showNotification('Scrivi una voce o incolla un link Wikipedia'); return; }
@@ -9530,6 +9638,21 @@ function selectionTargets() {
     let title = q; try { title = decodeURIComponent(slug).replace(/_/g, ' '); } catch {}
     const url = 'https://' + lang + '.m.wikipedia.org/wiki/' + slug + '?useskin=minerva';   // skin mobile: leggibile nella finestra
     document.getElementById('uo-wiki-modal').classList.remove('open');
+    // MODIFICA URL di una finestra esistente: qui il pannello mostra il nome della
+    // voce, quindi il contenuto va ricostruito (il gruppo, e la sua posa, restano)
+    if (_uoUrlEditTarget && _uoUrlEditTarget.type === 'wiki') {
+      const o = _uoUrlEditTarget; _uoUrlEditTarget = null;
+      const wasOpen = !!o._wiki;
+      if (wasOpen) closeUoWiki(o);
+      o.name = title; o.extra = o.extra || {}; o.extra.url = url;
+      await _rebuildUoContent(o, buildUoWiki);
+      saveUserObjects();
+      if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+      if (_uoSelected === o) showUoPill(o);
+      if (wasOpen) startUoWiki(o);
+      showNotification('✅ Voce aggiornata');
+      return;
+    }
     await addUserObject(Object.assign({ type: 'wiki', name: title, extra: { url } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Finestra Wikipedia aggiunta');
   };
@@ -9560,6 +9683,10 @@ function selectionTargets() {
     showNotification('✅ Bolla creata');
   };
   // Infopoint semplice del menu ＋: titolo + testo, niente immagini
+  {
+    const sl = document.getElementById('uo-note-fs');
+    if (sl) sl.addEventListener('input', () => { const lb = document.getElementById('uo-note-fs-val'); if (lb) lb.textContent = sl.value; });
+  }
   document.getElementById('uo-note-cancel').onclick = () => { document.getElementById('uo-note-modal').classList.remove('open'); _uoEditTarget = null; };
   {
     const noteTxt = document.getElementById('uo-note-text');
@@ -9597,7 +9724,7 @@ function selectionTargets() {
     // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
     if (_uoEditTarget && _uoEditTarget.type === 'note') {
       const o = _uoEditTarget; _uoEditTarget = null;
-      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens;
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens; o.extra.fs = _noteFsGet();
       o.name = title || o.name || 'Infopoint';
       await _rebuildUoContent(o, buildUoNote);
       saveUserObjects();
@@ -9606,7 +9733,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, fs: _noteFsGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
@@ -9697,6 +9824,28 @@ function selectionTargets() {
   if (ceSwap) ceSwap.addEventListener('click', () => _openSwap(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
   const ceEdit = document.getElementById('ce-prop-edituo');
   if (ceEdit) ceEdit.addEventListener('click', () => openUoEditor(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
+  const ceUrl = document.getElementById('ce-prop-editurl');
+  if (ceUrl) ceUrl.addEventListener('click', () => openUoUrlEditor(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
+  const _mediaSel = () => {
+    const o = gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null;
+    return (o && (o.type === 'image' || o.type === 'pdf')) ? o : null;
+  };
+  const ceFace = document.getElementById('ce-prop-face');
+  if (ceFace) ceFace.addEventListener('click', () => {
+    const o = _mediaSel(); if (!o) return;
+    o.extra = o.extra || {}; o.extra.face = !o.extra.face;
+    if (!o.extra.face && o.group) o.group.rotation.y = 0;   // spenta: torna dritto, non resta storto dov'era
+    saveUserObjects(); markDirty(); refreshInspectorProps();
+    showNotification(o.extra.face ? 'Ruota verso il giocatore: attivo' : 'Ruota verso il giocatore: spento');
+  });
+  const ceLens = document.getElementById('ce-prop-lens');
+  if (ceLens) ceLens.addEventListener('click', async () => {
+    const o = _mediaSel(); if (!o) return;
+    o.extra = o.extra || {}; o.extra.lens = !o.extra.lens;
+    await _rebuildUoContent(o, o.type === 'pdf' ? buildUoPdf : buildUoImage);   // la lente e' una sprite del gruppo
+    saveUserObjects(); markDirty(); refreshInspectorProps();
+    showNotification(o.extra.lens ? "Lente d'ingrandimento: attiva" : "Lente d'ingrandimento: spenta");
+  });
   // "Riposiziona (clic sulla scena)": scegli il punto dalla vista dall'alto (come per infopoint/audiopoint)
   const cePlace = document.getElementById('ce-prop-place');
   if (cePlace) cePlace.addEventListener('click', () => {
@@ -9978,7 +10127,7 @@ async function init() {
       }
       // Infopoint del ＋ con la lente: stesso overlay a schermo intero
       const nl = pickNoteLens(e.clientX, e.clientY);
-      if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); isDragging = false; return; }
+      if (nl) { openUoLens(nl); isDragging = false; return; }
       // Audiopoint: clic sull'altoparlante attivo entro il raggio → avvia/ferma l'audio
       const apm = pickAudiopointMarker(e.clientX, e.clientY);
       if (apm) { toggleAudiopointAudio(apm); isDragging = false; return; }
@@ -10058,7 +10207,7 @@ async function init() {
       if (qzp && up && up.hit && up.hit.distance < (qzp._pickDist || Infinity)) qzp = null;   // l'oggetto davanti vince
       if (ipl) { openInfopointOverlay(ipl); }
       else if (qzp) { openQuizPoint(qzp); }
-      else if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); }
+      else if (nl) { openUoLens(nl); }
       else if (apm) { toggleAudiopointAudio(apm); }
       else if (up && interactUserObject(up.o, up.hit, false)) { /* gestito */ }
       else if (inPlay() && _clickTeleport && cameraMode === 'fps' && maybeDoubleClickTeleport(t.clientX, t.clientY)) { /* doppio tap = teletrasporto */ }
@@ -12478,6 +12627,15 @@ function refreshInspectorProps() {
     if (swbtn) swbtn.style.display = (uoSel && uoSel.type === 'image') ? '' : 'none';
     if (edbtn) edbtn.style.display = (uoSel && uoSel.type === 'note') ? '' : 'none';   // i portal hanno già il loro pannello
     if (plbtn) plbtn.style.display = (uoSel && uoSel.type !== 'bg360') ? '' : 'none';  // lo sfondo 360 non ha un "punto"
+    // "Modifica URL": cambiare video/voce senza rifare l'oggetto (rassegne di video)
+    const eubtn = document.getElementById('ce-prop-editurl');
+    if (eubtn) eubtn.style.display = (uoSel && (uoSel.type === 'youtube' || uoSel.type === 'wiki')) ? '' : 'none';
+    // "Ruota verso il giocatore" e "Lente": l'infopoint del + le ha nel suo modale,
+    // immagini e PDF (caricati da editor) le governano da qui
+    const fcbtn = document.getElementById('ce-prop-face'), lnbtn = document.getElementById('ce-prop-lens');
+    const mediaSel = uoSel && (uoSel.type === 'image' || uoSel.type === 'pdf') ? uoSel : null;
+    if (fcbtn) { fcbtn.style.display = mediaSel ? '' : 'none'; fcbtn.classList.toggle('active', !!(mediaSel && mediaSel.extra && mediaSel.extra.face)); }
+    if (lnbtn) { lnbtn.style.display = mediaSel ? '' : 'none'; lnbtn.classList.toggle('active', !!(mediaSel && mediaSel.extra && mediaSel.extra.lens)); }
   }
   // Pannello "Animazione": solo per i modelli con una clip
   const ch = _inspectorModel;
@@ -16695,7 +16853,7 @@ function animate(timestamp, frame) {
   // In editor resta fermo (il gizmo non deve combattere col loop), tranne che in anteprima.
   if (!EDIT_MODE || _previewMode) {
     for (const o of userObjects) {
-      if (o.type !== 'note' || !o.extra || !o.extra.face || !o.group) continue;
+      if (!UO_LENS_TYPES.has(o.type) || !o.extra || !o.extra.face || !o.group) continue;
       o.group.getWorldPosition(_noteFaceP);
       viewCam().getWorldPosition(_noteFaceC);
       o.group.rotation.y = Math.atan2(_noteFaceC.x - _noteFaceP.x, _noteFaceC.z - _noteFaceP.z);
