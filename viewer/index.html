@@ -1356,6 +1356,9 @@
     <button type="button" class="ce-prop" id="uo-note-img-clear" style="display:none">Rimuovi</button>
   </div>
   <input type="file" id="uo-note-img-in" accept="image/jpeg,image/png,image/webp" style="display:none">
+  <label style="margin-top:10px;display:block">Grandezza testo <span id="uo-note-fs-val" style="float:right;color:#8ea0b8">29</span></label>
+  <input type="range" id="uo-note-fs" min="14" max="72" step="1" value="29" style="width:100%;accent-color:#4a9eff;margin-top:2px">
+  <div style="font-size:.68rem;color:#7f8ea3;margin-top:2px;line-height:1.4">La scheda si adatta al testo: poche parole = scheda piccola.</div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-lens" style="margin:0"><span>Lente d'ingrandimento <span style="color:#8ea0b8;font-weight:400">(clic → scheda a schermo intero)</span></span></label>
   <div class="uo-actions"><button class="pri" id="uo-note-ok">Crea infopoint</button><button id="uo-note-cancel">Annulla</button></div>
@@ -7651,6 +7654,7 @@ function openAddContentFlow(t) {
     document.getElementById('uo-note-text').value = '';
     document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
     _noteImgUrl = null; _noteImgSync();
+    _noteFsSet(29);
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
     document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
@@ -7790,7 +7794,9 @@ async function buildUoImage(o) {
 // delle schede della redazione, orientata verso chi la crea. Niente immagini di proposito.
 async function buildUoNote(o) {
   const title = String(o.extra.title || '').slice(0, 60), text = String(o.extra.text || '').slice(0, IP_TEXT_MAX);
-  const W = 660, PAD = 34, FT = 42, FS = 29, LH = Math.round(FS * 1.42);
+  const FS = Math.max(14, Math.min(72, +o.extra.fs || 29));
+  const FT = Math.round(FS * 1.45), PAD = Math.round(FS * 1.17), LH = Math.round(FS * 1.42);
+  const W_MAX = Math.max(660, FS * 22);
   const c = document.createElement('canvas'); const ctx = c.getContext('2d');
   const wrap = (s, font, maxW) => {
     ctx.font = font; const out = [];
@@ -7804,10 +7810,10 @@ async function buildUoNote(o) {
     }
     return out;
   };
-  const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  const titleLines = title ? wrap(title, `bold ${FT}px 'Segoe UI', sans-serif`, W_MAX - PAD * 2) : [];
   // Con 1000 caratteri il testo può superare la scheda: fino a 24 righe poi "…"
   // (il testo completo si legge sempre nell'overlay che si apre con la lente)
-  let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W - PAD * 2) : [];
+  let textLines = text ? wrap(text, `${FS}px 'Segoe UI', sans-serif`, W_MAX - PAD * 2) : [];
   if (textLines.length > 24) { textLines = textLines.slice(0, 24); textLines[23] += ' …'; }
   // immagine opzionale in cima (come le schede infopoint della redazione):
   // niente img.decode() — su /api/asset con redirect può restare appeso per sempre
@@ -7822,13 +7828,24 @@ async function buildUoNote(o) {
         img.onerror = () => { clearTimeout(t); rej(new Error('img error')); };
         img.src = url;
       });
-      imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
-    } catch { img = null; imgH = 0; }
+    } catch { img = null; }
   }
-  const H = Math.max(120, PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
+  // Larghezza = riga piu' lunga + margini, mai oltre il massimo: poche parole
+  // danno un post-it, non una fascia larga mezza scena. Con l'immagine si tiene
+  // una base decente, altrimenti una foto larga finirebbe francobollo.
+  let contentW = 0;
+  ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
+  for (const ln of titleLines) contentW = Math.max(contentW, ctx.measureText(ln).width);
+  ctx.font = `${FS}px 'Segoe UI', sans-serif`;
+  for (const ln of textLines) contentW = Math.max(contentW, ctx.measureText(ln).width);
+  if (img) contentW = Math.max(contentW, W_MAX * 0.62);
+  const W = Math.round(Math.max(FS * 6, Math.min(W_MAX, contentW + PAD * 2)));
+  if (img) imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
+  const H = Math.max(Math.round(FS * 3.2), PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
   c.width = W; c.height = H;
-  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, 26); ctx.fill();
-  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
+  const R = Math.round(Math.min(26, W / 5, H / 5));   // angoli proporzionali: su un post-it piccolo 26 sarebbe un ovale
+  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, R); ctx.fill();
+  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(1, R - 2)); ctx.stroke();
   let y = PAD;
   if (img && imgH) {
     ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
@@ -7844,7 +7861,9 @@ async function buildUoNote(o) {
   ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const HU = Math.min(2.4, Math.max(0.9, H / 300));
+  // 300 px = 1 metro: cosi' raddoppiando la grandezza nel modale il testo
+  // raddoppia davvero anche nella scena, invece di restare uguale
+  const HU = Math.min(2.6, Math.max(0.32, H / 300));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry((W / H) * HU, HU),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
   mesh.position.y = 1.35 + HU / 2;   // scheda "a mezz'aria", leggibile in piedi
@@ -9282,6 +9301,12 @@ let _portalDropPt = null;   // punto del drop dalla palette Spatial features (il
 // Immagine della scheda infopoint del ＋ (modale): url già salvato, pronto alla conferma
 let _noteImgUrl = null;
 const _noteFaceP = new THREE.Vector3(), _noteFaceC = new THREE.Vector3();   // riusati dal loop "ruota verso il giocatore"
+function _noteFsSet(v) {
+  const sl = document.getElementById('uo-note-fs'), lb = document.getElementById('uo-note-fs-val');
+  const n = Math.max(14, Math.min(72, +v || 29));
+  if (sl) sl.value = n; if (lb) lb.textContent = n;
+}
+function _noteFsGet() { const sl = document.getElementById('uo-note-fs'); return Math.max(14, Math.min(72, +(sl && sl.value) || 29)); }
 function _noteImgSync() {
   const pv = document.getElementById('uo-note-img-prev'), cl = document.getElementById('uo-note-img-clear');
   if (pv) {
@@ -9309,6 +9334,7 @@ function openUoEditor(o) {
     const t = document.getElementById('uo-note-text'); t.value = (o.extra && o.extra.text) || '';
     document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
     _noteImgUrl = (o.extra && o.extra.img) || null; _noteImgSync();
+    _noteFsSet((o.extra && o.extra.fs) || 29);
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = !!(o.extra && o.extra.face);
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = !!(o.extra && o.extra.lens);
     document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
@@ -9609,6 +9635,10 @@ function selectionTargets() {
     showNotification('✅ Bolla creata');
   };
   // Infopoint semplice del menu ＋: titolo + testo, niente immagini
+  {
+    const sl = document.getElementById('uo-note-fs');
+    if (sl) sl.addEventListener('input', () => { const lb = document.getElementById('uo-note-fs-val'); if (lb) lb.textContent = sl.value; });
+  }
   document.getElementById('uo-note-cancel').onclick = () => { document.getElementById('uo-note-modal').classList.remove('open'); _uoEditTarget = null; };
   {
     const noteTxt = document.getElementById('uo-note-text');
@@ -9646,7 +9676,7 @@ function selectionTargets() {
     // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
     if (_uoEditTarget && _uoEditTarget.type === 'note') {
       const o = _uoEditTarget; _uoEditTarget = null;
-      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens;
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens; o.extra.fs = _noteFsGet();
       o.name = title || o.name || 'Infopoint';
       await _rebuildUoContent(o, buildUoNote);
       saveUserObjects();
@@ -9655,7 +9685,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, fs: _noteFsGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
