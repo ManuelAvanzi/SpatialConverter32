@@ -229,6 +229,7 @@
     .uq-btn:hover { background: rgba(74,158,255,.45); color: #fff; }
     #uq-feed { min-height: 26px; text-align: center; margin-top: 12px; font-weight: 700; }
     #uq-feed.ko { color: #ff8a8a; } #uq-feed.okk { color: #8effb4; }
+    #uq-feed.rec { color: #cdd8e6; }   /* domanda senza feedback: neutro, non svela l'esito */
     /* Overlay Infopoint: la lente porta la scheda a schermo intero */
     /* Scrim a tutto schermo: mette a fuoco la scheda e blocca l'interazione con la scena sotto (l'avatar non si muove) */
     #ip-backdrop { position: fixed; inset: 0; z-index: 56; display: none; background: rgba(6,10,18,.58); backdrop-filter: blur(3px); }
@@ -335,6 +336,48 @@
       background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 7px; }
     .am-sep { height: 1px; background: rgba(255,255,255,.09); margin: 5px 8px; }
     /* Modali leggere (YouTube / Portale / conferma) */
+    /* ── Report di fine prova: documento chiaro sopra la scena, pensato per la stampa ── */
+    #exam-report { position: fixed; inset: 0; z-index: 300; display: none; overflow: auto;
+      background: #eef1f6; color: #1b2430; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; padding: 18px 16px 60px; }
+    #exam-report.open { display: block; }
+    #exam-report .er-bar { max-width: 780px; margin: 0 auto 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+    #exam-report .er-bar button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 8px; padding: 9px 16px; }
+    #exam-report .er-print { border: 0; background: #2f6fd0; color: #fff; }
+    #exam-report .er-close { border: 1px solid #c3ccd9; background: #fff; color: #46536a; }
+    #exam-report .er-sheet { max-width: 780px; margin: 0 auto; background: #fff; padding: 34px 40px 42px;
+      border-radius: 10px; box-shadow: 0 2px 18px rgba(0,0,0,.1); }
+    #exam-report .er-h1 { font-size: 1.55rem; margin: 0 0 4px; }
+    #exam-report .er-sub { color: #6b7a8d; margin: 0 0 20px; font-size: .9rem; }
+    #exam-report .er-h2 { font-size: 1.04rem; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 2px solid #e6eaf0;
+      display: flex; align-items: center; gap: 10px; }
+    #exam-report .er-badge { font-size: .76rem; font-weight: 700; color: #2f6fd0; background: #eaf2ff; border-radius: 999px; padding: 2px 10px; }
+    #exam-report .er-who { border-collapse: collapse; margin: 0 0 6px; }
+    #exam-report .er-who th { text-align: left; color: #6b7a8d; font-weight: 600; padding: 3px 22px 3px 0; font-size: .88rem; }
+    #exam-report .er-who td { padding: 3px 0; font-weight: 700; }
+    #exam-report .er-q { border: 1px solid #e6eaf0; border-radius: 9px; padding: 11px 14px; margin-bottom: 9px; break-inside: avoid; }
+    #exam-report .er-qh { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+    #exam-report .er-qn { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #2f6fd0; color: #fff;
+      font-size: .76rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+    #exam-report .er-qt { font-weight: 700; }
+    #exam-report .er-qr { font-size: .88rem; color: #46536a; margin-top: 2px; }
+    #exam-report .er-note { white-space: pre-wrap; background: #f7f9fc; border-left: 3px solid #cfd9e6;
+      padding: 7px 10px; border-radius: 0 6px 6px 0; margin-top: 6px; }
+    #exam-report .er-ok { color: #1a7f45; font-weight: 700; }
+    #exam-report .er-warn { color: #a06a08; font-weight: 700; }
+    #exam-report .er-ko { color: #b3352b; font-weight: 700; }
+    #exam-report .er-tasks { list-style: none; padding: 0; margin: 0; }
+    #exam-report .er-tasks li { padding: 5px 0; border-bottom: 1px solid #f0f3f7; font-size: .92rem; }
+    #exam-report .er-tasks li.er-done { color: #1a7f45; }
+    #exam-report .er-shot { display: block; max-width: 100%; max-height: 300px; border-radius: 7px; margin-top: 9px; border: 1px solid #e6eaf0; }
+    #exam-report a { color: #2f6fd0; word-break: break-all; }
+    #exam-report .er-foot { color: #94a1b3; font-size: .78rem; margin-top: 24px; }
+    /* In stampa resta SOLO il report: la scena, la UI e la barra dei pulsanti spariscono */
+    @media print {
+      body > *:not(#exam-report) { display: none !important; }
+      #exam-report { position: static; overflow: visible; background: #fff; padding: 0; }
+      #exam-report .er-bar { display: none; }
+      #exam-report .er-sheet { max-width: none; box-shadow: none; border-radius: 0; padding: 0; }
+    }
     .uo-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center; z-index: 120; }
     .uo-modal.open { display: flex; }
@@ -1270,6 +1313,24 @@
   <div class="uo-actions"><button class="pri" id="uo-wiki-ok">Aggiungi</button><button id="uo-wiki-cancel">Annulla</button></div>
 </div></div>
 
+<!-- Report di fine prova: pannello a schermo intero, stampabile (→ Salva come PDF) -->
+<div id="exam-report">
+  <div class="er-bar">
+    <button class="er-print" id="er-print">Salva in PDF / Stampa</button>
+    <button class="er-close" id="er-close">Chiudi e torna nella scena</button>
+  </div>
+  <div class="er-sheet"></div>
+</div>
+
+<!-- Fine prova: dati dello studente, poi si genera il report da stampare/salvare in PDF -->
+<div class="uo-modal" id="exam-modal"><div class="uo-box">
+  <h3>Termina prova</h3>
+  <div id="exam-recap" style="font-size:.8rem;color:#9fb0c6;line-height:1.5;margin-bottom:6px"></div>
+  <div id="exam-fields"></div>
+  <div class="uo-actions"><button class="pri" id="exam-ok">Genera report</button><button id="exam-cancel">Annulla</button></div>
+  <div style="font-size:.7rem;color:#7f8ea3;margin-top:10px;line-height:1.45">Vedrai il report: da lì lo salvi in PDF e lo consegni al docente, poi torni nella scena e puoi continuare. I dati restano sul tuo dispositivo, non vengono inviati a nessuno.</div>
+</div></div>
+
 <div class="uo-modal" id="uo-portal-modal"><div class="uo-box">
   <h3>Portal</h3>
   <label>Nome (mostrato sopra il portal)</label>
@@ -1515,6 +1576,15 @@
         <div class="sf-hint">Con la scheda attiva chi visita legge titolo, descrizione e obiettivi, poi entra premendo &#8220;Inizia&#8221; (il click attiva anche l'audio della scena). Scheda e obiettivi sono salvati col progetto.</div>
       </div>
     </div>
+    <div class="set-group collapsed" id="lg-exam">
+      <div class="set-group-head" id="lg-exam-head">Fine prova<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="set-group-body">
+        <label class="set-row" title="Compare solo nelle scene che hanno un quiz o una quest"><input type="checkbox" id="set-exam" checked> Pulsante &#8220;Termina prova&#8221;</label>
+        <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Dati da chiedere</span></div>
+        <textarea id="set-exam-fields" rows="3" placeholder="Un campo per riga — es. Nome e cognome" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
+        <div class="sf-hint">Chi visita preme &#8220;Termina prova&#8221;, compila questi campi e ottiene un report da salvare in PDF: risposte date ai quiz (con i tentativi e quella corretta), quest completate, testi degli infopoint e contenuti aggiunti. Nessun dato lascia il dispositivo: il file lo consegna lo studente. Vuoto = &#8220;Nome e cognome&#8221; e &#8220;Classe&#8221;.</div>
+      </div>
+    </div>
     <div class="set-group collapsed" id="lg-custom">
       <div class="set-group-head" id="lg-custom-head">Progetto custom<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
       <div class="set-group-body">
@@ -1559,6 +1629,7 @@
 <div id="scene-nav">
   <button class="tool-btn" id="btn-overhead"  title="Vista dall'alto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button class="tool-btn" id="btn-camera"    title="Alterna prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+  <button class="tool-btn" id="btn-endexam" style="display:none" title="Compila il report delle attività svolte (puoi continuare a esplorare)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/></svg><span>Termina prova</span></button>
 </div>
 
 <!-- Prompt "ruota il telefono" (solo visitatore su smartphone in verticale) -->
@@ -2249,6 +2320,9 @@ let _partnerLogo = '';   // logo partner del loader (a sinistra, opzionale) — 
 let _splashStart = false;   // scheda iniziale: a fine caricamento il loader resta aperto col pulsante "Inizia" (settings.splashStart)
 let _splashGoals = [];      // obiettivi didattici mostrati nella scheda iniziale (settings.splashGoals, una voce per riga)
 let _splashShown = false;   // true dopo il click su "Inizia": il loader può dissolversi
+let _examOn = true;         // pulsante "Termina prova" (settings.examOff per spegnerlo)
+let _examFields = [];       // dati chiesti allo studente prima del report (settings.examFields)
+const EXAM_FIELDS_DEF = ['Nome e cognome', 'Classe'];
 let _loaderTitle = '';      // titolo della scheda del loader (settings.loaderTitle) — vuoto = nome del progetto
 let _loaderCover = '';      // copertina della scheda del loader (settings.loaderCover, dataURL) — vuota = cover dashboard
 let _sceneDesc = '';     // descrizione mostrata nel loader (opzionale) — salvata col progetto
@@ -4233,6 +4307,183 @@ function markQuestionDone(q, d) {
   const qp = quizPoints.find(p => p.q === q && p.d === d);
   if (qp) refreshQuizMarker(qp);
   renderQuizChecklist();
+  refreshEndExamBtn();
+}
+// ── Diario di sessione ──────────────────────────────────────────────────────
+// Traccia COSA ha fatto il visitatore (finora il quiz segnava solo "risolta", non
+// la risposta data né i tentativi). Vive sul dispositivo, niente server: il report
+// di fine prova lo legge da qui, e il giorno del registro docente si spedirà
+// esattamente questo diario senza rifare la raccolta dati.
+const DIARY_KEY = 'sc32-diary' + _KP;
+let _diaryCache = null;
+function diary() {
+  if (!_diaryCache) {
+    try { _diaryCache = JSON.parse(localStorage.getItem(DIARY_KEY) || 'null'); } catch {}
+    if (!_diaryCache || !Array.isArray(_diaryCache.events)) _diaryCache = { startedAt: Date.now(), events: [] };
+  }
+  return _diaryCache;
+}
+function diaryLog(ev) {
+  const d = diary();
+  d.events.push(Object.assign({ t: Date.now() }, ev));
+  if (d.events.length > 800) d.events.splice(0, d.events.length - 800);   // tetto: una prova non fa 800 eventi
+  try { localStorage.setItem(DIARY_KEY, JSON.stringify(d)); } catch {}
+}
+function diaryReset() {
+  _diaryCache = { startedAt: Date.now(), events: [] };
+  try { localStorage.setItem(DIARY_KEY, JSON.stringify(_diaryCache)); } catch {}
+}
+// ── Fine prova: report delle attività svolte ────────────────────────────────
+// Niente server e niente login: il documento si apre in una scheda nuova, lo
+// studente lo salva in PDF con la stampa del browser e lo consegna al docente.
+function _examHasActivity() {
+  const hasQuiz = typeof quizPoints !== 'undefined' && quizPoints.length > 0;
+  const hasQuest = typeof quests !== 'undefined' && quests.some(q => q.tasks && q.tasks.length);
+  return hasQuiz || hasQuest;
+}
+function refreshEndExamBtn() {
+  const b = document.getElementById('btn-endexam'); if (!b) return;
+  b.style.display = (_examOn && inPlay() && _examHasActivity()) ? '' : 'none';
+}
+// Cosa risulta svolto, letto dal diario + dagli archivi che già esistevano
+function examCollect() {
+  const evs = diary().events.filter(e => e.kind === 'quiz');
+  const quiz = quizPoints.map(qp => {
+    const mine = evs.filter(e => e.quizId === qp.q.id && e.qId === qp.d.id);
+    const right = (qp.d.answers || []).find(a => a.correct);
+    return {
+      quiz: qp.q.title || 'Quiz',
+      text: qp.d.text || '(domanda senza testo)',
+      correctLabel: (right && right.label) || '',
+      tries: mine.length,
+      wrong: mine.filter(e => !e.correct).map(e => e.given),
+      given: mine.length ? mine[mine.length - 1].given : '',
+      // l'esito viene dal diario, non dal marker: senza feedback immediato la
+      // domanda risulta "svolta" (marker verde) anche se la risposta era sbagliata
+      right: mine.length ? !!mine[mine.length - 1].correct : false,
+      silent: !!qp.d.noFeedback,
+      solved: _qzDone(qp.q, qp.d),
+    };
+  });
+  const quest = quests.filter(q => q.tasks && q.tasks.length).map(q => ({
+    name: q.name || 'Quest',
+    tasks: q.tasks.map(t => ({ name: t.name || 'Task', done: q.done.has(t.id) })),
+  }));
+  const edits = _ipReadEdits();
+  const notes = Object.keys(edits).map(id => {
+    const ip = infopoints.find(x => String(x.id) === String(id));
+    const e = edits[id] || {};
+    return { title: e.title || (ip && ip.title) || 'Infopoint', text: e.text || '', img: e.img || '' };
+  }).filter(n => n.text || n.img);
+  const added = serializeUserObjects(true).map(o => ({
+    type: UO_TYPE_LABEL[o.type] || o.type,
+    name: o.name || '',
+    // il link è in extra (url/videoId) per portal/wiki/youtube, in src per i file
+    link: (o.extra && (o.extra.url || (o.extra.videoId ? 'https://youtu.be/' + o.extra.videoId : ''))) || '',
+    img: o.type === 'image' ? (o.src || '') : '',
+    text: (o.extra && o.extra.text) || '',
+  }));
+  return { quiz, quest, notes, added };
+}
+function openExamModal() {
+  const m = document.getElementById('exam-modal'); if (!m) return;
+  const data = examCollect();
+  const qDone = data.quiz.filter(q => q.solved).length;
+  const tDone = data.quest.reduce((n, q) => n + q.tasks.filter(t => t.done).length, 0);
+  const tTot = data.quest.reduce((n, q) => n + q.tasks.length, 0);
+  const bits = [];
+  const pl = (n, sing, plur) => `<b>${n}</b> ` + (n === 1 ? sing : plur);
+  if (data.quiz.length) bits.push(pl(qDone, 'domanda svolta', 'domande svolte') + ` su ${data.quiz.length}`);
+  if (tTot) bits.push(pl(tDone, 'task', 'task') + ` su ${tTot}`);
+  if (data.notes.length) bits.push(pl(data.notes.length, 'infopoint compilato', 'infopoint compilati'));
+  if (data.added.length) bits.push(pl(data.added.length, 'contenuto aggiunto', 'contenuti aggiunti'));
+  document.getElementById('exam-recap').innerHTML = bits.length
+    ? 'Nel report finiranno: ' + bits.join(', ') + '.'
+    : 'Non risulta ancora nessuna attività svolta: il report sarà vuoto.';
+  const fields = _examFields.length ? _examFields : EXAM_FIELDS_DEF;
+  document.getElementById('exam-fields').innerHTML = fields.map((f, i) =>
+    `<label>${escHtml(f)}</label><input type="text" class="exam-f" data-label="${escHtml(f)}" ${i === 0 ? 'autofocus' : ''}>`).join('');
+  m.classList.add('open');
+  const first = m.querySelector('.exam-f'); if (first) setTimeout(() => first.focus(), 30);
+}
+function buildExamReport() {
+  const m = document.getElementById('exam-modal');
+  const who = [...m.querySelectorAll('.exam-f')].map(el => ({ label: el.dataset.label, value: el.value.trim() }));
+  const data = examCollect();
+  const d = diary();
+  const mins = Math.max(1, Math.round((Date.now() - (d.startedAt || Date.now())) / 60000));
+  const proj = (SCENE_CONFIG.settings && SCENE_CONFIG.settings.loaderTitle) || (CURRENT_PROJECT && CURRENT_PROJECT.name) || 'Esperienza immersiva';
+  const now = new Date();
+  const stamp = now.toLocaleDateString('it-IT') + ' · ' + now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const qDone = data.quiz.filter(q => q.right).length;   // corrette, non solo svolte
+
+  let h = '';
+  h += `<h1 class="er-h1">${escHtml(proj)}</h1>`;
+  h += `<p class="er-sub">Report delle attività svolte — ${escHtml(stamp)} · durata ${mins} min</p>`;
+  if (who.some(w => w.value)) {
+    h += `<table class="er-who">` + who.map(w => `<tr><th>${escHtml(w.label)}</th><td>${escHtml(w.value) || '—'}</td></tr>`).join('') + `</table>`;
+  }
+  if (data.quiz.length) {
+    h += `<h2 class="er-h2">Quiz <span class="er-badge">${qDone}/${data.quiz.length} corrette</span></h2>`;
+    data.quiz.forEach((q, i) => {
+      const esito = !q.tries ? '<span class="er-ko">non svolta</span>'
+        : q.silent ? (q.right ? '<span class="er-ok">corretta</span>' : '<span class="er-ko">sbagliata</span>')
+        : q.right && q.tries === 1 ? '<span class="er-ok">corretta al primo tentativo</span>'
+        : q.right ? `<span class="er-warn">corretta dopo ${q.tries} tentativi</span>`
+        : `<span class="er-ko">non risolta (${q.tries} tentativi)</span>`;
+      h += `<div class="er-q"><div class="er-qh"><span class="er-qn">${i + 1}</span><span class="er-qt">${escHtml(q.text)}</span></div>`;
+      h += `<div class="er-qr">Esito: ${esito}</div>`;
+      if (q.tries) h += `<div class="er-qr">Risposta data: <b>${escHtml(q.given) || '—'}</b></div>`;
+      if (!q.silent && q.wrong.length) h += `<div class="er-qr">Risposte sbagliate: ${q.wrong.map(w => escHtml(w) || '—').join(' · ')}</div>`;
+      if (q.correctLabel) h += `<div class="er-qr">Risposta corretta: <b>${escHtml(q.correctLabel)}</b></div>`;
+      h += `</div>`;
+    });
+  }
+  data.quest.forEach(q => {
+    const dn = q.tasks.filter(t => t.done).length;
+    h += `<h2 class="er-h2">${escHtml(q.name)} <span class="er-badge">${dn}/${q.tasks.length}</span></h2><ul class="er-tasks">`;
+    q.tasks.forEach(t => { h += `<li class="${t.done ? 'er-done' : ''}">${t.done ? '☑' : '☐'} ${escHtml(t.name)}</li>`; });
+    h += `</ul>`;
+  });
+  if (data.notes.length) {
+    h += `<h2 class="er-h2">Infopoint compilati <span class="er-badge">${data.notes.length}</span></h2>`;
+    data.notes.forEach(n => {
+      h += `<div class="er-q"><div class="er-qh"><span class="er-qt">${escHtml(n.title)}</span></div>`;
+      if (n.text) h += `<div class="er-qr er-note">${escHtml(n.text)}</div>`;
+      if (n.img) h += `<img class="er-shot" src="${escHtml(n.img)}" alt="">`;
+      h += `</div>`;
+    });
+  }
+  if (data.added.length) {
+    h += `<h2 class="er-h2">Contenuti aggiunti <span class="er-badge">${data.added.length}</span></h2>`;
+    data.added.forEach(o => {
+      h += `<div class="er-q"><div class="er-qh"><span class="er-qt">${escHtml(o.type)}${o.name ? ' — ' + escHtml(o.name) : ''}</span></div>`;
+      // solo http/https nell'href: il resto si mostra come testo (niente javascript:)
+      if (o.link) h += /^https?:\/\//i.test(o.link)
+        ? `<div class="er-qr"><a href="${escHtml(o.link)}" target="_blank" rel="noopener">${escHtml(o.link)}</a></div>`
+        : `<div class="er-qr">${escHtml(o.link)}</div>`;
+      if (o.text) h += `<div class="er-qr er-note">${escHtml(o.text)}</div>`;
+      if (o.img) h += `<img class="er-shot" src="${escHtml(o.img)}" alt="">`;
+      h += `</div>`;
+    });
+  }
+  if (!data.quiz.length && !data.quest.length && !data.notes.length && !data.added.length) {
+    h += `<p class="er-sub">Nessuna attività registrata in questa sessione.</p>`;
+  }
+  return h;
+}
+// Il report vive DENTRO la pagina (niente window.open: i popup vengono bloccati,
+// su iPad quasi sempre). La stampa del browser vede solo il pannello grazie alle
+// regole @media print, e da lì si sceglie "Salva come PDF".
+function openExamReport() {
+  const ov = document.getElementById('exam-report'); if (!ov) return;
+  ov.querySelector('.er-sheet').innerHTML = buildExamReport()
+    + '<div class="er-foot">Documento generato sul dispositivo dello studente — MetaReality</div>';
+  ov.classList.add('open');
+  ov.scrollTop = 0;
+}
+function closeExamReport() {
+  const ov = document.getElementById('exam-report'); if (ov) ov.classList.remove('open');
 }
 // ── Creazione / rimozione ──
 function _qzNextQuizId() { return uiQuizzes.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1; }
@@ -4398,6 +4649,7 @@ function _syncQuizChecklistPos() {
   el.style.bottom = questVisible ? (16 + qc.offsetHeight + 10) + 'px' : '16px';   // impilato sopra la quest
 }
 function renderQuizChecklist() {
+  refreshEndExamBtn();
   const panel = document.getElementById('quiz-checklist');
   if (!panel) return;
   if (!quizPoints.length) { panel.style.display = 'none'; return; }
@@ -4407,7 +4659,7 @@ function renderQuizChecklist() {
   const sq = _sceneQuiz();
   let html = `<div class="quest-head">`
            + `<div class="quest-titles">`
-           +   `<div class="quest-eyebrow">QUIZ${complete ? ' · tutti risolti ✓' : ''}</div>`
+           +   `<div class="quest-eyebrow">QUIZ${complete ? (quizPoints.some(p => p.d.noFeedback) ? ' · tutte svolte ✓' : ' · tutti risolti ✓') : ''}</div>`
            +   `<div class="quest-title">${escHtml((sq && sq.title) || 'Quiz conoscenze')}</div>`
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
@@ -4485,6 +4737,26 @@ function renderQzQuestionEditor(qp) {
     row.appendChild(rb); row.appendChild(inp);
     wrap.appendChild(row);
   });
+  // Feedback immediato: spento, la risposta si registra e si passa oltre — l'esito
+  // lo si legge solo nel report di fine prova (verifiche vere, non esercitazioni)
+  const fbRow = document.createElement('label');
+  fbRow.style.cssText = 'display:flex;align-items:center;gap:7px;margin-top:9px;color:#cdd8e6;font-size:.77rem;cursor:pointer';
+  const fb = document.createElement('input');
+  fb.type = 'checkbox'; fb.checked = !d.noFeedback;
+  const fbTx = document.createElement('span');
+  fbTx.textContent = 'Dice subito se è giusta';
+  fbRow.appendChild(fb); fbRow.appendChild(fbTx);
+  wrap.appendChild(fbRow);
+  const fbHint = document.createElement('div');
+  fbHint.style.cssText = 'color:#8ea0b8;font-size:.7rem;line-height:1.4;margin-top:4px';
+  const setHint = () => {
+    fbHint.textContent = d.noFeedback
+      ? 'Spento: la risposta viene registrata e si passa oltre — l’esito si vede solo nel report di fine prova.'
+      : 'Acceso: se sbaglia compare “riprova” e resta sulla domanda finché non trova la giusta.';
+  };
+  setHint();
+  fb.addEventListener('change', () => { d.noFeedback = !fb.checked; setHint(); _qzSave(); });
+  wrap.appendChild(fbHint);
   box.appendChild(wrap);
 }
 function syncQuizUI(qp) {
@@ -5594,6 +5866,7 @@ function resetQuest(q) { if (!q) return; q.done.clear(); q.started = !!q.startAu
 // ── UI checklist (play + anteprima editor) ──
 let _questCollapsed = EDIT_MODE;   // in editor parte compressa (pillola): non copre il menu
 function renderQuestPanel() {
+  refreshEndExamBtn();   // le quest appena caricate possono far comparire il pulsante
   const panel = document.getElementById('quest-checklist');
   if (!panel) return;
   const active = quests.filter(q => q.tasks.length);
@@ -6295,6 +6568,7 @@ function applyDefaultView(){
 // Impostazioni e, se la vista corrente non è permessa, passa alla prima permessa
 // (ordine: prima persona → terza → aerea). In editor puro non tocca nulla.
 function applyUiPerms() {
+  refreshEndExamBtn();   // "Termina prova" segue play/editor come gli altri pulsanti
   const allow = k => !_uiPerms || _uiPerms[k] !== false;
   const ov = document.getElementById('btn-overhead');
   const camB = document.getElementById('btn-camera');
@@ -6619,16 +6893,27 @@ function closeQuiz() {
 // Risposta data (da bottone DOM o da zona del pannello 3D VR): stessa logica
 function answerUiQuiz(a) {
   const q = _uq.quiz; if (!q || _uq.lock) return;
-  if (a.correct) {
+  const rq = q._single ? q._single.q : q, rd = q.questions[_uq.idx];
+  if (inPlay()) {
+    // ogni risposta finisce nel diario, GIUSTA O SBAGLIATA: i tentativi si contano
+    // dagli eventi, e nel report dicono al docente più del punteggio
+    diaryLog({ kind: 'quiz', quizId: rq.id, qId: rd.id, question: rd.text || '', given: a.label || '', correct: !!a.correct });
+  }
+  // Domanda senza feedback immediato: la risposta si registra e si va avanti,
+  // giusta o sbagliata. L'esito lo vede solo il report di fine prova.
+  const silent = !!rd.noFeedback;
+  if (a.correct || silent) {
     playClick();
-    _uq.feed = 'ok'; _uq.lock = true;
+    _uq.feed = silent ? 'rec' : 'ok'; _uq.lock = true;
     syncQuizFeed();
     setTimeout(() => {
       _uq.lock = false;
       if (_uq.idx < q.questions.length - 1) { _uq.idx++; _uq.feed = null; renderQuizQuestion(); }
       else {
         closeQuiz();
-        showNotification('🎉 ' + q.title + ' completato!');
+        // con domande senza feedback "completato" non vuol dire "giusto": messaggio neutro
+        const anySilent = (q.questions || []).some(x => x.noFeedback);
+        showNotification(anySilent ? '✓ ' + q.title + ' — risposte registrate' : '🎉 ' + q.title + ' completato!');
         if (q._single) markQuestionDone(q._single.q, q._single.d);   // marker verde + contatore
         if (inPlay()) execActions(q.onComplete || []);
       }
@@ -6638,8 +6923,10 @@ function answerUiQuiz(a) {
 function syncQuizFeed() {
   const feed = document.getElementById('uq-feed');
   if (feed) {
-    feed.textContent = _uq.feed === 'ok' ? '✅ Corretto!' : (_uq.feed === 'ko' ? '❌ Risposta errata — riprova!' : '');
-    feed.className = _uq.feed === 'ok' ? 'okk' : (_uq.feed === 'ko' ? 'ko' : '');
+    // 'rec' = domanda senza feedback immediato: si conferma la presa in carico, non l'esito
+    feed.textContent = _uq.feed === 'ok' ? '✅ Corretto!' : _uq.feed === 'rec' ? '✓ Risposta registrata'
+      : (_uq.feed === 'ko' ? '❌ Risposta errata — riprova!' : '');
+    feed.className = _uq.feed === 'ok' ? 'okk' : _uq.feed === 'rec' ? 'rec' : (_uq.feed === 'ko' ? 'ko' : '');
   }
   if (renderer.xr.isPresenting && _uq.quiz) renderQuizVrPanel();
 }
@@ -6828,9 +7115,10 @@ function renderQuizVrPanel() {
     bx += bw + bgap;
   }
   if (_uq.feed) {
-    ctx.fillStyle = _uq.feed === 'ok' ? '#8effb4' : '#ff8a8a';
+    ctx.fillStyle = _uq.feed === 'ok' ? '#8effb4' : _uq.feed === 'rec' ? '#cdd8e6' : '#ff8a8a';
     ctx.font = 'bold 32px Segoe UI, sans-serif';
-    ctx.fillText(_uq.feed === 'ok' ? '✅ Corretto!' : '❌ Risposta errata — riprova!', UIVR_W / 2, UIVR_H - 56);
+    ctx.fillText(_uq.feed === 'ok' ? '✅ Corretto!' : _uq.feed === 'rec' ? '✓ Risposta registrata'
+      : '❌ Risposta errata — riprova!', UIVR_W / 2, UIVR_H - 56);
   }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   _uiVrCommit();
@@ -9492,6 +9780,8 @@ async function init() {
     // aperto a fine caricamento col pulsante "Inizia" (vedi _hideLoaderSoon)
     _splashStart = !!_sset.splashStart;
     _splashGoals = Array.isArray(_sset.splashGoals) ? _sset.splashGoals.filter(g => typeof g === 'string' && g.trim()) : [];
+    _examOn = !_sset.examOff;   // acceso di default: si spegne dalle Impostazioni
+    _examFields = Array.isArray(_sset.examFields) ? _sset.examFields.filter(g => typeof g === 'string' && g.trim()) : [];
     if (!EDIT_MODE && _splashStart && _splashGoals.length) {
       const ul = document.getElementById('ld-goals');
       if (ul) {
@@ -9863,6 +10153,21 @@ async function init() {
   // ── Pulsante Vista Aerea ─────────────────────────────────────────────────
   document.getElementById('btn-overhead').addEventListener('click', toggleOverhead);
   document.getElementById('btn-camera').addEventListener('click', onCameraBtn);
+  // Fine prova: raccogli i dati, genera il report, e SI RESTA nella scena
+  document.getElementById('btn-endexam').addEventListener('click', openExamModal);
+  document.getElementById('exam-cancel').addEventListener('click', () => document.getElementById('exam-modal').classList.remove('open'));
+  document.getElementById('exam-ok').addEventListener('click', () => {
+    document.getElementById('exam-modal').classList.remove('open');
+    openExamReport();
+  });
+  document.getElementById('er-print').addEventListener('click', () => window.print());
+  document.getElementById('er-close').addEventListener('click', closeExamReport);
+  document.getElementById('exam-modal').addEventListener('keydown', e => {
+    e.stopPropagation();   // niente WASD nella scena mentre si scrive il nome
+    if (e.key === 'Enter') document.getElementById('exam-ok').click();
+    if (e.key === 'Escape') document.getElementById('exam-modal').classList.remove('open');
+  });
+  document.getElementById('exam-modal').addEventListener('keyup', e => e.stopPropagation());
   document.getElementById('btn-levels').addEventListener('click', () => {
     const p = document.getElementById('levels-panel');
     openLevelsPanel(!p.classList.contains('open'));
@@ -10097,6 +10402,20 @@ async function init() {
     if (gIn) {
       gIn.value = _splashGoals.join('\n');
       gIn.addEventListener('input', () => { _splashGoals = gIn.value.split('\n').map(s => s.trim()).filter(Boolean); markDirty(); });
+    }
+  }
+  // ── Fine prova: pulsante "Termina prova" + campi chiesti allo studente ──────
+  {
+    const head = document.getElementById('lg-exam-head'), grp = document.getElementById('lg-exam');
+    if (head && grp) head.addEventListener('click', () => grp.classList.toggle('collapsed'));
+    const eCb = document.getElementById('set-exam'), fIn = document.getElementById('set-exam-fields');
+    const st = SCENE_CONFIG.settings || {};
+    _examOn = !st.examOff;
+    _examFields = Array.isArray(st.examFields) ? st.examFields.slice() : [];
+    if (eCb) { eCb.checked = _examOn; eCb.addEventListener('change', () => { _examOn = eCb.checked; markDirty(); refreshEndExamBtn(); }); }
+    if (fIn) {
+      fIn.value = _examFields.join('\n');
+      fIn.addEventListener('input', () => { _examFields = fIn.value.split('\n').map(s => s.trim()).filter(Boolean); markDirty(); });
     }
   }
   // ── Sezione "Loader" comprimibile ──────────────────────────────────────────
@@ -14052,7 +14371,7 @@ function buildSceneConfigObject() {
     environmentParams: (_waterMesh && _waterMesh.parent) ? Object.assign({}, _seaParams) : null,   // parametri del mare
     userObjects:   serializeUserObjects(false),
     description:    _sceneDesc || undefined,
-    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined, splashStart: _splashStart || undefined, splashGoals: _splashGoals.length ? _splashGoals.slice() : undefined, loaderTitle: _loaderTitle || undefined, loaderCover: _loaderCover || undefined },
+    settings:      { grid: _gridShown, gridSize: _gridCellSize, floor: !_sceneFloor || _sceneFloor.visible, floorRemoved: _floorRemoved, clickTeleport: _clickTeleport, fastCollisions: _bvhOn || undefined, defaultView: _defaultView, ui: Object.assign({}, _uiPerms), partnerLogo: _partnerLogo || undefined, splashStart: _splashStart || undefined, splashGoals: _splashGoals.length ? _splashGoals.slice() : undefined, loaderTitle: _loaderTitle || undefined, loaderCover: _loaderCover || undefined, examOff: _examOn ? undefined : true, examFields: _examFields.length ? _examFields.slice() : undefined },
     // Progetto custom: PRESERVA i campi custom (altrimenti il salvataggio sovrascrive sceneConfig e perde il flag)
     ...(SCENE_CONFIG.custom ? { custom: true, customEntry: SCENE_CONFIG.customEntry, customSettings: SCENE_CONFIG.customSettings, customEdits: SCENE_CONFIG.customEdits, customSpawn: SCENE_CONFIG.customSpawn,
         // preserva anche la config "era custom.html" per non perdere dati (ambiente/360/qualità/avatar) salvati dal vecchio runtime
