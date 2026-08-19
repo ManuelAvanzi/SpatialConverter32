@@ -3835,6 +3835,11 @@ function togglePreview() {
   } else {
     // tornando a costruire: rimetti la vista dall'alto da editor
     if (cameraMode === 'fps') toggleOverhead();
+    // …e chiudi i pannelli web aperti (YouTube/Wikipedia): in editor si renderizza col
+    // composer (OutlinePass), dove il "buco" trasparente del pannello non arriva al
+    // canvas — resterebbe un rettangolo nero con l'audio che continua a suonare.
+    for (const o of [..._uoYtActive]) stopUoYoutube(o);
+    for (const o of [..._uoWikiActive]) closeUoWiki(o);
   }
   // ricalcola la visibilità degli elementi che dipendono da play vs editor
   for (const ep of entrances) if (ep.group) ep.group.visible = !inPlay();
@@ -4365,7 +4370,9 @@ function pickQuizPoint(clientX, clientY) {
   _qRay.setFromCamera(_qNdc, viewCam());
   const hits = _qRay.intersectObjects(targets, false);
   if (!hits.length) return null;
-  return quizPoints.find(p => p.group.userData.marker === hits[0].object) || null;
+  const found = quizPoints.find(p => p.group.userData.marker === hits[0].object) || null;
+  if (found) found._pickDist = hits[0].distance;   // per il confronto con gli oggetti del ＋
+  return found;
 }
 function openQuizPoint(qp) {
   const d = qp.d;
@@ -8354,8 +8361,16 @@ function interactUserObject(o, hit, fromVR) {
   }
   if (kind === 'wiki') {
     if (!o._wiki) {
-      startUoWiki(o);   // la pagina appare NELLA scena; si scorre col mouse dentro la finestra
+      startUoWiki(o);   // la pagina appare NELLA scena; rotella per scorrerla
       if (fromVR) showNotification('🌐 Nel visore la finestra web non è visibile (limite dei contenuti esterni): usa la barra sotto il pannello');
+    } else if (hit.uv && !fromVR) {
+      // l'iframe vive SOTTO il canvas (occlusione): il click arriva qui e viene
+      // inoltrato alla pagina — i link delle voci si aprono come prima
+      try {
+        const doc = o._wiki.iframe.contentDocument;
+        const el2 = doc && doc.elementFromPoint(hit.uv.x * 640, (1 - hit.uv.y) * 800);
+        if (el2) { const a = el2.closest ? el2.closest('a') : null; if (a) a.click(); }
+      } catch {}
     }
     return true;
   }
@@ -8403,7 +8418,9 @@ function ensureCss3d() {
   _cssScene = new THREE.Scene();
   _cssRenderer = new CSS3DRenderer();
   const el = _cssRenderer.domElement;
-  el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;';
+  // SOTTO il canvas WebGL (z2): si vede solo attraverso il "buco" che il pannello
+  // scrive nel canvas (materiale punch, alpha 0) → i modelli davanti lo occludono
+  el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1;';
   document.body.appendChild(el);
   _cssRenderer.setSize(window.innerWidth, window.innerHeight);
   window.addEventListener('resize', () => _cssRenderer.setSize(window.innerWidth, window.innerHeight));
@@ -8416,6 +8433,20 @@ function ensureCss3d() {
       }
     } catch {}
   });
+}
+// Materiale "punch": scrive la profondità e ALPHA 0 nel canvas → buco trasparente
+// che lascia vedere l'iframe CSS3D sottostante; i modelli DAVANTI al pannello lo
+// coprono normalmente (fine dell'effetto raggi-X dei video sopra i muri)
+function _uoPunchOn(screen) {
+  if (screen.userData._origMat) return;
+  screen.userData._origMat = screen.material;
+  screen.material = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide });
+}
+function _uoPunchOff(screen) {
+  if (!screen.userData._origMat) return;
+  screen.material.dispose();
+  screen.material = screen.userData._origMat;
+  screen.userData._origMat = null;
 }
 function startUoYoutube(o) {
   ensureCss3d();
@@ -8431,7 +8462,7 @@ function startUoYoutube(o) {
   const obj = new CSS3DObject(iframe);
   _cssScene.add(obj);
   o._yt = { iframe, obj, screen, paused: false, muted: false, time: 0, pxScale: 2.4 / W };
-  screen.material.color = new THREE.Color(0x000000);   // il pannello fa da fondale
+  _uoPunchOn(screen);   // il pannello diventa la "finestra" trasparente sul player
   // barra controlli 3D sotto lo schermo (5 zone: -10 · pausa · +10 · audio · stop)
   const cc = document.createElement('canvas'); cc.width = 1280; cc.height = 132;
   o._ytCanvas = cc;
@@ -8450,7 +8481,7 @@ function stopUoYoutube(o) {
   _cssScene.remove(o._yt.obj); o._yt.iframe.remove();
   const i = _uoYtActive.indexOf(o); if (i !== -1) _uoYtActive.splice(i, 1);
   if (o._ytBar) { o.group.remove(o._ytBar); const mi = o.meshes.indexOf(o._ytBar); if (mi !== -1) o.meshes.splice(mi, 1); }
-  if (o._yt.screen) o._yt.screen.material.color = new THREE.Color(0xffffff);
+  if (o._yt.screen) _uoPunchOff(o._yt.screen);
   o._yt = null;
 }
 // ── Wikipedia NELLA scena: la pagina viene scaricata dall'API REST di Wikipedia
@@ -8539,6 +8570,7 @@ function startUoWiki(o) {
   const obj = new CSS3DObject(iframe);
   _cssScene.add(obj);
   o._wiki = { iframe, obj, screen, pxScale: 1.6 / W };
+  _uoPunchOn(screen);   // finestra trasparente sulla pagina: i modelli davanti la coprono
   wikiNavigate(o, ws.lang, ws.slug);
   // ── Scrollbar 3D a destra del pannello: binario + maniglia + frecce ──
   const mkTexPlane = (w, h, draw) => {
@@ -8627,6 +8659,7 @@ function startUoWiki(o) {
 }
 function closeUoWiki(o) {
   if (!o._wiki) return;
+  if (o._wiki.screen) _uoPunchOff(o._wiki.screen);
   _cssScene.remove(o._wiki.obj); o._wiki.iframe.remove();
   const i = _uoWikiActive.indexOf(o); if (i !== -1) _uoWikiActive.splice(i, 1);
   if (o._wikiBar) { o.group.remove(o._wikiBar); const mi = o.meshes.indexOf(o._wikiBar); if (mi !== -1) o.meshes.splice(mi, 1); o._wikiBar = null; }
@@ -9483,10 +9516,19 @@ async function init() {
     }
   }
 
-  // Renderer
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  // Renderer — alpha:true per l'occlusione dei pannelli CSS3D (YouTube/Wikipedia):
+  // il pannello scrive un "buco" trasparente nel canvas e l'iframe vive SOTTO il
+  // canvas, così i modelli davanti lo coprono davvero (niente effetto raggi-X)
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));   // cap su mobile (DPR 2-3) per non triplicare il costo di shading
   renderer.setSize(window.innerWidth, window.innerHeight);
+  // Il canvas resta OPACO ovunque (come prima di alpha:true): l'unica trasparenza
+  // è quella scritta dai pannelli "punch". Senza questo, con il cielo realistico
+  // (scene.background = null) il canvas sarebbe trasparente su TUTTO lo schermo e
+  // gli iframe CSS3D si vedrebbero anche fuori dal pannello.
+  renderer.setClearAlpha(1);
+  renderer.domElement.style.position = 'relative';   // sopra il layer CSS3D (z1), sotto la UI (z40+)
+  renderer.domElement.style.zIndex = '2';
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -9639,7 +9681,11 @@ async function init() {
       if (ipl) { openInfopointOverlay(ipl); isDragging = false; return; }
       // Quiz-point: clic sul marker "?" → quiz a risposta multipla
       const qzp = pickQuizPoint(e.clientX, e.clientY);
-      if (qzp) { openQuizPoint(qzp); isDragging = false; return; }
+      if (qzp) {
+        // un oggetto del ＋ (finestra wiki, PDF, video…) più VICINO del marker ha la precedenza
+        const _po = pickUserObject(e.clientX, e.clientY);
+        if (!(_po && _po.hit && _po.hit.distance < (qzp._pickDist || Infinity))) { openQuizPoint(qzp); isDragging = false; return; }
+      }
       // Infopoint del ＋ con la lente: stesso overlay a schermo intero
       const nl = pickNoteLens(e.clientX, e.clientY);
       if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); isDragging = false; return; }
@@ -9715,10 +9761,11 @@ async function init() {
       // tap pulito: lente infopoint, poi oggetti utente (PDF/video/portal), poi interact
       const t = e.changedTouches[0];
       const ipl = inPlay() ? pickInfopointLens(t.clientX, t.clientY) : null;
-      const qzp = (!ipl && inPlay()) ? pickQuizPoint(t.clientX, t.clientY) : null;
+      let qzp = (!ipl && inPlay()) ? pickQuizPoint(t.clientX, t.clientY) : null;
       const nl = (!ipl && !qzp && inPlay()) ? pickNoteLens(t.clientX, t.clientY) : null;
       const apm = (!ipl && !qzp && !nl && inPlay()) ? pickAudiopointMarker(t.clientX, t.clientY) : null;
-      const up = (ipl || qzp || nl || apm) ? null : pickUserObject(t.clientX, t.clientY);
+      const up = (ipl || nl || apm) ? null : pickUserObject(t.clientX, t.clientY);
+      if (qzp && up && up.hit && up.hit.distance < (qzp._pickDist || Infinity)) qzp = null;   // l'oggetto davanti vince
       if (ipl) { openInfopointOverlay(ipl); }
       else if (qzp) { openQuizPoint(qzp); }
       else if (nl) { openInfopointOverlay({ title: nl.extra.title, text: nl.extra.text, img: nl.extra.img, editable: false }); }
@@ -11156,7 +11203,13 @@ async function loadScene() {
 
 function loadGLTF(loader, url, onProgress) {
   return new Promise((resolve, reject) => {
-    loader.load(url, resolve, e => onProgress(e.loaded / e.total), reject);
+    // Se la risposta non ha Content-Length (gzip/chunked) e.total è 0: e.loaded/e.total
+    // faceva Infinity e il loader scriveva "GLB: Infinity%". Qui la frazione diventa
+    // null e chi chiama mostra i MB scaricati al posto della percentuale.
+    loader.load(url, resolve, e => {
+      const frac = (e && e.lengthComputable && e.total > 0) ? Math.min(1, e.loaded / e.total) : null;
+      onProgress(frac, e ? e.loaded : 0);
+    }, reject);
   });
 }
 
@@ -11217,7 +11270,7 @@ async function loadModel() {
       if (cached) {
         setProgress(20, 'Caricamento da cache...');
         const url = URL.createObjectURL(new Blob([cached], { type: 'model/gltf-binary' }));
-        const gltf = await loadGLTF(gltfLoader, url, p => setProgress(20 + p * 60, `Cache: ${Math.round(p*100)}%`));
+        const gltf = await loadGLTF(gltfLoader, url, (p, b) => setProgress(20 + (p == null ? 0 : p) * 60, p == null ? `Cache: ${(b / 1048576).toFixed(1)} MB` : `Cache: ${Math.round(p*100)}%`));
         URL.revokeObjectURL(url);
         addModelToScene(gltf);
         setProgress(82, 'Modello caricato dalla cache ✓');
@@ -11236,7 +11289,7 @@ async function loadModel() {
   for (const path of glbCandidates) {
     try {
       setProgress(20, `Provo ${path}...`);
-      const gltf = await loadGLTF(gltfLoader, path + bust, p => setProgress(20 + p * 60, `GLB: ${Math.round(p*100)}%`));
+      const gltf = await loadGLTF(gltfLoader, path + bust, (p, b) => setProgress(20 + (p == null ? 0 : p) * 60, p == null ? `GLB: ${(b / 1048576).toFixed(1)} MB` : `GLB: ${Math.round(p*100)}%`));
       addModelToScene(gltf);
       return true;
     } catch(e) { /* non trovato, continua */ }
@@ -13762,6 +13815,11 @@ function applySkyParamsTo(sky) {
   u.rayleigh.value = cl(_skyParams.rayleigh, 0.2, 4);
   u.mieCoefficient.value = cl(_skyParams.mie, 0.0005, 0.05);
   u.mieDirectionalG.value = cl(_skyParams.mieG, 0.5, 0.95);
+  // Il SOLE va messo sempre: se resta a (0,0,0) lo shader fa normalize(0,0,0) = NaN
+  // → cielo nero e, peggio, l'environment generato col PMREM da quel cielo è NaN e
+  // annerisce TUTTI i materiali PBR (accendendo il Cielo dinamico spariva la scena).
+  // Stesso pavimento di 2° di updateSkySun: col sole all'orizzonte resta un chiarore.
+  u.sunPosition.value.copy(_sunVec(Math.max(_sunElev, 2), _sunAzim));
 }
 function _sunVec(elev, azim) {
   const e = elev * Math.PI / 180, a = azim * Math.PI / 180;
