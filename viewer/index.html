@@ -1873,6 +1873,7 @@
     <button id="ce-prop-place" class="ce-prop" title="Scegli con un clic il punto della scena dove posizionarlo (vista dall'alto, ESC per annullare)" style="display:none">Riposiziona (clic sulla scena)</button>
     <button id="ce-prop-swapimg" class="ce-prop" title="Sostituisci il file dell'immagine: posizione, rotazione e scala restano quelle" style="display:none">Sostituisci immagine</button>
     <button id="ce-prop-edituo" class="ce-prop" title="Modifica titolo e testo dell'infopoint" style="display:none">Modifica contenuto</button>
+    <button id="ce-prop-editurl" class="ce-prop" title="Cambia il link senza rifare l'oggetto: posizione, rotazione e scala restano quelle" style="display:none">Modifica URL</button>
   </div>
   <!-- Componente Materiale (oggetti con materiale standard: pavimento, forme del catalogo…) -->
   <div id="mat-comp" style="display:none">
@@ -7641,8 +7642,8 @@ function uoSpawnPose() {
 // Flusso di creazione di un contenuto del ＋ (condiviso: menu ＋ del play e ＋ CONTENUTI dell'editor)
 function openAddContentFlow(t) {
   if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
-  else if (t === 'youtube') { document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-modal').classList.add('open'); }
-  else if (t === 'wiki') { document.getElementById('uo-wiki-q').value = ''; document.getElementById('uo-wiki-modal').classList.add('open'); }
+  else if (t === 'youtube') { _uoUrlEditTarget = null; document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-ok').textContent = 'Aggiungi'; document.getElementById('uo-yt-modal').classList.add('open'); }
+  else if (t === 'wiki') { _uoUrlEditTarget = null; document.getElementById('uo-wiki-q').value = ''; document.getElementById('uo-wiki-ok').textContent = 'Aggiungi'; document.getElementById('uo-wiki-modal').classList.add('open'); }
   else if (t === 'portal') { openPortalCreateModal(); }
   else if (t === 'note') {
     _uoEditTarget = null;   // modalità CREAZIONE (il modale è condiviso con la modifica)
@@ -9322,6 +9323,27 @@ function openUoEditor(o) {
     document.getElementById('uo-portal-modal').classList.add('open');
   }
 }
+// ── "Modifica URL": cambia il video o la voce senza rifare l'oggetto ─────────
+// Serve per le rassegne di video: si incolla il link nuovo e posizione, rotazione
+// e scala del pannello restano quelle che si erano sistemate.
+let _uoUrlEditTarget = null;
+function openUoUrlEditor(o) {
+  if (!o) return;
+  if (o.type === 'youtube') {
+    _uoUrlEditTarget = o;
+    const id = (o.extra && o.extra.videoId) || '';
+    document.getElementById('uo-yt-url').value = id ? 'https://youtu.be/' + id : '';
+    document.getElementById('uo-yt-ok').textContent = 'Salva modifiche';
+    document.getElementById('uo-yt-modal').classList.add('open');
+    setTimeout(() => { const el = document.getElementById('uo-yt-url'); el.focus(); el.select(); }, 50);
+  } else if (o.type === 'wiki') {
+    _uoUrlEditTarget = o;
+    document.getElementById('uo-wiki-q').value = (o.extra && o.extra.url) || '';
+    document.getElementById('uo-wiki-ok').textContent = 'Salva modifiche';
+    document.getElementById('uo-wiki-modal').classList.add('open');
+    setTimeout(() => { const el = document.getElementById('uo-wiki-q'); el.focus(); el.select(); }, 50);
+  }
+}
 // ── Lista oggetti in editor (tab Spatial ▸ Oggetti) ──
 const UO_TYPE_LABEL = { model: 'Modello 3D', image: 'Immagine', note: 'Infopoint', bg360: 'Sfondo 360°', youtube: 'YouTube', mp4: 'Video MP4', pdf: 'PDF', wiki: 'Wikipedia', portal: 'Portal', shape: 'Forma', light: 'Luce', empty: 'Cartella', audio: 'Audio' };
 function renderUserObjectList() {
@@ -9508,16 +9530,28 @@ function selectionTargets() {
       handleUserFile(t, e.target.files[0]); e.target.value = '';
     });
   }
-  document.getElementById('uo-yt-cancel').onclick = () => document.getElementById('uo-yt-modal').classList.remove('open');
+  document.getElementById('uo-yt-cancel').onclick = () => { document.getElementById('uo-yt-modal').classList.remove('open'); _uoUrlEditTarget = null; };
   document.getElementById('uo-yt-ok').onclick = async () => {
     const url = document.getElementById('uo-yt-url').value.trim();
     const m = url.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([\w-]{6,})/);
     if (!m) { showNotification('Link YouTube non riconosciuto'); return; }
     document.getElementById('uo-yt-modal').classList.remove('open');
+    // MODIFICA URL di un video esistente: il pannello non cambia aspetto (l'etichetta
+    // e' generica), basta il nuovo id — e se sta suonando riparte sul video nuovo
+    if (_uoUrlEditTarget && _uoUrlEditTarget.type === 'youtube') {
+      const o = _uoUrlEditTarget; _uoUrlEditTarget = null;
+      o.extra = o.extra || {}; o.extra.videoId = m[1];
+      if (o._yt) { stopUoYoutube(o); startUoYoutube(o); }
+      saveUserObjects();
+      if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+      if (_uoSelected === o) showUoPill(o);
+      showNotification('✅ Video aggiornato');
+      return;
+    }
     await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Video aggiunto');
   };
-  document.getElementById('uo-wiki-cancel').onclick = () => document.getElementById('uo-wiki-modal').classList.remove('open');
+  document.getElementById('uo-wiki-cancel').onclick = () => { document.getElementById('uo-wiki-modal').classList.remove('open'); _uoUrlEditTarget = null; };
   document.getElementById('uo-wiki-ok').onclick = async () => {
     const q = document.getElementById('uo-wiki-q').value.trim();
     if (!q) { showNotification('Scrivi una voce o incolla un link Wikipedia'); return; }
@@ -9530,6 +9564,21 @@ function selectionTargets() {
     let title = q; try { title = decodeURIComponent(slug).replace(/_/g, ' '); } catch {}
     const url = 'https://' + lang + '.m.wikipedia.org/wiki/' + slug + '?useskin=minerva';   // skin mobile: leggibile nella finestra
     document.getElementById('uo-wiki-modal').classList.remove('open');
+    // MODIFICA URL di una finestra esistente: qui il pannello mostra il nome della
+    // voce, quindi il contenuto va ricostruito (il gruppo, e la sua posa, restano)
+    if (_uoUrlEditTarget && _uoUrlEditTarget.type === 'wiki') {
+      const o = _uoUrlEditTarget; _uoUrlEditTarget = null;
+      const wasOpen = !!o._wiki;
+      if (wasOpen) closeUoWiki(o);
+      o.name = title; o.extra = o.extra || {}; o.extra.url = url;
+      await _rebuildUoContent(o, buildUoWiki);
+      saveUserObjects();
+      if (EDIT_MODE) { markDirty(); renderUserObjectList(); if (typeof scheduleExtras === 'function') scheduleExtras(); }
+      if (_uoSelected === o) showUoPill(o);
+      if (wasOpen) startUoWiki(o);
+      showNotification('✅ Voce aggiornata');
+      return;
+    }
     await addUserObject(Object.assign({ type: 'wiki', name: title, extra: { url } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Finestra Wikipedia aggiunta');
   };
@@ -9697,6 +9746,8 @@ function selectionTargets() {
   if (ceSwap) ceSwap.addEventListener('click', () => _openSwap(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
   const ceEdit = document.getElementById('ce-prop-edituo');
   if (ceEdit) ceEdit.addEventListener('click', () => openUoEditor(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
+  const ceUrl = document.getElementById('ce-prop-editurl');
+  if (ceUrl) ceUrl.addEventListener('click', () => openUoUrlEditor(gizmoTarget ? userObjects.find(u => u.group === gizmoTarget) : null));
   // "Riposiziona (clic sulla scena)": scegli il punto dalla vista dall'alto (come per infopoint/audiopoint)
   const cePlace = document.getElementById('ce-prop-place');
   if (cePlace) cePlace.addEventListener('click', () => {
@@ -12478,6 +12529,9 @@ function refreshInspectorProps() {
     if (swbtn) swbtn.style.display = (uoSel && uoSel.type === 'image') ? '' : 'none';
     if (edbtn) edbtn.style.display = (uoSel && uoSel.type === 'note') ? '' : 'none';   // i portal hanno già il loro pannello
     if (plbtn) plbtn.style.display = (uoSel && uoSel.type !== 'bg360') ? '' : 'none';  // lo sfondo 360 non ha un "punto"
+    // "Modifica URL": cambiare video/voce senza rifare l'oggetto (rassegne di video)
+    const eubtn = document.getElementById('ce-prop-editurl');
+    if (eubtn) eubtn.style.display = (uoSel && (uoSel.type === 'youtube' || uoSel.type === 'wiki')) ? '' : 'none';
   }
   // Pannello "Animazione": solo per i modelli con una clip
   const ch = _inspectorModel;
