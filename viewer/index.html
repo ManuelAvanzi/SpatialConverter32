@@ -338,47 +338,74 @@
       background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 2px 7px; }
     .am-sep { height: 1px; background: rgba(255,255,255,.09); margin: 5px 8px; }
     /* Modali leggere (YouTube / Portale / conferma) */
-    /* ── Report di fine prova: documento chiaro sopra la scena, pensato per la stampa ── */
-    #exam-report { position: fixed; inset: 0; z-index: 300; display: none; overflow: auto;
-      background: #eef1f6; color: #1b2430; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; padding: 18px 16px 60px; }
+    /* ── Report di fine prova: stesso linguaggio degli altri overlay della
+       piattaforma (vetro scuro sopra la scena sfocata), non una pagina a parte.
+       In STAMPA diventa un documento chiaro: un PDF nero non si consegna. ── */
+    #exam-report { position: fixed; inset: 0; z-index: 118; display: none; overflow-y: auto;
+      background: rgba(6,10,18,.62); backdrop-filter: blur(4px); padding: 22px 16px 44px;
+      font-family: 'Segoe UI', sans-serif; color: #eef2f8; }
     #exam-report.open { display: block; }
-    #exam-report .er-bar { max-width: 780px; margin: 0 auto 14px; display: flex; gap: 10px; flex-wrap: wrap; }
-    #exam-report .er-bar button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 8px; padding: 9px 16px; }
-    #exam-report .er-print { border: 0; background: #2f6fd0; color: #fff; }
-    #exam-report .er-close { border: 1px solid #c3ccd9; background: #fff; color: #46536a; }
-    #exam-report .er-sheet { max-width: 780px; margin: 0 auto; background: #fff; padding: 34px 40px 42px;
-      border-radius: 10px; box-shadow: 0 2px 18px rgba(0,0,0,.1); }
-    #exam-report .er-h1 { font-size: 1.55rem; margin: 0 0 4px; }
-    #exam-report .er-sub { color: #6b7a8d; margin: 0 0 20px; font-size: .9rem; }
-    #exam-report .er-h2 { font-size: 1.04rem; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 2px solid #e6eaf0;
-      display: flex; align-items: center; gap: 10px; }
-    #exam-report .er-badge { font-size: .76rem; font-weight: 700; color: #2f6fd0; background: #eaf2ff; border-radius: 999px; padding: 2px 10px; }
-    #exam-report .er-who { border-collapse: collapse; margin: 0 0 6px; }
-    #exam-report .er-who th { text-align: left; color: #6b7a8d; font-weight: 600; padding: 3px 22px 3px 0; font-size: .88rem; }
-    #exam-report .er-who td { padding: 3px 0; font-weight: 700; }
-    #exam-report .er-q { border: 1px solid #e6eaf0; border-radius: 9px; padding: 11px 14px; margin-bottom: 9px; break-inside: avoid; }
-    #exam-report .er-qh { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
-    #exam-report .er-qn { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #2f6fd0; color: #fff;
-      font-size: .76rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-    #exam-report .er-qt { font-weight: 700; }
-    #exam-report .er-qr { font-size: .88rem; color: #46536a; margin-top: 2px; }
-    #exam-report .er-note { white-space: pre-wrap; background: #f7f9fc; border-left: 3px solid #cfd9e6;
-      padding: 7px 10px; border-radius: 0 6px 6px 0; margin-top: 6px; }
-    #exam-report .er-ok { color: #1a7f45; font-weight: 700; }
-    #exam-report .er-warn { color: #a06a08; font-weight: 700; }
-    #exam-report .er-ko { color: #b3352b; font-weight: 700; }
+    #exam-report .er-sheet { width: min(680px, 94vw); margin: 0 auto; box-sizing: border-box;
+      background: rgba(14,18,26,.98); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.16);
+      border-radius: 20px; padding: 24px 26px 26px; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
+    #exam-report .er-bar { width: min(680px, 94vw); margin: 0 auto 12px; display: flex; gap: 8px; justify-content: flex-end; }
+    #exam-report .er-bar button { padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: .84rem;
+      font-weight: 600; font-family: inherit; border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06); color: #dde5f0; }
+    #exam-report .er-print { background: #4a9eff; border-color: #4a9eff; color: #fff; }
+    #exam-report .er-print:hover { background: #3b8ef0; }
+    #exam-report .er-close:hover { background: rgba(255,255,255,.12); }
+    #exam-report .er-h1 { font-size: 1.28rem; font-weight: 700; margin: 0 0 3px; color: #fff; }
+    #exam-report .er-sub { color: #8ea0b8; margin: 0 0 18px; font-size: .8rem; }
+    #exam-report .er-h2 { font-size: .94rem; font-weight: 700; margin: 20px 0 9px; padding-bottom: 7px;
+      border-bottom: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; gap: 9px; }
+    #exam-report .er-badge { font-size: .72rem; font-weight: 700; color: #9fcbff;
+      background: rgba(74,158,255,.16); border: 1px solid rgba(74,158,255,.3); border-radius: 999px; padding: 2px 9px; }
+    #exam-report .er-who { border-collapse: collapse; margin: 0 0 4px; }
+    #exam-report .er-who th { text-align: left; color: #8ea0b8; font-weight: 600; padding: 3px 22px 3px 0; font-size: .8rem; }
+    #exam-report .er-who td { padding: 3px 0; font-weight: 700; font-size: .84rem; }
+    #exam-report .er-q { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+      border-radius: 11px; padding: 11px 13px; margin-bottom: 8px; break-inside: avoid; }
+    #exam-report .er-qh { display: flex; gap: 9px; align-items: baseline; margin-bottom: 5px; }
+    #exam-report .er-qn { flex: none; width: 21px; height: 21px; border-radius: 50%; background: #4a9eff; color: #fff;
+      font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+    #exam-report .er-qt { font-weight: 700; font-size: .88rem; color: #eef2f8; }
+    #exam-report .er-qr { font-size: .82rem; color: #aebbcd; margin-top: 2px; }
+    #exam-report .er-qr b { color: #e8eef7; }
+    #exam-report .er-note { white-space: pre-wrap; background: rgba(0,0,0,.22); border-left: 2px solid rgba(74,158,255,.45);
+      padding: 7px 10px; border-radius: 0 7px 7px 0; margin-top: 6px; color: #cdd8e6; }
+    #exam-report .er-ok { color: #7fe3a4; font-weight: 700; }
+    #exam-report .er-warn { color: #f0c274; font-weight: 700; }
+    #exam-report .er-ko { color: #ff9b93; font-weight: 700; }
     #exam-report .er-tasks { list-style: none; padding: 0; margin: 0; }
-    #exam-report .er-tasks li { padding: 5px 0; border-bottom: 1px solid #f0f3f7; font-size: .92rem; }
-    #exam-report .er-tasks li.er-done { color: #1a7f45; }
-    #exam-report .er-shot { display: block; max-width: 100%; max-height: 300px; border-radius: 7px; margin-top: 9px; border: 1px solid #e6eaf0; }
-    #exam-report a { color: #2f6fd0; word-break: break-all; }
-    #exam-report .er-foot { color: #94a1b3; font-size: .78rem; margin-top: 24px; }
-    /* In stampa resta SOLO il report: la scena, la UI e la barra dei pulsanti spariscono */
+    #exam-report .er-tasks li { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.07); font-size: .85rem; color: #cdd8e6; }
+    #exam-report .er-tasks li.er-done { color: #7fe3a4; }
+    #exam-report .er-shot { display: block; max-width: 100%; max-height: 280px; border-radius: 9px; margin-top: 9px;
+      border: 1px solid rgba(255,255,255,.12); }
+    #exam-report a { color: #7fb7ff; word-break: break-all; }
+    #exam-report .er-foot { color: #6f7f94; font-size: .72rem; margin-top: 20px; }
+    /* In stampa: solo il report, e su carta bianca con testo scuro */
     @media print {
       body > *:not(#exam-report) { display: none !important; }
-      #exam-report { position: static; overflow: visible; background: #fff; padding: 0; }
+      #exam-report { position: static; overflow: visible; background: #fff; backdrop-filter: none;
+        padding: 0; color: #1b2430; }
       #exam-report .er-bar { display: none; }
-      #exam-report .er-sheet { max-width: none; box-shadow: none; border-radius: 0; padding: 0; }
+      #exam-report .er-sheet { width: auto; max-width: none; background: #fff; backdrop-filter: none;
+        box-shadow: none; border: 0; border-radius: 0; padding: 0; }
+      #exam-report .er-h1 { color: #10161f; }
+      #exam-report .er-sub, #exam-report .er-who th { color: #56657c; }
+      #exam-report .er-h2 { border-bottom-color: #d8dee7; }
+      #exam-report .er-badge { color: #2f6fd0; background: #eaf2ff; border-color: #cfe0f8; }
+      #exam-report .er-q { background: #fff; border-color: #dfe5ee; }
+      #exam-report .er-qt, #exam-report .er-qr b { color: #10161f; }
+      #exam-report .er-qr { color: #46536a; }
+      #exam-report .er-note { background: #f6f8fb; color: #35415a; border-left-color: #bfd4ef; }
+      #exam-report .er-ok { color: #1a7f45; } #exam-report .er-warn { color: #a06a08; } #exam-report .er-ko { color: #b3352b; }
+      #exam-report .er-tasks li { color: #35415a; border-bottom-color: #eceff4; }
+      #exam-report .er-tasks li.er-done { color: #1a7f45; }
+      #exam-report .er-shot { border-color: #dfe5ee; }
+      #exam-report a { color: #2f6fd0; }
+      #exam-report .er-foot { color: #94a1b3; }
     }
     .uo-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center; z-index: 120; }
@@ -730,6 +757,15 @@
     /* Nav in scena (Vista aerea / Terza persona): sfondo scuro più opaco, leggibili sopra la scena */
     #scene-nav .tool-btn { background: rgba(14,18,26,.82); border-color: rgba(255,255,255,.26); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
     #scene-nav .tool-btn svg { opacity: 1; }
+    /* "Termina prova" a prova completata: acceso e pulsante, per chiamare il gesto finale */
+    #btn-endexam.ready { background: rgba(74,158,255,.92); border-color: #7fb7ff; color: #fff;
+      box-shadow: 0 0 0 0 rgba(74,158,255,.55); animation: examReady 2s ease-in-out infinite; }
+    #btn-endexam.ready:hover { background: #4a9eff; }
+    @keyframes examReady {
+      0%   { box-shadow: 0 0 0 0 rgba(74,158,255,.5); }
+      70%  { box-shadow: 0 0 0 9px rgba(74,158,255,0); }
+      100% { box-shadow: 0 0 0 0 rgba(74,158,255,0); }
+    }
     /* Prompt "ruota il telefono" (solo visitatore su smartphone in verticale) */
     #rotate-prompt { position: fixed; inset: 0; z-index: 200; display: none; flex-direction: column; align-items: center;
       justify-content: center; gap: 16px; background: rgba(7,12,19,.97); color: #dfe8f3; text-align: center; padding: 24px;
@@ -4352,7 +4388,17 @@ function _examHasActivity() {
 }
 function refreshEndExamBtn() {
   const b = document.getElementById('btn-endexam'); if (!b) return;
-  b.style.display = (_examOn && inPlay() && _examHasActivity()) ? '' : 'none';
+  const on = _examOn && inPlay() && _examHasActivity();
+  b.style.display = on ? '' : 'none';
+  // Tutto svolto: il pulsante si accende, cosi' si capisce che e' il momento di
+  // consegnare (prima restava un pulsante qualunque in mezzo agli altri)
+  b.classList.toggle('ready', on && _examAllDone());
+}
+// Nessuna domanda del quiz e nessuna task di quest ancora da fare
+function _examAllDone() {
+  const qOk = !quizPoints.length || quizPoints.every(p => _qzDone(p.q, p.d));
+  const tOk = quests.filter(q => q.tasks && q.tasks.length).every(q => q.done.size >= q.tasks.length);
+  return qOk && tOk;
 }
 // Cosa risulta svolto, letto dal diario + dagli archivi che già esistevano
 function examCollect() {
@@ -4490,6 +4536,9 @@ function openExamReport() {
     + '<div class="er-foot">Documento generato sul dispositivo dello studente — MetaReality</div>';
   ov.classList.add('open');
   ov.scrollTop = 0;
+  // stesso gesto della scheda a schermo intero: l'avatar si ferma subito, niente
+  // tasti rimasti premuti sotto l'overlay
+  try { for (const k in keys) keys[k] = false; touchMoveX = touchMoveZ = 0; isDragging = false; } catch {}
 }
 function closeExamReport() {
   const ov = document.getElementById('exam-report'); if (ov) ov.classList.remove('open');
@@ -4862,6 +4911,9 @@ function closeInfopointOverlay() {
 }
 // true mentre la scheda infopoint è a schermo intero: i comandi di gioco (WASD/mouse-look/joystick) restano bloccati
 function infopointOverlayOpen() { const o = document.getElementById('ip-overlay'); return !!(o && o.classList.contains('open')); }
+// Report di fine prova aperto: come la scheda a schermo intero, la scena si ferma
+// (niente WASD, niente mouse-look, niente tap che gira la visuale)
+function examReportOpen() { const o = document.getElementById('exam-report'); return !!(o && o.classList.contains('open')); }
 function _ipoEditMode(on) {
   document.getElementById('ipo-editbox').style.display = on ? 'block' : 'none';
   document.getElementById('ipo-text').style.display = on ? 'none' : 'block';
@@ -10079,7 +10131,7 @@ async function init() {
 
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
-    if (infopointOverlayOpen()) return;   // scheda a schermo aperta: niente mouse-look
+    if (infopointOverlayOpen() || examReportOpen()) return;   // scheda o report aperti: niente mouse-look
     if (gizmoDragging || (transformControls && transformControls.axis)) return; // gizmo ha priorità
     isDragging = true;
     dragMoved  = false;
@@ -10193,7 +10245,7 @@ async function init() {
   // il dito che ruota la visuale (tracking per identifier, non touches[0])
   let _lookTouchId = null;
   canvas.addEventListener('touchstart', e => {
-    if (infopointOverlayOpen()) return;            // scheda a schermo aperta: niente look/tap sulla scena
+    if (infopointOverlayOpen() || examReportOpen()) return;   // scheda o report aperti: niente look/tap sulla scena
     if (_lookTouchId !== null) return;             // già un dito che guarda
     const t = e.changedTouches[0];                 // il dito NUOVO su questo canvas
     _lookTouchId = t.identifier;
@@ -10263,6 +10315,7 @@ async function init() {
 
     // Scheda infopoint a schermo intero: blocca i comandi di gioco (Esc la chiude)
     if (actionImageOpen()) { if (e.code === 'Escape') closeActionImage(); return; }
+    if (examReportOpen()) { if (e.code === 'Escape') closeExamReport(); return; }
     if (infopointOverlayOpen()) { if (e.code === 'Escape') closeInfopointOverlay(); return; }
 
     keys[e.code] = true;
@@ -16905,7 +16958,7 @@ function animate(timestamp, frame) {
     const speed = MOVE_SPEED * (isSprinting ? SPRINT_MULTIPLIER : 1);
 
     moveDir.set(0, 0, 0);
-    if (!infopointOverlayOpen() && !actionImageOpen()) {   // scheda/immagine a schermo aperta: l'avatar resta fermo (gravità/collisioni restano attive)
+    if (!infopointOverlayOpen() && !actionImageOpen() && !examReportOpen()) {   // scheda/immagine/report aperti: l'avatar resta fermo (gravità/collisioni restano attive)
       if (keys['KeyW'] || keys['ArrowUp'])    moveDir.z -= 1;
       if (keys['KeyS'] || keys['ArrowDown'])  moveDir.z += 1;
       if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.x -= 1;
