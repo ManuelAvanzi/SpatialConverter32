@@ -342,12 +342,13 @@
        piattaforma (vetro scuro sopra la scena sfocata), non una pagina a parte.
        In STAMPA diventa un documento chiaro: un PDF nero non si consegna. ── */
     #exam-report { position: fixed; inset: 0; z-index: 118; display: none; overflow-y: auto;
-      background: rgba(6,10,18,.62); backdrop-filter: blur(4px); padding: 22px 16px 44px;
+      background: rgba(6,10,18,.34); backdrop-filter: blur(3px); padding: 22px 16px 44px;
       font-family: 'Segoe UI', sans-serif; color: #eef2f8; }
     #exam-report.open { display: block; }
     #exam-report .er-sheet { width: min(680px, 94vw); margin: 0 auto; box-sizing: border-box;
-      background: rgba(14,18,26,.98); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.16);
-      border-radius: 20px; padding: 24px 26px 26px; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
+      background: rgba(14,18,26,.74); backdrop-filter: blur(22px) saturate(1.2);
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 20px; padding: 24px 26px 26px; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
     #exam-report .er-bar { width: min(680px, 94vw); margin: 0 auto 12px; display: flex; gap: 8px; justify-content: flex-end; }
     #exam-report .er-bar button { padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: .84rem;
       font-weight: 600; font-family: inherit; border: 1px solid rgba(255,255,255,.16);
@@ -355,6 +356,11 @@
     #exam-report .er-print { background: #4a9eff; border-color: #4a9eff; color: #fff; }
     #exam-report .er-print:hover { background: #3b8ef0; }
     #exam-report .er-close:hover { background: rgba(255,255,255,.12); }
+    #exam-report .er-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    #exam-report .er-cap { flex: none; width: 42px; height: 42px; border-radius: 12px; display: flex;
+      align-items: center; justify-content: center; background: rgba(74,158,255,.16);
+      border: 1px solid rgba(74,158,255,.34); color: #9fcbff; }
+    #exam-report .er-cap svg { width: 22px; height: 22px; }
     #exam-report .er-h1 { font-size: 1.28rem; font-weight: 700; margin: 0 0 3px; color: #fff; }
     #exam-report .er-sub { color: #8ea0b8; margin: 0 0 18px; font-size: .8rem; }
     #exam-report .er-h2 { font-size: .94rem; font-weight: 700; margin: 20px 0 9px; padding-bottom: 7px;
@@ -364,7 +370,7 @@
     #exam-report .er-who { border-collapse: collapse; margin: 0 0 4px; }
     #exam-report .er-who th { text-align: left; color: #8ea0b8; font-weight: 600; padding: 3px 22px 3px 0; font-size: .8rem; }
     #exam-report .er-who td { padding: 3px 0; font-weight: 700; font-size: .84rem; }
-    #exam-report .er-q { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+    #exam-report .er-q { background: rgba(10,14,22,.42); border: 1px solid rgba(255,255,255,.11);
       border-radius: 11px; padding: 11px 13px; margin-bottom: 8px; break-inside: avoid; }
     #exam-report .er-qh { display: flex; gap: 9px; align-items: baseline; margin-bottom: 5px; }
     #exam-report .er-qn { flex: none; width: 21px; height: 21px; border-radius: 50%; background: #4a9eff; color: #fff;
@@ -393,6 +399,7 @@
       #exam-report .er-sheet { width: auto; max-width: none; background: #fff; backdrop-filter: none;
         box-shadow: none; border: 0; border-radius: 0; padding: 0; }
       #exam-report .er-h1 { color: #10161f; }
+      #exam-report .er-cap { background: #eaf2ff; border-color: #cfe0f8; color: #2f6fd0; }
       #exam-report .er-sub, #exam-report .er-who th { color: #56657c; }
       #exam-report .er-h2 { border-bottom-color: #d8dee7; }
       #exam-report .er-badge { color: #2f6fd0; background: #eaf2ff; border-color: #cfe0f8; }
@@ -1354,6 +1361,7 @@
 <!-- Report di fine prova: pannello a schermo intero, stampabile (→ Salva come PDF) -->
 <div id="exam-report">
   <div class="er-bar">
+    <button class="er-close" id="er-retry" style="display:none">Rifai la prova</button>
     <button class="er-print" id="er-print">Salva in PDF / Stampa</button>
     <button class="er-close" id="er-close">Chiudi e torna nella scena</button>
   </div>
@@ -2054,6 +2062,7 @@
       <div class="sf-hint" id="qzc-root-hint" style="margin-bottom:9px"></div>
       <div class="set-row" style="cursor:default;margin-top:2px"><span style="flex:1">Fine prova</span></div>
       <label class="set-row" title="Compare solo nelle scene che hanno un quiz o una quest"><input type="checkbox" id="qzc-exam" checked> Pulsante &#8220;Termina prova&#8221;</label>
+      <label class="set-row" title="Nel report compare &#8220;Rifai la prova&#8221;: azzera le risposte e si riparte da capo"><input type="checkbox" id="qzc-retry"> Permetti di rifare la prova</label>
       <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Dati da chiedere</span></div>
       <textarea id="qzc-exam-fields" rows="3" placeholder="Un campo per riga — es. Nome e cognome" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
       <div class="sf-hint">Chi visita preme &#8220;Termina prova&#8221;, compila questi campi e ottiene un report da salvare in PDF: risposte date coi tentativi e quella corretta, quest completate, testi degli infopoint e contenuti aggiunti. Nessun dato lascia il dispositivo: il file lo consegna lo studente. Vuoto = &#8220;Nome e cognome&#8221; e &#8220;Classe&#8221;.</div>
@@ -4473,9 +4482,14 @@ function buildExamReport() {
   const stamp = now.toLocaleDateString('it-IT') + ' · ' + now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const qDone = data.quiz.filter(q => q.right).length;   // corrette, non solo svolte
 
+  // Cappello da diplomato: la stessa icona dei marker delle domande nello spazio,
+  // cosi' la schermata finale parla la lingua del quiz
+  const CAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>';
   let h = '';
-  h += `<h1 class="er-h1">${escHtml(proj)}</h1>`;
-  h += `<p class="er-sub">Report delle attività svolte — ${escHtml(stamp)} · durata ${mins} min</p>`;
+  h += `<div class="er-head"><div class="er-cap">${CAP}</div><div>`
+     + `<div class="er-h1">${escHtml(proj)}</div>`
+     + `<div class="er-sub" style="margin:0">Report delle attività svolte — ${escHtml(stamp)} · durata ${mins} min</div>`
+     + `</div></div>`;
   if (who.some(w => w.value)) {
     h += `<table class="er-who">` + who.map(w => `<tr><th>${escHtml(w.label)}</th><td>${escHtml(w.value) || '—'}</td></tr>`).join('') + `</table>`;
   }
@@ -4535,6 +4549,8 @@ function openExamReport() {
   const ov = document.getElementById('exam-report'); if (!ov) return;
   ov.querySelector('.er-sheet').innerHTML = buildExamReport()
     + '<div class="er-foot">Documento generato sul dispositivo dello studente — MetaReality</div>';
+  { const q = _sceneQuiz(); const rb = document.getElementById('er-retry');
+    if (rb) rb.style.display = (q && q.retry) ? '' : 'none'; }
   ov.classList.add('open');
   ov.scrollTop = 0;
   // stesso gesto della scheda a schermo intero: l'avatar si ferma subito, niente
@@ -4543,6 +4559,20 @@ function openExamReport() {
 }
 function closeExamReport() {
   const ov = document.getElementById('exam-report'); if (ov) ov.classList.remove('open');
+}
+// "Rifai la prova": azzera le risposte del quiz e il diario, i marker tornano blu.
+// Attivabile per quiz (q.retry) — di norma spento: una verifica non si ripete.
+function examRetry() {
+  const q = _sceneQuiz();
+  if (!confirm('Ricominciare la prova da capo? Le risposte date verranno cancellate.')) return;
+  _quizDoneCache = new Set();
+  try { localStorage.removeItem('sc32-quizdone' + _KP); } catch {}
+  diaryReset();
+  for (const qp of quizPoints) refreshQuizMarker(qp);
+  renderQuizChecklist();
+  refreshEndExamBtn();
+  closeExamReport();
+  showNotification('Prova azzerata: puoi rifarla da capo');
 }
 // ── Creazione / rimozione ──
 function _qzNextQuizId() { return uiQuizzes.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1; }
@@ -4887,6 +4917,11 @@ function syncQuizRootUI(q) {
   _qzBind();
   const t = document.getElementById('qzc-title'); if (t && t !== document.activeElement) t.value = q.title || '';
   const box = document.getElementById('qzc-list'); if (box) box.innerHTML = '';   // niente editor domanda sulla radice
+  const rc = document.getElementById('qzc-retry');
+  if (rc) {
+    rc.checked = !!q.retry;
+    if (!rc._bound) { rc._bound = true; rc.addEventListener('change', () => { const cq = _qzCurrent(); if (cq) { cq.retry = rc.checked; _qzSave(); } }); }
+  }
 }
 // In play la scheda si accende entro il raggio; in editor è sempre visibile (per comporla).
 function checkInfopoints() {
@@ -10441,6 +10476,7 @@ async function init() {
     openExamReport();
   });
   document.getElementById('er-print').addEventListener('click', () => window.print());
+  document.getElementById('er-retry').addEventListener('click', examRetry);
   document.getElementById('er-close').addEventListener('click', closeExamReport);
   document.getElementById('exam-modal').addEventListener('keydown', e => {
     e.stopPropagation();   // niente WASD nella scena mentre si scrive il nome
