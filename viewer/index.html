@@ -1617,15 +1617,6 @@
         <div class="sf-hint">Con la scheda attiva chi visita legge titolo, descrizione e obiettivi, poi entra premendo &#8220;Inizia&#8221; (il click attiva anche l'audio della scena). Scheda e obiettivi sono salvati col progetto.</div>
       </div>
     </div>
-    <div class="set-group collapsed" id="lg-exam">
-      <div class="set-group-head" id="lg-exam-head">Fine prova<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
-      <div class="set-group-body">
-        <label class="set-row" title="Compare solo nelle scene che hanno un quiz o una quest"><input type="checkbox" id="set-exam" checked> Pulsante &#8220;Termina prova&#8221;</label>
-        <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Dati da chiedere</span></div>
-        <textarea id="set-exam-fields" rows="3" placeholder="Un campo per riga — es. Nome e cognome" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
-        <div class="sf-hint">Chi visita preme &#8220;Termina prova&#8221;, compila questi campi e ottiene un report da salvare in PDF: risposte date ai quiz (con i tentativi e quella corretta), quest completate, testi degli infopoint e contenuti aggiunti. Nessun dato lascia il dispositivo: il file lo consegna lo studente. Vuoto = &#8220;Nome e cognome&#8221; e &#8220;Classe&#8221;.</div>
-      </div>
-    </div>
     <div class="set-group collapsed" id="lg-custom">
       <div class="set-group-head" id="lg-custom-head">Progetto custom<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
       <div class="set-group-body">
@@ -2058,10 +2049,20 @@
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>Quiz conoscenze</div>
     <div class="set-row" style="cursor:default;margin-top:2px"><span style="flex:1">Titolo del quiz</span></div>
     <input type="text" id="qzc-title" maxlength="80" placeholder="es. Verifica: la sicurezza in cucina" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-family:inherit;font-size:.82rem;margin:2px 0 8px">
+    <!-- Faccia RADICE: si vede cliccando la riga "Quiz" nell'outliner -->
+    <div id="qzc-root" style="display:none">
+      <div class="sf-hint" id="qzc-root-hint" style="margin-bottom:9px"></div>
+      <div class="set-row" style="cursor:default;margin-top:2px"><span style="flex:1">Fine prova</span></div>
+      <label class="set-row" title="Compare solo nelle scene che hanno un quiz o una quest"><input type="checkbox" id="qzc-exam" checked> Pulsante &#8220;Termina prova&#8221;</label>
+      <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Dati da chiedere</span></div>
+      <textarea id="qzc-exam-fields" rows="3" placeholder="Un campo per riga — es. Nome e cognome" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
+      <div class="sf-hint">Chi visita preme &#8220;Termina prova&#8221;, compila questi campi e ottiene un report da salvare in PDF: risposte date coi tentativi e quella corretta, quest completate, testi degli infopoint e contenuti aggiunti. Nessun dato lascia il dispositivo: il file lo consegna lo studente. Vuoto = &#8220;Nome e cognome&#8221; e &#8220;Classe&#8221;.</div>
+    </div>
+    <!-- Faccia DOMANDA: si vede selezionando il marker di una domanda -->
     <div id="qzc-list"></div>
-    <button class="ce-prop" id="qzc-addq" style="width:100%;margin-bottom:7px">＋ Aggiungi domanda (nasce accanto)</button>
-    <div class="sf-hint">Ogni domanda è un marker col cappello, spostabile col gizmo. In play il clic la apre: giusta → il marker diventa una spunta verde. Il contatore a schermo somma le domande risolte. Salvato col progetto.</div>
-    <button class="ce-prop" id="qzc-delq" style="width:100%;margin-bottom:7px;color:#ffcf9e">Elimina questa domanda</button>
+    <button class="ce-prop" id="qzc-addq" style="width:100%;margin-bottom:7px;display:none">＋ Aggiungi domanda (nasce accanto)</button>
+    <div class="sf-hint" id="qzc-q-hint" style="display:none">Ogni domanda è un marker col cappello, spostabile col gizmo. In play il clic la apre: giusta → il marker diventa una spunta verde. Il contatore a schermo somma le domande risolte. Salvato col progetto.</div>
+    <button class="ce-prop" id="qzc-delq" style="width:100%;margin-bottom:7px;color:#ffcf9e;display:none">Elimina questa domanda</button>
     <button class="ce-prop" id="qzc-del" style="width:100%;color:#ffb0a8">Elimina tutto il quiz</button>
   </div>
   <!-- Componente Infopoint — marker che mostra una scheda (titolo/testo/foto) avvicinandosi -->
@@ -4568,7 +4569,13 @@ function addQuizQuestionMarker(q, d, save) {
   return qp;
 }
 // Il quiz della scena: UNO solo per ambiente (le domande si aggiungono dentro)
-function _sceneQuiz() { return quizPoints.length ? quizPoints[0].q : null; }
+// Il quiz della scena: UNO solo per ambiente. Si legge da uiQuizzes (non dai
+// marker) perche' ora nasce VUOTO: le domande si aggiungono dal + della sezione.
+function _sceneQuiz() {
+  // preferisce quello con domande POSIZIONATE: un progetto Unity puo' portarsi
+  // dietro quiz senza marker, che non sono quelli su cui si lavora in editor
+  return uiQuizzes.find(q => (q.questions || []).some(d => Array.isArray(d.pos))) || uiQuizzes[0] || null;
+}
 function addQuizKnowledge(posArr) {
   const ex = _sceneQuiz();
   if (ex) {   // il quiz esiste già: si aggiunge una DOMANDA al suo interno
@@ -4583,13 +4590,18 @@ function addQuizKnowledge(posArr) {
   return addQuizQuestionMarker(q, d, true);
 }
 function addQuizKnowledgeInFront() {
-  const existed = !!_sceneQuiz();
-  // nasce all'origine come gli infopoint: si sistema col gizmo
-  const qp = addQuizKnowledge([0, 0, 0]);
+  const ex = _sceneQuiz();
+  if (ex) { addQuestionToQuiz(ex); return; }   // quiz gia' presente: si aggiunge una domanda
+  // Il quiz nasce VUOTO: compare la sezione "Quiz" nell'outliner e le domande si
+  // aggiungono col ＋ di quella sezione, come per le altre categorie.
+  const q = { id: _qzNextQuizId(), title: 'Quiz conoscenze', questions: [] };
+  uiQuizzes.push(q);
+  saveUiQuizzes(); if (typeof markDirty === 'function') markDirty();
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  renderQuizChecklist();
   switchMenuTab('spatial');
-  selectGeneric(qp.group, qp.group.userData.gizmoName);
-  showNotification(existed ? 'Domanda aggiunta al quiz della scena: compilala nell’Inspector'
-    : 'Quiz conoscenze creato: scrivi la domanda nell’Inspector, ＋ per aggiungerne altre');
+  selectQuizRoot(q);
+  showNotification('Quiz creato: dal ＋ della sezione Quiz aggiungi le domande');
 }
 function addQuestionToQuiz(q, nearGroup) {
   const base = nearGroup ? [nearGroup.position.x + 0.9, nearGroup.position.y, nearGroup.position.z] : [0, 0, 0];
@@ -4597,7 +4609,8 @@ function addQuestionToQuiz(q, nearGroup) {
   q.questions.push(d);
   const qp = addQuizQuestionMarker(q, d, true);
   selectGeneric(qp.group, qp.group.userData.gizmoName);
-  showNotification('Domanda aggiunta accanto: spostala col gizmo dove vuoi');
+  showNotification(nearGroup ? 'Domanda aggiunta accanto: spostala col gizmo dove vuoi'
+                             : 'Domanda creata: scrivila nell’Inspector e spostala col gizmo');
   return qp;
 }
 function removeQuizQuestion(qp) {
@@ -4605,11 +4618,7 @@ function removeQuizQuestion(qp) {
   const idx = quizPoints.indexOf(qp); if (idx !== -1) quizPoints.splice(idx, 1);
   const qi = qp.q.questions.indexOf(qp.d); if (qi !== -1) qp.q.questions.splice(qi, 1);
   scene.remove(qp.group);
-  let wholeQuiz = false;
-  if (!qp.q.questions.length) {   // ultima domanda: via anche il quiz
-    const i = uiQuizzes.indexOf(qp.q); if (i !== -1) uiQuizzes.splice(i, 1);
-    wholeQuiz = true;
-  }
+  const wholeQuiz = false;   // il quiz resta anche senza domande: si elimina dalla sua riga
   saveUiQuizzes(); if (typeof markDirty === 'function') markDirty();
   if (typeof scheduleExtras === 'function') scheduleExtras();
   renderQuizChecklist();
@@ -4632,10 +4641,12 @@ function removeQuizKnowledge(q) {
     const i = quizPoints.indexOf(qp); if (i !== -1) quizPoints.splice(i, 1);
   }
   const i = uiQuizzes.indexOf(q); if (i !== -1) uiQuizzes.splice(i, 1);
+  if (_selQuizRoot === q) { _selQuizRoot = null; hideCoordEditor(); }   // era selezionato: svuota l'Inspector
   saveUiQuizzes(); if (typeof markDirty === 'function') markDirty();
   if (typeof scheduleExtras === 'function') scheduleExtras();
   renderQuizChecklist();
-  showNotification('🗑 Quiz “' + (q.title || q.id) + '” rimosso con tutte le domande');
+  refreshEndExamBtn();
+  showNotification('🗑 Quiz “' + (q.title || q.id) + '” rimosso' + ((q.questions || []).length ? ' con tutte le domande' : ''));
 }
 function syncQuizPointPositions() {
   for (const qp of quizPoints) {
@@ -4817,23 +4828,65 @@ function renderQzQuestionEditor(qp) {
   wrap.appendChild(fbHint);
   box.appendChild(wrap);
 }
-function syncQuizUI(qp) {
-  if (!_qzBound) {
-    _qzBound = true;
-    const t = document.getElementById('qzc-title');
-    if (t) t.addEventListener('input', () => { if (_selQuizPoint) { _selQuizPoint.q.title = t.value; _qzSave(); _qzRefreshNames(_selQuizPoint.q); renderQuizChecklist(); } });
-    const add = document.getElementById('qzc-addq');
-    if (add) add.addEventListener('click', () => { if (_selQuizPoint) addQuestionToQuiz(_selQuizPoint.q, _selQuizPoint.group); });
-    const delq = document.getElementById('qzc-delq');
-    if (delq) delq.addEventListener('click', () => { if (_selQuizPoint) removeQuizQuestion(_selQuizPoint); });
-    const del = document.getElementById('qzc-del');
-    if (del) del.addEventListener('click', () => {
-      if (_selQuizPoint && confirm('Eliminare tutto il quiz “' + (_selQuizPoint.q.title || '') + '” con le sue domande?')) removeQuizKnowledge(_selQuizPoint.q);
-    });
+// Seleziona la RADICE del quiz: niente gizmo (non ha una posizione in scena),
+// l'Inspector mostra titolo e impostazioni di fine prova.
+let _selQuizRoot = null;
+function selectQuizRoot(q) {
+  if (transformControls) transformControls.detach();
+  gizmoTarget = null; _inspectorModel = null; _selQuest = null; _selQuizPoint = null;
+  _selQuizRoot = q;
+  { const qc = document.getElementById('quest-comp'); if (qc) qc.style.display = 'none'; }
+  _setInspMode(false);
+  document.getElementById('insp-content').style.display = 'block';
+  document.getElementById('insp-empty').style.display = 'none';
+  document.getElementById('ce-name').textContent = q.title || 'Quiz conoscenze';
+  document.getElementById('insp-transform').style.display = 'none';   // il quiz non ha posizione 3D
+  { const ai = document.getElementById('insp-active'); if (ai) ai.style.display = 'none'; }
+  refreshInspectorProps();
+  highlightOutliner(null);
+}
+// Mostra la faccia giusta del pannello: radice (impostazioni) o domanda (editor)
+function _qzFace(root) {
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+  show('qzc-root', root);
+  show('qzc-list', !root); show('qzc-addq', !root); show('qzc-q-hint', !root); show('qzc-delq', !root);
+  if (root && _selQuizRoot) {
+    const n = (_selQuizRoot.questions || []).length;
+    const h = document.getElementById('qzc-root-hint');
+    if (h) h.textContent = n ? (n === 1 ? '1 domanda. Il ＋ della sezione Quiz ne aggiunge altre.'
+                                        : n + ' domande. Il ＋ della sezione Quiz ne aggiunge altre.')
+                             : 'Nessuna domanda: aggiungile col ＋ della sezione Quiz nell’outliner.';
   }
+}
+// Il quiz a cui si riferisce il pannello: quello della domanda selezionata, oppure
+// la radice se si e' cliccata la riga "Quiz" nell'outliner
+function _qzCurrent() { return _selQuizPoint ? _selQuizPoint.q : _selQuizRoot; }
+function _qzBind() {
+  if (_qzBound) return;
+  _qzBound = true;
+  const t = document.getElementById('qzc-title');
+  if (t) t.addEventListener('input', () => { const q = _qzCurrent(); if (q) { q.title = t.value; _qzSave(); _qzRefreshNames(q); renderQuizChecklist(); if (typeof scheduleExtras === 'function') scheduleExtras(); } });
+  const add = document.getElementById('qzc-addq');
+  if (add) add.addEventListener('click', () => { if (_selQuizPoint) addQuestionToQuiz(_selQuizPoint.q, _selQuizPoint.group); });
+  const delq = document.getElementById('qzc-delq');
+  if (delq) delq.addEventListener('click', () => { if (_selQuizPoint) removeQuizQuestion(_selQuizPoint); });
+  const del = document.getElementById('qzc-del');
+  if (del) del.addEventListener('click', () => {
+    const q = _qzCurrent(); if (!q) return;
+    const n = (q.questions || []).length;
+    if (confirm('Eliminare tutto il quiz “' + (q.title || '') + '”' + (n ? ' con le sue ' + n + ' domande?' : '?'))) removeQuizKnowledge(q);
+  });
+}
+function syncQuizUI(qp) {
+  _qzBind();
   const t = document.getElementById('qzc-title'); if (t && t !== document.activeElement) t.value = qp.q.title || '';
   const list = document.getElementById('qzc-list');
   if (!document.activeElement || !list || !list.contains(document.activeElement)) renderQzQuestionEditor(qp);
+}
+function syncQuizRootUI(q) {
+  _qzBind();
+  const t = document.getElementById('qzc-title'); if (t && t !== document.activeElement) t.value = q.title || '';
+  const box = document.getElementById('qzc-list'); if (box) box.innerHTML = '';   // niente editor domanda sulla radice
 }
 // In play la scheda si accende entro il raggio; in editor è sempre visibile (per comporla).
 function checkInfopoints() {
@@ -10632,10 +10685,9 @@ async function init() {
     }
   }
   // ── Fine prova: pulsante "Termina prova" + campi chiesti allo studente ──────
+  // I controlli stanno nell'Inspector del QUIZ (e' roba sua, non impostazioni di scena)
   {
-    const head = document.getElementById('lg-exam-head'), grp = document.getElementById('lg-exam');
-    if (head && grp) head.addEventListener('click', () => grp.classList.toggle('collapsed'));
-    const eCb = document.getElementById('set-exam'), fIn = document.getElementById('set-exam-fields');
+    const eCb = document.getElementById('qzc-exam'), fIn = document.getElementById('qzc-exam-fields');
     const st = SCENE_CONFIG.settings || {};
     _examOn = !st.examOff;
     _examFields = Array.isArray(st.examFields) ? st.examFields.slice() : [];
@@ -12602,8 +12654,11 @@ function refreshInspectorProps() {
   const qzComp = document.getElementById('quiz-comp');
   if (qzComp) {
     _selQuizPoint = gizmoTarget ? (quizPoints.find(p => p.group === gizmoTarget) || null) : null;
-    qzComp.style.display = _selQuizPoint ? 'block' : 'none';
-    if (_selQuizPoint) syncQuizUI(_selQuizPoint);
+    if (_selQuizPoint) _selQuizRoot = null;                       // selezionata una domanda: non piu' la radice
+    if (_selQuizRoot && !uiQuizzes.includes(_selQuizRoot)) _selQuizRoot = null;   // quiz eliminato
+    qzComp.style.display = (_selQuizPoint || _selQuizRoot) ? 'block' : 'none';
+    if (_selQuizPoint) { _qzFace(false); syncQuizUI(_selQuizPoint); }
+    else if (_selQuizRoot) { _qzFace(true); syncQuizRootUI(_selQuizRoot); }
   }
   // Pannello "Audiopoint": visibile quando è selezionato un audiopoint
   const apComp = document.getElementById('audiopoint-comp');
@@ -16246,7 +16301,7 @@ function rebuildModelsList() {
   for (const o of userObjects.filter(u => u.type === 'light' && u.group)) after(buildLightObjRow(o));
 
   // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
-  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quizPoints.length + quests.length + sceneMenu.items.length;
+  const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quests.length + sceneMenu.items.length;   // il quiz ha la sua sezione
   after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
   // Feature ad ALBERO: le CARTELLE create dal ＋ di questa sezione + le feature trascinabili dentro
   {
@@ -16257,13 +16312,31 @@ function rebuildModelsList() {
     for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
     for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); sfEntries.push({ key: 'sf:ip:' + ip.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } }) }); }
     for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
-    for (const q of [...new Set(quizPoints.map(p => p.q))]) {   // riga del QUIZ + una riga per domanda
-      const pts = quizPoints.filter(p => p.q === q);
-      const qnm = q.title || `Quiz ${q.id}`;
-      sfEntries.push({ key: 'sf:qz:' + q.id, name: qnm, mk: () => buildExtraRow({ name: qnm, icon: SVG_QUIZ, color: '#4a9eff', obj: pts[0] ? pts[0].group : null, onSelect: () => { if (pts[0]) selectGeneric(pts[0].group, pts[0].group.userData.gizmoName); }, onDelete: () => removeQuizKnowledge(q), onRename: nv => { q.title = nv; _qzRefreshNames(q); saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); renderQuizChecklist(); } }) });
-      for (const qp of pts) { const qi = q.questions.indexOf(qp.d); const nm = `· Domanda ${qi + 1}`; sfEntries.push({ key: 'sf:qzd:' + q.id + ':' + qp.d.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#7fa8d8', obj: qp.group, onSelect: () => selectGeneric(qp.group, qp.group.userData.gizmoName), onDelete: () => removeQuizQuestion(qp) }) }); }
-    }
     emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
+  }
+  // 3b-bis) QUIZ — sezione dedicata (come le altre): il ＋ a fianco aggiunge una DOMANDA.
+  // La riga del quiz apre le sue impostazioni nell'Inspector; sotto, una riga per domanda.
+  {
+    const zq = _sceneQuiz();
+    if (zq) {
+      const nQ = (zq.questions || []).length;
+      after(makeCatHead({ label: `Quiz${nQ ? ' (' + nQ + ')' : ''}`, key: 'quiz', onPlus: () => addQuestionToQuiz(zq) }));
+      const qnm = zq.title || `Quiz ${zq.id}`;
+      const qrow = buildExtraRow({ name: qnm, icon: SVG_QUIZ, color: '#4a9eff', obj: null,
+        onSelect: () => selectQuizRoot(zq), onDelete: () => removeQuizKnowledge(zq),
+        onRename: nv => { zq.title = nv; _qzRefreshNames(zq); saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); renderQuizChecklist(); scheduleExtras(); } });
+      { const vb = qrow.querySelector('.vis-btn'); if (vb) vb.style.display = 'none'; }   // il quiz non ha un occhio: non e' un oggetto in scena
+      qrow.title = 'Clicca per le impostazioni del quiz · doppio clic sul nome per rinominare · ＋ della sezione per aggiungere una domanda';
+      after(qrow);
+      for (const qp of quizPoints.filter(p => p.q === zq)) {
+        const qi = zq.questions.indexOf(qp.d);
+        const nm = `· Domanda ${qi + 1}`;
+        const row = buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#7fa8d8', obj: qp.group,
+          onSelect: () => selectGeneric(qp.group, qp.group.userData.gizmoName), onDelete: () => removeQuizQuestion(qp) });
+        row.style.paddingLeft = '24px'; row.classList.add('child-row');
+        after(row);
+      }
+    }
   }
   for (const q of quests) after(buildQuestRow(q));
   // Menu di scena: riga-titolo stile CARTELLA (clic = apri/chiudi, chevron di stato, ＋ = nuovo
