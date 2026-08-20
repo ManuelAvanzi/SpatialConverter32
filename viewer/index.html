@@ -2072,7 +2072,6 @@
     <button class="ce-prop" id="qzc-addq" style="width:100%;margin-bottom:7px;display:none">＋ Aggiungi domanda (nasce accanto)</button>
     <div class="sf-hint" id="qzc-q-hint" style="display:none">Ogni domanda è un marker col cappello, spostabile col gizmo. In play il clic la apre: giusta → il marker diventa una spunta verde. Il contatore a schermo somma le domande risolte. Salvato col progetto.</div>
     <button class="ce-prop" id="qzc-delq" style="width:100%;margin-bottom:7px;color:#ffcf9e;display:none">Elimina questa domanda</button>
-    <button class="ce-prop" id="qzc-del" style="width:100%;color:#ffb0a8">Elimina tutto il quiz</button>
   </div>
   <!-- Componente Infopoint — marker che mostra una scheda (titolo/testo/foto) avvicinandosi -->
   <div id="infopoint-comp" style="display:none">
@@ -4621,7 +4620,12 @@ function addQuizKnowledge(posArr) {
 }
 function addQuizKnowledgeInFront() {
   const ex = _sceneQuiz();
-  if (ex) { addQuestionToQuiz(ex); return; }   // quiz gia' presente: si aggiunge una domanda
+  if (ex) {   // uno solo per scena: si mostra quello che c'e', le domande si aggiungono dalla sua sezione
+    switchMenuTab('spatial');
+    selectQuizRoot(ex);
+    showNotification('Il quiz della scena c’è già: usa il ＋ della sezione Quiz per aggiungere le domande');
+    return;
+  }
   // Il quiz nasce VUOTO: compare la sezione "Quiz" nell'outliner e le domande si
   // aggiungono col ＋ di quella sezione, come per le altre categorie.
   const q = { id: _qzNextQuizId(), title: 'Quiz conoscenze', questions: [] };
@@ -4900,12 +4904,7 @@ function _qzBind() {
   if (add) add.addEventListener('click', () => { if (_selQuizPoint) addQuestionToQuiz(_selQuizPoint.q, _selQuizPoint.group); });
   const delq = document.getElementById('qzc-delq');
   if (delq) delq.addEventListener('click', () => { if (_selQuizPoint) removeQuizQuestion(_selQuizPoint); });
-  const del = document.getElementById('qzc-del');
-  if (del) del.addEventListener('click', () => {
-    const q = _qzCurrent(); if (!q) return;
-    const n = (q.questions || []).length;
-    if (confirm('Eliminare tutto il quiz “' + (q.title || '') + '”' + (n ? ' con le sue ' + n + ' domande?' : '?'))) removeQuizKnowledge(q);
-  });
+  // il quiz si elimina dal cestino della sua riga nell'outliner: un solo posto, non due
 }
 function syncQuizUI(qp) {
   _qzBind();
@@ -15647,7 +15646,7 @@ function openSpatialMenu(anchorBtn) {
     { ico: SVG_SPEAKER,  label: 'Audiopoint',   fn: addAudiopointInFront },
     { ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>',
       label: 'Portal',       fn: openPortalCreateModal, color: '#4fc3f7' },
-    { ico: SVG_QUIZ,     label: _sceneQuiz() ? 'Domanda del quiz' : 'Quiz conoscenze', fn: addQuizKnowledgeInFront, color: '#4a9eff' },
+    { ico: SVG_QUIZ,     label: 'Quiz conoscenze', fn: addQuizKnowledgeInFront, color: '#4a9eff' },   // le domande si aggiungono dal ＋ della sezione Quiz
     { ico: SVG_FLAG,     label: 'Quest',        fn: addQuestFromEditor },
   ];
   for (const it of items) {
@@ -16538,19 +16537,11 @@ function buildSeaRow() {
   item.innerHTML =
     `<span class="out-ico" style="color:#3fb6e6">${SVG_WAVE}</span>`
     + `<span class="model-name">Mare</span>`
-    + `<button class="collider-btn" title="Mesh collider: il giocatore ci cammina sopra / non lo attraversa">${SVG_WALL}</button>`
     + `<button class="vis-btn" title="Mostra / nascondi nella scena">${visible ? SVG_EYE : SVG_EYE_OFF}</button>`
     + `<button class="delete-btn" title="Rimuovi dalla scena">${SVG_TRASH}</button>`;
+  // niente pulsante collider su questa riga (era il vecchio doppione): per il Mare
+  // il collider si mette da Caratteristiche > Mesh collider nell'Inspector
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectSea(); });
-  const cb = item.querySelector('.collider-btn');
-  if (colliderRoots.has(_waterMesh)) cb.classList.add('active');
-  cb.addEventListener('click', e => {
-    e.stopPropagation();
-    toggleCollider(_waterMesh, cb);
-    _seaParams.solid = colliderRoots.has(_waterMesh);   // persistito in environmentParams
-    markDirty();
-    if (typeof refreshInspectorProps === 'function') try { refreshInspectorProps(); } catch {}
-  });
   const vb = item.querySelector('.vis-btn');
   if (!visible) vb.classList.add('off');
   vb.addEventListener('click', e => { e.stopPropagation(); _waterMesh.visible = !_waterMesh.visible; vb.classList.toggle('off', !_waterMesh.visible); vb.innerHTML = _waterMesh.visible ? SVG_EYE : SVG_EYE_OFF; markDirty(); });
