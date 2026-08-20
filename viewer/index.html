@@ -230,6 +230,14 @@
     #uq-feed { min-height: 26px; text-align: center; margin-top: 12px; font-weight: 700; }
     #uq-feed.ko { color: #ff8a8a; } #uq-feed.okk { color: #8effb4; }
     #uq-feed.rec { color: #cdd8e6; }   /* domanda senza feedback: neutro, non svela l'esito */
+    /* Spiegazione dopo la risposta: il momento in cui si impara davvero */
+    #uq-expl { display: none; white-space: pre-line; font-size: .86rem; line-height: 1.5; color: #cdd8e6;
+      background: rgba(74,158,255,.1); border: 1px solid rgba(74,158,255,.28); border-left-width: 3px;
+      border-radius: 4px 10px 10px 4px; padding: 10px 12px; margin-top: 12px; max-height: 34vh; overflow-y: auto; }
+    #uq-expl.on { display: block; }
+    #uq-next { width: 100%; margin-top: 12px; padding: 9px; border-radius: 8px; cursor: pointer; font: inherit;
+      font-size: .84rem; font-weight: 600; background: #4a9eff; border: 1px solid #4a9eff; color: #fff; }
+    #uq-next:hover { background: #3b8ef0; }
     /* Overlay Infopoint: la lente porta la scheda a schermo intero */
     /* Scrim a tutto schermo: mette a fuoco la scheda e blocca l'interazione con la scena sotto (l'avatar non si muove) */
     #ip-backdrop { position: fixed; inset: 0; z-index: 56; display: none; background: rgba(6,10,18,.58); backdrop-filter: blur(3px); }
@@ -1358,6 +1366,16 @@
   <div class="uo-actions"><button class="pri" id="uo-wiki-ok">Aggiungi</button><button id="uo-wiki-cancel">Annulla</button></div>
 </div></div>
 
+<!-- Infopoint studente: la domanda a risposta aperta, con la textarea del visitatore -->
+<div class="uo-modal" id="ask-modal"><div class="uo-box">
+  <h3 id="ask-title">Domanda</h3>
+  <div id="ask-q" style="font-size:.86rem;color:#cdd8e6;line-height:1.5;white-space:pre-line;margin-bottom:10px"></div>
+  <label>La tua risposta <span id="ask-count" style="float:right;color:#8ea0b8">0/1000</span></label>
+  <textarea id="ask-text" rows="5" maxlength="1000" placeholder="Scrivi qui la tua risposta"></textarea>
+  <div class="uo-actions"><button class="pri" id="ask-ok">Salva risposta</button><button id="ask-cancel">Annulla</button></div>
+  <div style="font-size:.7rem;color:#7f8ea3;margin-top:10px;line-height:1.45">La risposta resta sul tuo dispositivo e compare nel report di fine prova.</div>
+</div></div>
+
 <!-- Report di fine prova: pannello a schermo intero, stampabile (→ Salva come PDF) -->
 <div id="exam-report">
   <div class="er-bar">
@@ -1405,7 +1423,8 @@
   <label style="margin-top:10px;display:block">Grandezza testo <span id="uo-note-fs-val" style="float:right;color:#8ea0b8">29</span></label>
   <input type="range" id="uo-note-fs" min="14" max="72" step="1" value="29" style="width:100%;accent-color:#4a9eff;margin-top:2px">
   <div style="font-size:.68rem;color:#7f8ea3;margin-top:2px;line-height:1.4">La scheda si adatta al testo: poche parole = scheda piccola.</div>
-  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-ask" style="margin:0"><span>Domanda allo studente <span style="color:#8ea0b8;font-weight:400">(risposta aperta, finisce nel report)</span></span></label>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-lens" style="margin:0"><span>Lente d'ingrandimento <span style="color:#8ea0b8;font-weight:400">(clic → scheda a schermo intero)</span></span></label>
   <div class="uo-actions"><button class="pri" id="uo-note-ok">Crea infopoint</button><button id="uo-note-cancel">Annulla</button></div>
 </div></div>
@@ -1497,6 +1516,8 @@
   <div id="uq-text"></div>
   <div id="uq-answers"></div>
   <div id="uq-feed"></div>
+  <div id="uq-expl"></div>
+  <button id="uq-next" style="display:none">Continua</button>
 </div>
 
 <!-- Immagine a schermo intero (azione "Mostra immagine" di Interactable/Trigger): un click chiude -->
@@ -4387,13 +4408,53 @@ function diaryReset() {
   _diaryCache = { startedAt: Date.now(), events: [] };
   try { localStorage.setItem(DIARY_KEY, JSON.stringify(_diaryCache)); } catch {}
 }
+// ── Infopoint studente: domanda a risposta aperta ───────────────────────────
+// Il quiz VERIFICA (risposta chiusa), questo fa RIFLETTERE (risposta aperta).
+// Le risposte vivono sul dispositivo come il diario e finiscono nel report.
+const ASK_KEY = 'sc32-answers' + _KP;
+function askRead() { try { return JSON.parse(localStorage.getItem(ASK_KEY) || '{}'); } catch { return {}; } }
+function askAnswer(o) { const r = askRead()[o.id]; return r ? String(r.a || '') : ''; }
+function askDone(o) { return !!askAnswer(o).trim(); }
+function askSave(o, text) {
+  const all = askRead();
+  const q = (o.extra && (o.extra.text || o.extra.title)) || 'Domanda';
+  all[o.id] = { q, a: text, t: Date.now() };
+  try { localStorage.setItem(ASK_KEY, JSON.stringify(all)); } catch {}
+  diaryLog({ kind: 'ask', id: o.id, question: q, answer: text });
+}
+function askNotes() { return userObjects.filter(o => o.type === 'note' && o.extra && o.extra.ask && o.group); }
+let _askTarget = null;
+function openAskModal(o) {
+  if (!o) return;
+  _askTarget = o;
+  const m = document.getElementById('ask-modal'); if (!m) return;
+  document.getElementById('ask-title').textContent = (o.extra && o.extra.title) || 'Domanda';
+  document.getElementById('ask-q').textContent = (o.extra && o.extra.text) || '';
+  const ta = document.getElementById('ask-text');
+  ta.value = askAnswer(o);
+  document.getElementById('ask-count').textContent = ta.value.length + '/1000';
+  m.classList.add('open');
+  setTimeout(() => ta.focus(), 40);
+  // l'avatar si ferma, come per la scheda a schermo intero
+  try { for (const k in keys) keys[k] = false; touchMoveX = touchMoveZ = 0; isDragging = false; } catch {}
+}
+function closeAskModal() { const m = document.getElementById('ask-modal'); if (m) m.classList.remove('open'); _askTarget = null; }
+async function saveAskAnswer() {
+  const o = _askTarget; if (!o) return;
+  const txt = document.getElementById('ask-text').value.trim();
+  closeAskModal();
+  askSave(o, txt);
+  await _rebuildUoContent(o, buildUoNote);   // la scheda diventa verde
+  refreshEndExamBtn();
+  showNotification(txt ? '✓ Risposta salvata' : 'Risposta svuotata');
+}
 // ── Fine prova: report delle attività svolte ────────────────────────────────
 // Niente server e niente login: il documento si apre in una scheda nuova, lo
 // studente lo salva in PDF con la stampa del browser e lo consegna al docente.
 function _examHasActivity() {
   const hasQuiz = typeof quizPoints !== 'undefined' && quizPoints.length > 0;
   const hasQuest = typeof quests !== 'undefined' && quests.some(q => q.tasks && q.tasks.length);
-  return hasQuiz || hasQuest;
+  return hasQuiz || hasQuest || askNotes().length > 0;
 }
 function refreshEndExamBtn() {
   const b = document.getElementById('btn-endexam'); if (!b) return;
@@ -4407,7 +4468,8 @@ function refreshEndExamBtn() {
 function _examAllDone() {
   const qOk = !quizPoints.length || quizPoints.every(p => _qzDone(p.q, p.d));
   const tOk = quests.filter(q => q.tasks && q.tasks.length).every(q => q.done.size >= q.tasks.length);
-  return qOk && tOk;
+  const aOk = askNotes().every(o => askDone(o));   // anche le domande a risposta aperta
+  return qOk && tOk && aOk;
 }
 // Cosa risulta svolto, letto dal diario + dagli archivi che già esistevano
 function examCollect() {
@@ -4426,6 +4488,7 @@ function examCollect() {
       // domanda risulta "svolta" (marker verde) anche se la risposta era sbagliata
       right: mine.length ? !!mine[mine.length - 1].correct : false,
       silent: !!qp.d.noFeedback,
+      expl: String(qp.d.expl || '').trim(),
       solved: _qzDone(qp.q, qp.d),
     };
   });
@@ -4433,6 +4496,8 @@ function examCollect() {
     name: q.name || 'Quest',
     tasks: q.tasks.map(t => ({ name: t.name || 'Task', done: q.done.has(t.id) })),
   }));
+  // domande a risposta aperta (infopoint studente)
+  const asked = askNotes().map(o => ({ q: (o.extra.text || o.extra.title || 'Domanda'), a: askAnswer(o).trim() }));
   const edits = _ipReadEdits();
   const notes = Object.keys(edits).map(id => {
     const ip = infopoints.find(x => String(x.id) === String(id));
@@ -4447,7 +4512,7 @@ function examCollect() {
     img: o.type === 'image' ? (o.src || '') : '',
     text: (o.extra && o.extra.text) || '',
   }));
-  return { quiz, quest, notes, added };
+  return { quiz, quest, asked, notes, added };
 }
 function openExamModal() {
   const m = document.getElementById('exam-modal'); if (!m) return;
@@ -4459,6 +4524,7 @@ function openExamModal() {
   const pl = (n, sing, plur) => `<b>${n}</b> ` + (n === 1 ? sing : plur);
   if (data.quiz.length) bits.push(pl(qDone, 'domanda svolta', 'domande svolte') + ` su ${data.quiz.length}`);
   if (tTot) bits.push(pl(tDone, 'task', 'task') + ` su ${tTot}`);
+  if (data.asked.length) bits.push(pl(data.asked.filter(x => x.a).length, 'domanda aperta con risposta', 'domande aperte con risposta') + ` su ${data.asked.length}`);
   if (data.notes.length) bits.push(pl(data.notes.length, 'infopoint compilato', 'infopoint compilati'));
   if (data.added.length) bits.push(pl(data.added.length, 'contenuto aggiunto', 'contenuti aggiunti'));
   document.getElementById('exam-recap').innerHTML = bits.length
@@ -4505,6 +4571,7 @@ function buildExamReport() {
       if (q.tries) h += `<div class="er-qr">Risposta data: <b>${escHtml(q.given) || '—'}</b></div>`;
       if (!q.silent && q.wrong.length) h += `<div class="er-qr">Risposte sbagliate: ${q.wrong.map(w => escHtml(w) || '—').join(' · ')}</div>`;
       if (q.correctLabel) h += `<div class="er-qr">Risposta corretta: <b>${escHtml(q.correctLabel)}</b></div>`;
+      if (q.expl) h += `<div class="er-qr er-note">${escHtml(q.expl)}</div>`;
       h += `</div>`;
     });
   }
@@ -4514,6 +4581,16 @@ function buildExamReport() {
     q.tasks.forEach(t => { h += `<li class="${t.done ? 'er-done' : ''}">${t.done ? '☑' : '☐'} ${escHtml(t.name)}</li>`; });
     h += `</ul>`;
   });
+  if (data.asked.length) {
+    const nOk = data.asked.filter(x => x.a).length;
+    h += `<h2 class="er-h2">Domande aperte <span class="er-badge">${nOk}/${data.asked.length} risposte</span></h2>`;
+    data.asked.forEach((x, i) => {
+      h += `<div class="er-q"><div class="er-qh"><span class="er-qn">${i + 1}</span><span class="er-qt">${escHtml(x.q)}</span></div>`;
+      h += x.a ? `<div class="er-qr er-note">${escHtml(x.a)}</div>`
+               : `<div class="er-qr"><span class="er-ko">non risposta</span></div>`;
+      h += `</div>`;
+    });
+  }
   if (data.notes.length) {
     h += `<h2 class="er-h2">Infopoint compilati <span class="er-badge">${data.notes.length}</span></h2>`;
     data.notes.forEach(n => {
@@ -4536,7 +4613,7 @@ function buildExamReport() {
       h += `</div>`;
     });
   }
-  if (!data.quiz.length && !data.quest.length && !data.notes.length && !data.added.length) {
+  if (!data.quiz.length && !data.quest.length && !data.asked.length && !data.notes.length && !data.added.length) {
     h += `<p class="er-sub">Nessuna attività registrata in questa sessione.</p>`;
   }
   return h;
@@ -4566,7 +4643,9 @@ function examRetry() {
   if (!confirm('Ricominciare la prova da capo? Le risposte date verranno cancellate.')) return;
   _quizDoneCache = new Set();
   try { localStorage.removeItem('sc32-quizdone' + _KP); } catch {}
+  try { localStorage.removeItem(ASK_KEY); } catch {}   // via anche le risposte aperte
   diaryReset();
+  for (const o of askNotes()) _rebuildUoContent(o, buildUoNote);   // schede di nuovo blu
   for (const qp of quizPoints) refreshQuizMarker(qp);
   renderQuizChecklist();
   refreshEndExamBtn();
@@ -4736,7 +4815,7 @@ function openQuizPoint(qp) {
   const i = (qp.q.questions || []).indexOf(d);
   const fresh = renderer.xr.isPresenting && !(_uiVr.mesh && _uiVr.mesh.visible);
   _uq.quiz = { id: qp.q.id, title: (qp.q.title || 'Quiz') + (qp.q.questions.length > 1 ? ' · domanda ' + (i + 1) : ''), questions: [d], _single: { q: qp.q, d } };
-  _uq.idx = 0; _uq.feed = null; _uq.lock = false;
+  _uq.idx = 0; _uq.feed = null; _uq.lock = false; _uq.expl = null;
   openLevelsPanel(false);
   document.getElementById('uiquiz-panel').classList.add('open');
   if (fresh) placeUiVrPanel();
@@ -4840,6 +4919,18 @@ function renderQzQuestionEditor(qp) {
     row.appendChild(rb); row.appendChild(inp);
     wrap.appendChild(row);
   });
+  // Spiegazione: compare DOPO la risposta giusta (e sempre nel report). E' il
+  // momento in cui si impara davvero: perche' quella era la risposta corretta.
+  const exLab = document.createElement('div');
+  exLab.style.cssText = 'margin-top:8px;color:#9fb2cc;font-size:.72rem';
+  exLab.textContent = 'Spiegazione (facoltativa)';
+  wrap.appendChild(exLab);
+  const exTa = document.createElement('textarea');
+  exTa.rows = 2; exTa.placeholder = 'Perché è questa la risposta giusta';
+  exTa.style.cssText = inSt + ';resize:vertical;margin-top:3px';
+  exTa.value = d.expl || '';
+  exTa.addEventListener('input', () => { d.expl = exTa.value; _qzSave(); });
+  wrap.appendChild(exTa);
   // Feedback immediato: spento, la risposta si registra e si passa oltre — l'esito
   // lo si legge solo nel report di fine prova (verifiche vere, non esercitazioni)
   const fbRow = document.createElement('label');
@@ -4854,8 +4945,8 @@ function renderQzQuestionEditor(qp) {
   fbHint.style.cssText = 'color:#8ea0b8;font-size:.7rem;line-height:1.4;margin-top:4px';
   const setHint = () => {
     fbHint.textContent = d.noFeedback
-      ? 'Spento: la risposta viene registrata e si passa oltre — l’esito si vede solo nel report di fine prova.'
-      : 'Acceso: se sbaglia compare “riprova” e resta sulla domanda finché non trova la giusta.';
+      ? 'Spento: la risposta viene registrata e si passa oltre — esito e spiegazione si vedono solo nel report di fine prova.'
+      : 'Acceso: se sbaglia compare “riprova”; quando trova la giusta legge la spiegazione e prosegue con “Continua”.';
   };
   setHint();
   fb.addEventListener('change', () => { d.noFeedback = !fb.checked; setHint(); _qzSave(); });
@@ -7022,13 +7113,13 @@ function travelToLevel(key) {
   showNotification('📍 ' + key.charAt(0).toUpperCase() + key.slice(1));
 }
 // Overlay quiz
-const _uq = { quiz: null, idx: 0, feed: null, lock: false };
+const _uq = { quiz: null, idx: 0, feed: null, lock: false, expl: null };
 function openQuiz(id) {
   const q = uiQuizzes.find(x => x.id === id);
   if (!q || !q.questions.length) return;
   // Se il quiz nasce dal pannello livelli VR, il pannello 3D riusa quella posizione
   const fresh = renderer.xr.isPresenting && !(_uiVr.mesh && _uiVr.mesh.visible);
-  _uq.quiz = q; _uq.idx = 0; _uq.feed = null; _uq.lock = false;
+  _uq.quiz = q; _uq.idx = 0; _uq.feed = null; _uq.lock = false; _uq.expl = null;
   openLevelsPanel(false);
   document.getElementById('uiquiz-panel').classList.add('open');
   if (fresh) placeUiVrPanel();
@@ -7054,20 +7145,32 @@ function answerUiQuiz(a) {
   if (a.correct || silent) {
     playClick();
     _uq.feed = silent ? 'rec' : 'ok'; _uq.lock = true;
+    // Spiegazione: si mostra SOLO con il feedback immediato acceso. Sulle domande
+    // "mute" svelerebbe l'esito durante la prova — lì resta per il report.
+    const expl = (!silent && rd.expl) ? String(rd.expl).trim() : '';
+    _uq.expl = expl || null;
     syncQuizFeed();
-    setTimeout(() => {
-      _uq.lock = false;
-      if (_uq.idx < q.questions.length - 1) { _uq.idx++; _uq.feed = null; renderQuizQuestion(); }
-      else {
-        closeQuiz();
-        // con domande senza feedback "completato" non vuol dire "giusto": messaggio neutro
-        const anySilent = (q.questions || []).some(x => x.noFeedback);
-        showNotification(anySilent ? '✓ ' + q.title + ' — risposte registrate' : '🎉 ' + q.title + ' completato!');
-        if (q._single) markQuestionDone(q._single.q, q._single.d);   // marker verde + contatore
-        if (inPlay()) execActions(q.onComplete || []);
-      }
-    }, 650);
+    if (expl) {
+      // nel visore non c'è un pulsante DOM da premere: si legge e si prosegue da soli
+      if (renderer.xr.isPresenting) setTimeout(_uqAdvance, 2600 + Math.min(7000, expl.length * 45));
+      return;
+    }
+    setTimeout(_uqAdvance, 650);
   } else { _uq.feed = 'ko'; syncQuizFeed(); }
+}
+// Avanza alla domanda successiva, o chiude il quiz se era l'ultima
+function _uqAdvance() {
+  const q = _uq.quiz; if (!q) return;
+  _uq.lock = false; _uq.expl = null;
+  if (_uq.idx < q.questions.length - 1) { _uq.idx++; _uq.feed = null; renderQuizQuestion(); syncQuizFeed(); }
+  else {
+    closeQuiz();
+    // con domande senza feedback "completato" non vuol dire "giusto": messaggio neutro
+    const anySilent = (q.questions || []).some(x => x.noFeedback);
+    showNotification(anySilent ? '✓ ' + q.title + ' — risposte registrate' : '🎉 ' + q.title + ' completato!');
+    if (q._single) markQuestionDone(q._single.q, q._single.d);   // marker verde + contatore
+    if (inPlay()) execActions(q.onComplete || []);
+  }
 }
 function syncQuizFeed() {
   const feed = document.getElementById('uq-feed');
@@ -7077,6 +7180,10 @@ function syncQuizFeed() {
       : (_uq.feed === 'ko' ? '❌ Risposta errata — riprova!' : '');
     feed.className = _uq.feed === 'ok' ? 'okk' : _uq.feed === 'rec' ? 'rec' : (_uq.feed === 'ko' ? 'ko' : '');
   }
+  const ex = document.getElementById('uq-expl');
+  if (ex) { ex.textContent = _uq.expl || ''; ex.classList.toggle('on', !!_uq.expl); }
+  const nx = document.getElementById('uq-next');
+  if (nx) nx.style.display = _uq.expl ? '' : 'none';
   if (renderer.xr.isPresenting && _uq.quiz) renderQuizVrPanel();
 }
 function renderQuizQuestion() {
@@ -7268,6 +7375,19 @@ function renderQuizVrPanel() {
     ctx.font = 'bold 32px Segoe UI, sans-serif';
     ctx.fillText(_uq.feed === 'ok' ? '✅ Corretto!' : _uq.feed === 'rec' ? '✓ Risposta registrata'
       : '❌ Risposta errata — riprova!', UIVR_W / 2, UIVR_H - 56);
+    // Spiegazione anche nel visore: lì non c'è un pulsante DOM da premere, si legge
+    // e si prosegue da soli (il tempo di lettura è proporzionale alla lunghezza)
+    if (_uq.expl) {
+      ctx.font = '26px Segoe UI, sans-serif'; ctx.fillStyle = '#cdd8e6';
+      const maxW = UIVR_W - 140; let line = '', y = UIVR_H - 172;
+      const flush = () => { if (line) { ctx.fillText(line, UIVR_W / 2, y); y += 32; line = ''; } };
+      for (const w of String(_uq.expl).split(/\s+/)) {
+        const t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW) { flush(); line = w; } else line = t;
+        if (y > UIVR_H - 80) break;
+      }
+      flush();
+    }
   }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   _uiVrCommit();
@@ -7800,6 +7920,7 @@ function openAddContentFlow(t) {
     document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
     _noteImgUrl = null; _noteImgSync();
     _noteFsSet(29);
+    { const ac = document.getElementById('uo-note-ask'); if (ac) ac.checked = false; }
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
     document.getElementById('uo-note-ok').textContent = 'Crea infopoint';
@@ -7941,6 +8062,7 @@ async function buildUoImage(o) {
 // delle schede della redazione, orientata verso chi la crea. Niente immagini di proposito.
 async function buildUoNote(o) {
   const title = String(o.extra.title || '').slice(0, 60), text = String(o.extra.text || '').slice(0, IP_TEXT_MAX);
+  const ask = !!o.extra.ask;   // infopoint studente: domanda a risposta aperta
   const FS = Math.max(14, Math.min(72, +o.extra.fs || 29));
   const FT = Math.round(FS * 1.45), PAD = Math.round(FS * 1.17), LH = Math.round(FS * 1.42);
   const W_MAX = Math.max(660, FS * 22);
@@ -7986,13 +8108,18 @@ async function buildUoNote(o) {
   ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) contentW = Math.max(contentW, ctx.measureText(ln).width);
   if (img) contentW = Math.max(contentW, W_MAX * 0.62);
+  if (ask) contentW = Math.max(contentW, FS * 13);   // ci sta la riga "Clicca per rispondere"
   const W = Math.round(Math.max(FS * 6, Math.min(W_MAX, contentW + PAD * 2)));
   if (img) imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
-  const H = Math.max(Math.round(FS * 3.2), PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + PAD);
+  const H = Math.max(Math.round(FS * 3.2), PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + (ask ? Math.round(FS * 1.9) : 0) + PAD);
   c.width = W; c.height = H;
   const R = Math.round(Math.min(26, W / 5, H / 5));   // angoli proporzionali: su un post-it piccolo 26 sarebbe un ovale
+  // Infopoint STUDENTE: bordo blu finché non risponde, verde quando ha risposto —
+  // stesso linguaggio dei marker del quiz, così girando si vede cosa manca
+  const done = ask ? askDone(o) : false;
   ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, R); ctx.fill();
-  ctx.strokeStyle = 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(1, R - 2)); ctx.stroke();
+  ctx.strokeStyle = ask ? (done ? 'rgba(126,227,164,0.75)' : 'rgba(74,158,255,0.75)') : 'rgba(138,184,255,0.4)';
+  ctx.lineWidth = ask ? 4 : 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(1, R - 2)); ctx.stroke();
   let y = PAD;
   if (img && imgH) {
     ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
@@ -8007,6 +8134,13 @@ async function buildUoNote(o) {
   if (titleLines.length) y += 10;
   ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
+  if (ask) {
+    y += Math.round(FS * 0.5);
+    const col = done ? '#7ee3a4' : '#7fb7ff';
+    _drawCap(ctx, PAD, y + FS * 0.15, FS, col);
+    ctx.fillStyle = col; ctx.font = `600 ${Math.round(FS * 0.92)}px 'Segoe UI', sans-serif`;
+    ctx.fillText(done ? 'Risposta salvata ✓' : 'Clicca per rispondere', PAD + FS * 1.6, y);
+  }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   // 300 px = 1 metro: cosi' raddoppiando la grandezza nel modale il testo
   // raddoppia davvero anche nella scena, invece di restare uguale
@@ -8041,6 +8175,22 @@ function _addReadableBack(mesh) {
   if (mesh.userData.uoHit) back.userData.uoHit = mesh.userData.uoHit;
   mesh.add(back);
   return back;
+}
+// Cappello da diplomato disegnato su canvas: stessa forma dell'icona SVG dei quiz
+function _drawCap(ctx, x, y, size, color) {
+  const s = size, cx = x + s * 0.6, cy = y + s * 0.5;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5, s * 0.09);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath();                                   // la falda: rombo
+  ctx.moveTo(cx, cy - s * 0.34); ctx.lineTo(cx + s * 0.62, cy);
+  ctx.lineTo(cx, cy + s * 0.34); ctx.lineTo(cx - s * 0.62, cy); ctx.closePath(); ctx.stroke();
+  ctx.beginPath();                                   // la calotta sotto
+  ctx.moveTo(cx - s * 0.32, cy + s * 0.16);
+  ctx.lineTo(cx - s * 0.32, cy + s * 0.42);
+  ctx.quadraticCurveTo(cx, cy + s * 0.62, cx + s * 0.32, cy + s * 0.42);
+  ctx.lineTo(cx + s * 0.32, cy + s * 0.16); ctx.stroke();
+  ctx.restore();
 }
 // Lente d'ingrandimento: nata sugli infopoint, ora usata anche da immagini e PDF
 // (clic in play → contenuto a schermo intero, dove lo zoom della rotella non basta)
@@ -8842,6 +8992,8 @@ function interactUserObject(o, hit, fromVR) {
   // colpita la faccia posteriore: la U e' specchiata, va raddrizzata prima di usarla
   // per le zone a fasce (frecce del PDF, comandi del video)
   if (hit.object.userData.uoBack && hit.uv) hit.uv.x = 1 - hit.uv.x;
+  // Infopoint studente: tutta la scheda è cliccabile e apre la domanda
+  if (o.type === 'note' && o.extra && o.extra.ask && inPlay()) { openAskModal(o); return true; }
   if (kind === 'pdf' && hit.uv) {
     if (hit.uv.y < (o._navRatio || 0.1)) {
       if (hit.uv.x < 0.25) { changeUoPdfPage(o, -1); return true; }
@@ -9544,6 +9696,7 @@ function openUoEditor(o) {
     document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
     _noteImgUrl = (o.extra && o.extra.img) || null; _noteImgSync();
     _noteFsSet((o.extra && o.extra.fs) || 29);
+    { const ac = document.getElementById('uo-note-ask'); if (ac) ac.checked = !!(o.extra && o.extra.ask); }
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = !!(o.extra && o.extra.face);
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = !!(o.extra && o.extra.lens);
     document.getElementById('uo-note-ok').textContent = 'Salva modifiche';
@@ -9884,11 +10037,12 @@ function selectionTargets() {
     if (!title && !text && !_noteImgUrl) { showNotification('Scrivi un titolo o un testo (o carica un\'immagine)'); return; }
     const face = !!(document.getElementById('uo-note-face') || {}).checked;
     const lens = !!(document.getElementById('uo-note-lens') || {}).checked;
+    const ask = !!(document.getElementById('uo-note-ask') || {}).checked;
     document.getElementById('uo-note-modal').classList.remove('open');
     // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
     if (_uoEditTarget && _uoEditTarget.type === 'note') {
       const o = _uoEditTarget; _uoEditTarget = null;
-      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens; o.extra.fs = _noteFsGet();
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens; o.extra.ask = ask; o.extra.fs = _noteFsGet();
       o.name = title || o.name || 'Infopoint';
       await _rebuildUoContent(o, buildUoNote);
       saveUserObjects();
@@ -9897,7 +10051,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, fs: _noteFsGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, ask, fs: _noteFsGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
@@ -10476,6 +10630,15 @@ async function init() {
   });
   document.getElementById('er-print').addEventListener('click', () => window.print());
   document.getElementById('er-retry').addEventListener('click', examRetry);
+  document.getElementById('ask-cancel').addEventListener('click', closeAskModal);
+  document.getElementById('ask-ok').addEventListener('click', saveAskAnswer);
+  {
+    const ta = document.getElementById('ask-text');
+    ta.addEventListener('input', () => { document.getElementById('ask-count').textContent = ta.value.length + '/1000'; });
+    const m = document.getElementById('ask-modal');
+    m.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeAskModal(); });
+    m.addEventListener('keyup', e => e.stopPropagation());
+  }
   document.getElementById('er-close').addEventListener('click', closeExamReport);
   document.getElementById('exam-modal').addEventListener('keydown', e => {
     e.stopPropagation();   // niente WASD nella scena mentre si scrive il nome
@@ -10489,6 +10652,7 @@ async function init() {
   });
   document.getElementById('lv-close').addEventListener('click', () => openLevelsPanel(false));
   document.getElementById('uq-close').addEventListener('click', closeQuiz);
+  document.getElementById('uq-next').addEventListener('click', _uqAdvance);   // "Continua" dopo la spiegazione
 
   // ── Sidebar "Asset di scena" sempre visibile (niente più pulsante Menu) ──
   // catch-all "modifiche non salvate": ogni change su impostazioni/luci/avatar nella Gerarchia
