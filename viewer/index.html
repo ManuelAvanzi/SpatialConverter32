@@ -6706,6 +6706,9 @@ function persistGizmoTarget(obj) {
 // ─── Navigazione drag-to-look ──────────────────────────────────────────────
 let isDragging = false;
 let dragMoved = false;          // distingue drag da click
+// volo WASD in editor (vista aerea): vettori riusati per non allocare a ogni frame
+let _flyLast = 0;
+const _flyFwd = new THREE.Vector3(), _flyRight = new THREE.Vector3(), _flyUp = new THREE.Vector3(0, 1, 0), _flyMove = new THREE.Vector3();
 let dragPrev = { x: 0, y: 0 };
 let cameraYaw = 0;              // rotazione orizzontale (Y)
 let cameraPitch = -0.1;         // rotazione verticale (X)
@@ -10462,6 +10465,21 @@ async function init() {
   // Modalità "posiziona entrata": il marker verde/rosso segue il cursore
   canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget || _smPlacing || _pointPlacing) updateEntranceMarker(e.clientX, e.clientY); });
 
+  canvas.addEventListener('dblclick', e => {
+    // editor, vista aerea: doppio clic su un punto della scena → il pivot dell'orbita va li'
+    if (!EDIT_MODE || _previewMode || cameraMode !== 'overhead' || !orbitControls) return;
+    const r = canvas.getBoundingClientRect();
+    _qNdc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    _qNdc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    _qRay.setFromCamera(_qNdc, camera);
+    const hits = _qRay.intersectObjects(scene.children, true)
+      .filter(h => h.object !== _sky && h.object !== _sceneGrid && h.object.visible && !(h.object.userData && h.object.userData.isMultiPivot));
+    if (!hits.length) return;
+    // la camera mantiene la distanza/direzione: si sposta del delta del pivot (niente salto di zoom)
+    const d = hits[0].point.clone().sub(orbitControls.target);
+    orbitControls.target.copy(hits[0].point); camera.position.add(d);
+    showNotification('Pivot spostato qui — rotella e rotazione ora girano attorno a questo punto');
+  });
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     if (infopointOverlayOpen() || examReportOpen()) return;   // scheda o report aperti: niente mouse-look
@@ -16885,13 +16903,22 @@ function toggleOverhead() {
     orbitControls.enableDamping      = true;
     orbitControls.dampingFactor      = 0.06;
     orbitControls.screenSpacePanning = true;
-    orbitControls.minDistance = 2;
+    orbitControls.zoomToCursor = true;   // la rotella porta VERSO IL PUNTATORE (come Blender): il pivot si sposta da solo
+    orbitControls.minDistance = 0.25;    // ci si avvicina fin dentro i dettagli (prima 2 m: "mi blocco")
     orbitControls.maxDistance = maxDim * 4;
     orbitControls.mouseButtons = {
       LEFT:   THREE.MOUSE.ROTATE,
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT:  THREE.MOUSE.PAN
     };
+    if (EDIT_MODE && !_previewMode) {
+      try {
+        if (!localStorage.getItem('sc32-nav-hint-v2')) {
+          localStorage.setItem('sc32-nav-hint-v2', '1');
+          setTimeout(() => showNotification('Navigazione editor: rotella = zoom verso il puntatore · WASD/QE = vola (Shift veloce) · tasto destro = pan · doppio clic = centra qui · F = inquadra il selezionato'), 1500);
+        }
+      } catch {}
+    }
 
     // Vista dall'alto leggermente inclinata. Per i progetti CUSTOM l'angolo è più ripido
     // (meno cielo, scena ben inquadrata); per i nativi (cantiere) resta a ~45°.
@@ -17305,6 +17332,31 @@ function animate(timestamp, frame) {
 
   // OrbitControls (vista aerea)
   if (cameraMode === 'overhead' && orbitControls) {
+    // Navigazione alternativa in editor: WASD avanti/indietro/lati, Q/E giu'/su, Shift = piu' veloce.
+    // Camera e pivot traslano insieme, cosi' rotella e orbita continuano a funzionare da dove sei.
+    // Solo in editor puro (in play la vista aerea resta un'orbita), e mai mentre si scrive in un campo
+    // (i tasti non vengono registrati dal gestore keydown quando il focus e' su input/textarea).
+    if (EDIT_MODE && !_previewMode && !renderer.xr.isPresenting) {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - (_flyLast || now)) / 1000); _flyLast = now;
+      let fx = 0, fz = 0, fy = 0;
+      if (keys['KeyW'] || keys['ArrowUp'])    fz += 1;
+      if (keys['KeyS'] || keys['ArrowDown'])  fz -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) fx += 1;
+      if (keys['KeyA'] || keys['ArrowLeft'])  fx -= 1;
+      if (keys['KeyE']) fy += 1;
+      if (keys['KeyQ']) fy -= 1;
+      if (fx || fz || fy) {
+        const dist = camera.position.distanceTo(orbitControls.target);
+        const speed = Math.min(60, Math.max(1.5, dist * 0.6)) * ((keys['ShiftLeft'] || keys['ShiftRight']) ? 3 : 1);
+        camera.getWorldDirection(_flyFwd); _flyFwd.y = 0;
+        if (_flyFwd.lengthSq() < 1e-6) _flyFwd.set(0, 0, -1); else _flyFwd.normalize();
+        _flyRight.crossVectors(_flyFwd, _flyUp).normalize();
+        _flyMove.set(0, 0, 0).addScaledVector(_flyFwd, fz).addScaledVector(_flyRight, fx).addScaledVector(_flyUp, fy);
+        if (_flyMove.lengthSq() > 0) _flyMove.normalize().multiplyScalar(speed * dt);
+        camera.position.add(_flyMove); orbitControls.target.add(_flyMove);
+      }
+    }
     orbitControls.update();
   }
 
