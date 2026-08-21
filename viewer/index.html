@@ -839,6 +839,9 @@
        servono in Anteprima (navighi) e in play (visitatore) → nascosti solo in edit-non-anteprima */
     body:not(.play-mode):not(.preview-mode) #btn-overhead,
     body:not(.play-mode):not(.preview-mode) #btn-camera { display: none; }
+    /* Orbita/Volo: e' una scelta dell'EDITOR (vista aerea); in anteprima e in play non esiste */
+    body.play-mode #btn-navmode, body.preview-mode #btn-navmode { display: none; }
+    #btn-navmode.fly { background: rgba(74,158,255,.22); border-color: rgba(74,158,255,.55); }
 
     /* Overlay progresso upload */
     #upload-overlay {
@@ -1696,6 +1699,7 @@
 <div id="scene-nav">
   <button class="tool-btn" id="btn-overhead"  title="Vista dall'alto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span>Vista aerea</span></button>
   <button class="tool-btn" id="btn-camera"    title="Alterna prima/terza persona (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Terza persona</span></button>
+  <button class="tool-btn" id="btn-navmode" title="Orbita: ruoti attorno a un pivot (rotella = zoom verso il puntatore, doppio clic = centra qui). Volo: guardi liberamente trascinando, WASD/QE ti muovono dove guardi, rotella = avanti/indietro."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M20.2 7.8a10 10 0 0 1 0 8.4M3.8 7.8a10 10 0 0 0 0 8.4"/><path d="M7.8 3.8a10 10 0 0 1 8.4 0M7.8 20.2a10 10 0 0 0 8.4 0"/></svg><span id="btn-navmode-label">Orbita</span></button>
   <button class="tool-btn" id="btn-endexam" style="display:none" title="Compila il report delle attività svolte (puoi continuare a esplorare)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/></svg><span>Termina prova</span></button>
 </div>
 
@@ -6708,6 +6712,50 @@ let isDragging = false;
 let dragMoved = false;          // distingue drag da click
 // volo WASD in editor (vista aerea): vettori riusati per non allocare a ogni frame
 let _flyLast = 0;
+// Navigazione dell'editor in vista aerea: 'orbit' (pivot + zoom al puntatore) oppure 'fly'
+// (sguardo libero trascinando, WASD/QE dove guardi, rotella avanti/indietro). Persistita per browser.
+let _editorNav = 'orbit';
+try { _editorNav = localStorage.getItem('sc32-editor-nav') === 'fly' ? 'fly' : 'orbit'; } catch {}
+let _flyDist = 12;   // distanza del pivot da ripristinare tornando in Orbita
+let _flyActive = false;   // true mentre si e' in Volo: tornando in Orbita il pivot va rimesso davanti alla camera
+const _flyDir = new THREE.Vector3();
+function applyEditorNavMode() {
+  const btn = document.getElementById('btn-navmode'), lab = document.getElementById('btn-navmode-label');
+  if (btn) btn.classList.toggle('fly', _editorNav === 'fly');
+  if (lab) lab.textContent = _editorNav === 'fly' ? 'Volo' : 'Orbita';
+  if (!orbitControls || cameraMode !== 'overhead') return;
+  if (_editorNav === 'fly') {
+    // lo sguardo riparte ESATTAMENTE da dove guardava l'orbita: yaw/pitch dalla direzione attuale
+    _flyDist = Math.max(2, camera.position.distanceTo(orbitControls.target));
+    camera.getWorldDirection(_flyDir);
+    cameraYaw = Math.atan2(-_flyDir.x, -_flyDir.z);
+    cameraPitch = Math.asin(Math.max(-1, Math.min(1, _flyDir.y)));
+    camera.rotation.order = 'YXZ'; camera.rotation.set(cameraPitch, cameraYaw, 0);
+    orbitControls.enabled = false;   // niente orbita: la camera e' libera
+    _flyActive = true;
+  } else {
+    if (_flyActive) {
+      // si TORNA dal Volo: il pivot va davanti alla camera, alla distanza di prima (nessun salto).
+      // All'avvio in Orbita invece il pivot resta dov'e' (centro scena): non si tocca.
+      camera.getWorldDirection(_flyDir);
+      // se si guarda verso il basso, il pivot va DOVE LO SGUARDO TOCCA TERRA (y=0), non sottoterra
+      let t = _flyDist;
+      if (_flyDir.y < -0.05) t = Math.min(400, Math.max(2, -camera.position.y / _flyDir.y));
+      orbitControls.target.copy(camera.position).addScaledVector(_flyDir, t);
+    }
+    _flyActive = false;
+    orbitControls.enabled = true;
+    orbitControls.update();
+  }
+}
+function toggleEditorNav() {
+  _editorNav = _editorNav === 'fly' ? 'orbit' : 'fly';
+  try { localStorage.setItem('sc32-editor-nav', _editorNav); } catch {}
+  applyEditorNavMode();
+  showNotification(_editorNav === 'fly'
+    ? 'Volo: trascina per guardarti attorno · WASD/QE per muoverti dove guardi · rotella avanti/indietro · Shift veloce'
+    : 'Orbita: trascina per ruotare attorno al pivot · rotella = zoom verso il puntatore · doppio clic = centra qui');
+}
 const _flyFwd = new THREE.Vector3(), _flyRight = new THREE.Vector3(), _flyUp = new THREE.Vector3(0, 1, 0), _flyMove = new THREE.Vector3();
 let dragPrev = { x: 0, y: 0 };
 let cameraYaw = 0;              // rotazione orizzontale (Y)
@@ -10465,9 +10513,16 @@ async function init() {
   // Modalità "posiziona entrata": il marker verde/rosso segue il cursore
   canvas.addEventListener('mousemove', e => { if (_placingEntrance || placingTarget || _smPlacing || _pointPlacing) updateEntranceMarker(e.clientX, e.clientY); });
 
+  canvas.addEventListener('wheel', e => {
+    if (!EDIT_MODE || _previewMode || cameraMode !== 'overhead' || _editorNav !== 'fly') return;
+    e.preventDefault();
+    camera.getWorldDirection(_flyDir);
+    const step = -e.deltaY * 0.012 * Math.min(6, Math.max(0.5, _flyDist * 0.12)) * (e.shiftKey ? 3 : 1);
+    camera.position.addScaledVector(_flyDir, step);
+  }, { passive: false });
   canvas.addEventListener('dblclick', e => {
-    // editor, vista aerea: doppio clic su un punto della scena → il pivot dell'orbita va li'
-    if (!EDIT_MODE || _previewMode || cameraMode !== 'overhead' || !orbitControls) return;
+    // editor, vista aerea, ORBITA: doppio clic su un punto della scena → il pivot dell'orbita va li'
+    if (!EDIT_MODE || _previewMode || cameraMode !== 'overhead' || !orbitControls || _editorNav === 'fly') return;
     const r = canvas.getBoundingClientRect();
     _qNdc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
     _qNdc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
@@ -10731,6 +10786,7 @@ async function init() {
   // ── Pulsante Vista Aerea ─────────────────────────────────────────────────
   document.getElementById('btn-overhead').addEventListener('click', toggleOverhead);
   document.getElementById('btn-camera').addEventListener('click', onCameraBtn);
+  document.getElementById('btn-navmode').addEventListener('click', toggleEditorNav);
   // Fine prova: raccogli i dati, genera il report, e SI RESTA nella scena
   document.getElementById('btn-endexam').addEventListener('click', openExamModal);
   document.getElementById('exam-cancel').addEventListener('click', () => document.getElementById('exam-modal').classList.remove('open'));
@@ -16915,9 +16971,10 @@ function toggleOverhead() {
       try {
         if (!localStorage.getItem('sc32-nav-hint-v2')) {
           localStorage.setItem('sc32-nav-hint-v2', '1');
-          setTimeout(() => showNotification('Navigazione editor: rotella = zoom verso il puntatore · WASD/QE = vola (Shift veloce) · tasto destro = pan · doppio clic = centra qui · F = inquadra il selezionato'), 1500);
+          setTimeout(() => showNotification('Navigazione editor: rotella = zoom verso il puntatore · WASD/QE = muoviti (Shift veloce) · tasto destro = pan · doppio clic = centra qui · pulsante Orbita/Volo per cambiare modo'), 1500);
         }
       } catch {}
+      setTimeout(applyEditorNavMode, 0);   // dopo il posizionamento iniziale della camera
     }
 
     // Vista dall'alto leggermente inclinata. Per i progetti CUSTOM l'angolo è più ripido
@@ -17347,9 +17404,10 @@ function animate(timestamp, frame) {
       if (keys['KeyE']) fy += 1;
       if (keys['KeyQ']) fy -= 1;
       if (fx || fz || fy) {
-        const dist = camera.position.distanceTo(orbitControls.target);
+        const dist = _editorNav === 'fly' ? Math.max(_flyDist, Math.abs(camera.position.y)) : camera.position.distanceTo(orbitControls.target);
         const speed = Math.min(60, Math.max(1.5, dist * 0.6)) * ((keys['ShiftLeft'] || keys['ShiftRight']) ? 3 : 1);
-        camera.getWorldDirection(_flyFwd); _flyFwd.y = 0;
+        camera.getWorldDirection(_flyFwd);
+        if (_editorNav !== 'fly') _flyFwd.y = 0;   // in Orbita si resta in quota; in Volo si va DOVE SI GUARDA
         if (_flyFwd.lengthSq() < 1e-6) _flyFwd.set(0, 0, -1); else _flyFwd.normalize();
         _flyRight.crossVectors(_flyFwd, _flyUp).normalize();
         _flyMove.set(0, 0, 0).addScaledVector(_flyFwd, fz).addScaledVector(_flyRight, fx).addScaledVector(_flyUp, fy);
@@ -17357,7 +17415,8 @@ function animate(timestamp, frame) {
         camera.position.add(_flyMove); orbitControls.target.add(_flyMove);
       }
     }
-    orbitControls.update();
+    // in Volo l'OrbitControls e' spento: il suo update() rimetterebbe la camera sull'orbita
+    if (!(EDIT_MODE && !_previewMode && _editorNav === 'fly')) orbitControls.update();
   }
 
   // Movimento WASD + Shift sprint — solo in modalità FPS
