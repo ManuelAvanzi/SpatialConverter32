@@ -17,6 +17,11 @@ const SECRET_KEY = process.env.AWS_SECRET_ACCESS_KEY || process.env.R2_SECRET_AC
 const SIGNED_URL_TTL = parseInt(process.env.SIGNED_URL_TTL || '43200', 10);
 
 const PREFIX = '_projects/';
+// Storia delle versioni: PRIMA di ogni salvataggio il file precedente viene copiato qui.
+// Prefisso SEPARATO da _projects/ (listProjects elenca tutto cio' che sta li' dentro).
+// R2 non ha il versioning nativo: senza questa copia un salvataggio sbagliato e' irrecuperabile.
+const HIST_PREFIX = '_history/';
+const HIST_KEEP = 30;
 
 let _client = null;
 function s3() {
@@ -156,6 +161,7 @@ async function createProject(name, opts = {}) {
 async function saveProject(slug, patch) {
   const p = await getProject(slug);
   if (!p) return null;
+  try { await writeHistory(slug, p); } catch (e) { console.warn('[history] non scritta:', e.message); }   // mai bloccare il salvataggio
   if (patch.name != null) p.name = patch.name;
   if (patch.status != null) p.status = patch.status;
   if (patch.assetPrefix != null) p.assetPrefix = patch.assetPrefix;
@@ -167,6 +173,36 @@ async function saveProject(slug, patch) {
   return putProject(p);
 }
 
+// ── Storia: copia della versione precedente + potatura oltre HIST_KEEP ──
+function histKey(slug, ts) { return `${HIST_PREFIX}${slug}/${ts}.json`; }
+async function writeHistory(slug, prev) {
+  const cl = s3(); if (!cl) return;
+  const ts = new Date().toISOString().replace(/[:.]/g, '-');
+  await cl.send(new PutObjectCommand({ Bucket: BUCKET, Key: histKey(slug, ts), Body: JSON.stringify(prev), ContentType: 'application/json' }));
+  const all = await listHistory(slug);
+  for (const h of all.slice(HIST_KEEP)) { try { await cl.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: h.key })); } catch {} }
+}
+// Elenco versioni (piu' recenti prima): {key, ts, size, userObjects, infopoints}
+async function listHistory(slug) {
+  const cl = s3(); if (!cl) return [];
+  const out = await cl.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: `${HIST_PREFIX}${slug}/` }));
+  return (out.Contents || []).map(o => ({ key: o.Key, ts: o.Key.slice(`${HIST_PREFIX}${slug}/`.length, -'.json'.length), size: o.Size, lastModified: o.LastModified }))
+    .sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+}
+async function getHistoryVersion(slug, ts) {
+  const cl = s3(); if (!cl) return null;
+  try { const out = await cl.send(new GetObjectCommand({ Bucket: BUCKET, Key: histKey(slug, ts) })); return JSON.parse(await streamToString(out.Body)); }
+  catch { return null; }
+}
+// Ripristina una versione: la versione ATTUALE finisce a sua volta in storia (si puo' tornare indietro)
+async function restoreHistoryVersion(slug, ts) {
+  const old = await getHistoryVersion(slug, ts); if (!old) return null;
+  const cur = await getProject(slug);
+  if (cur) { try { await writeHistory(slug, cur); } catch {} }
+  old.slug = slug; old.updatedAt = new Date().toISOString();
+  return putProject(old);
+}
+
 async function deleteProject(slug) {
   const cl = s3(); if (!cl) return;
   await cl.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: keyOf(slug) }));
@@ -174,5 +210,6 @@ async function deleteProject(slug) {
 
 module.exports = {
   available, listProjects, getProject, createProject, saveProject, deleteProject, slugify,
+  listHistory, getHistoryVersion, restoreHistoryVersion,
   putAsset, listAssetFiles, getAssetBuffer, getSignedAssetUrl, duplicateProject,
 };

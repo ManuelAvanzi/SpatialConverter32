@@ -81,6 +81,28 @@ app.put('/api/projects/:slug', requireAuth, async (req, res) => {
     res.json(p);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// ─── Storia delle versioni (copia automatica prima di ogni salvataggio) ──────
+app.get('/api/projects/:slug/history', requireAuth, async (req, res) => {
+  try {
+    const list = await store.listHistory(req.params.slug);
+    // riassunto leggibile: quanti oggetti/infopoint aveva ogni versione
+    const out = [];
+    for (const h of list.slice(0, 30)) {
+      const v = await store.getHistoryVersion(req.params.slug, h.ts);
+      const sc = (v && v.sceneConfig) || {};
+      out.push({ ts: h.ts, savedAt: v && v.updatedAt, userObjects: (sc.userObjects || []).length, infopoints: (sc.infopoints || []).length, quizzes: (sc.quizzes || []).length });
+    }
+    res.json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/projects/:slug/history/:ts', requireAuth, async (req, res) => {
+  try { const v = await store.getHistoryVersion(req.params.slug, req.params.ts); if (!v) return res.status(404).json({ error: 'Versione non trovata' }); res.json(v); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/projects/:slug/restore/:ts', requireAuth, async (req, res) => {
+  try { const p = await store.restoreHistoryVersion(req.params.slug, req.params.ts); if (!p) return res.status(404).json({ error: 'Versione non trovata' }); res.json(p); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.delete('/api/projects/:slug', requireAuth, async (req, res) => {
   try { await store.deleteProject(req.params.slug); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
