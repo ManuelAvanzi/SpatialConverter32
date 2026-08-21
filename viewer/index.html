@@ -240,18 +240,20 @@
     #uq-next:hover { background: #3b8ef0; }
     /* Overlay Infopoint: la lente porta la scheda a schermo intero */
     /* Scrim a tutto schermo: mette a fuoco la scheda e blocca l'interazione con la scena sotto (l'avatar non si muove) */
-    #ip-backdrop { position: fixed; inset: 0; z-index: 56; display: none; background: rgba(6,10,18,.58); backdrop-filter: blur(3px); }
+    #ip-backdrop { position: fixed; inset: 0; z-index: 110; display: none; background: rgba(6,10,18,.58); backdrop-filter: blur(3px); }
     #ip-backdrop.open { display: block; }
     #ip-overlay { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
       background: rgba(14,18,26,.98); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.16);
-      border-radius: 20px; padding: 20px 24px; z-index: 57; display: none; color: #eef2f8;
+      border-radius: 20px; padding: 20px 24px; z-index: 111; display: none; color: #eef2f8;   /* sopra i pulsanti flottanti: prima il ≡ restava sopra la scheda */
       width: min(620px, 94vw); max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
     #ip-overlay.open { display: block; }
     /* Immagine a schermo intero (azione "Mostra immagine"): un click ovunque chiude */
-    #act-img-overlay { position: fixed; inset: 0; z-index: 58; display: none; background: rgba(8,11,17,.9);
+    #act-img-overlay { position: fixed; inset: 0; z-index: 116; display: none; background: rgba(8,11,17,.9);   /* sopra pill e pulsanti flottanti (60), sotto i modali (120) */
       backdrop-filter: blur(10px); align-items: center; justify-content: center; cursor: pointer; }
     #act-img-overlay.open { display: flex; }
-    #act-img-overlay img { max-width: 94vw; max-height: 92vh; border-radius: 14px; box-shadow: 0 24px 80px rgba(0,0,0,.66); }
+    #act-img-overlay img { max-width: 94vw; max-height: 92vh; border-radius: 14px; box-shadow: 0 24px 80px rgba(0,0,0,.66);
+      transform-origin: center center; transition: transform .06s linear; user-select: none; -webkit-user-drag: none; touch-action: none; }
+    #act-img-overlay { overflow: hidden; }
     #act-img-overlay button { position: absolute; top: 14px; right: 16px; width: 38px; height: 38px; border-radius: 50%;
       background: rgba(20,26,36,.85); border: 1px solid rgba(255,255,255,.2); color: #e8edf5; cursor: pointer;
       display: flex; align-items: center; justify-content: center; }
@@ -1423,6 +1425,10 @@
   <label style="margin-top:10px;display:block">Grandezza testo <span id="uo-note-fs-val" style="float:right;color:#8ea0b8">29</span></label>
   <input type="range" id="uo-note-fs" min="14" max="72" step="1" value="29" style="width:100%;accent-color:#4a9eff;margin-top:2px">
   <div style="font-size:.68rem;color:#7f8ea3;margin-top:2px;line-height:1.4">La scheda si adatta al testo: poche parole = scheda piccola.</div>
+  <div style="display:flex;gap:14px;margin-top:10px;align-items:center">
+    <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer"><span>Colore testo</span><input type="color" id="uo-note-fg" value="#f2f7ff" style="width:34px;height:24px;padding:0;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:none;cursor:pointer"></label>
+    <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer"><span>Colore sfondo</span><input type="color" id="uo-note-bg" value="#0c101a" style="width:34px;height:24px;padding:0;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:none;cursor:pointer"></label>
+  </div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="uo-note-ask" style="margin:0"><span>Domanda allo studente <span style="color:#8ea0b8;font-weight:400">(risposta aperta, finisce nel report)</span></span></label>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-face" style="margin:0"><span>La scheda ruota verso il giocatore <span style="color:#8ea0b8;font-weight:400">(spenta = resta fissa)</span></span></label>
   <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="uo-note-lens" style="margin:0"><span>Lente d'ingrandimento <span style="color:#8ea0b8;font-weight:400">(clic → scheda a schermo intero)</span></span></label>
@@ -5501,6 +5507,7 @@ function openActionImage(src) {
   resolveUoSrc(src).then(url => {
     if (!url) { showNotification('⚠️ Immagine non trovata'); return; }
     img.src = url;
+    if (window._actImgReset) window._actImgReset();
     ov.classList.add('open');
     // immagine a schermo: ferma l'avatar (annulla tasti tenuti premuti e joystick)
     try { for (const k in keys) keys[k] = false; touchMoveX = touchMoveZ = 0; isDragging = false; } catch {}
@@ -5508,7 +5515,47 @@ function openActionImage(src) {
 }
 function closeActionImage() { const ov = document.getElementById('act-img-overlay'); if (ov) ov.classList.remove('open'); }
 function actionImageOpen() { const o = document.getElementById('act-img-overlay'); return !!(o && o.classList.contains('open')); }
-document.getElementById('act-img-overlay').addEventListener('click', closeActionImage);
+// ── Zoom sull'immagine a schermo intero: rotella per ingrandire (fino a 6x attorno
+// al puntatore), trascina per spostare, doppio clic per rimettere a posto. Serve a
+// leggere i testi dentro le immagini degli infopoint (schemi, slide, tabelle).
+{
+  const ov = document.getElementById('act-img-overlay'), im = document.getElementById('act-img-full');
+  let z = 1, tx = 0, ty = 0, drag = null, moved = false;
+  const apply = () => { im.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`; im.style.cursor = z > 1 ? 'grab' : 'zoom-in'; };
+  const reset = () => { z = 1; tx = 0; ty = 0; apply(); };
+  window._actImgReset = reset;
+  ov.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = im.getBoundingClientRect();
+    const nz = Math.min(6, Math.max(1, z * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
+    if (nz === z) return;
+    // zoom attorno al puntatore: il punto sotto il mouse resta fermo
+    const cx = e.clientX - (r.left + r.width / 2), cy = e.clientY - (r.top + r.height / 2);
+    tx -= cx * (nz / z - 1); ty -= cy * (nz / z - 1);
+    z = nz; if (z === 1) { tx = 0; ty = 0; }
+    apply();
+  }, { passive: false });
+  ov.addEventListener('pointerdown', e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; });
+  ov.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    if (z > 1) { tx = drag.tx + dx; ty = drag.ty + dy; apply(); }
+  });
+  ov.addEventListener('pointerup', () => { drag = null; });
+  ov.addEventListener('dblclick', e => { e.preventDefault(); if (z > 1) reset(); else { z = 2.5; apply(); } });
+  // clic pulito (senza trascinamento) = chiudi, come prima
+  ov.addEventListener('click', () => { if (moved) { moved = false; return; } closeActionImage(); });
+}
+// clic sull'immagine della scheda infopoint → a schermo intero, zoomabile
+{
+  const ipoImg = document.getElementById('ipo-img');
+  if (ipoImg) {
+    ipoImg.style.cursor = 'zoom-in';
+    ipoImg.title = 'Clicca per ingrandire (poi rotella per zoomare, trascina per spostare)';
+    ipoImg.addEventListener('click', e => { e.stopPropagation(); if (ipoImg.src) openActionImage(ipoImg.src); });
+  }
+}
 
 // ─── Interactable: visual + prossimità + trigger animazione ──────────────────
 // Icona "touch" (mano che preme, stile Material touch_app) — path SVG 24×24
@@ -7919,7 +7966,7 @@ function openAddContentFlow(t) {
     document.getElementById('uo-note-text').value = '';
     document.getElementById('uo-note-count').textContent = '0/' + IP_TEXT_MAX;
     _noteImgUrl = null; _noteImgSync();
-    _noteFsSet(29);
+    _noteFsSet(29); _noteColSet(null, null);
     { const ac = document.getElementById('uo-note-ask'); if (ac) ac.checked = false; }
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = false;
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = false;
@@ -8117,7 +8164,9 @@ async function buildUoNote(o) {
   // Infopoint STUDENTE: bordo blu finché non risponde, verde quando ha risposto —
   // stesso linguaggio dei marker del quiz, così girando si vede cosa manca
   const done = ask ? askDone(o) : false;
-  ctx.fillStyle = 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, R); ctx.fill();
+  const fgC = (o.extra.fg && /^#[0-9a-f]{6}$/i.test(o.extra.fg)) ? o.extra.fg : null;
+  const bgC = (o.extra.bg && /^#[0-9a-f]{6}$/i.test(o.extra.bg)) ? o.extra.bg : null;
+  ctx.fillStyle = bgC ? _ipRgba(bgC, 0.9) : 'rgba(12,16,26,0.9)'; _roundRect(ctx, 0, 0, W, H, R); ctx.fill();
   ctx.strokeStyle = ask ? (done ? 'rgba(126,227,164,0.75)' : 'rgba(74,158,255,0.75)') : 'rgba(138,184,255,0.4)';
   ctx.lineWidth = ask ? 4 : 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(1, R - 2)); ctx.stroke();
   let y = PAD;
@@ -8128,11 +8177,11 @@ async function buildUoNote(o) {
   }
   // titolo SEMPRE centrato (richiesta redazione); il testo resta a sinistra
   ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#f2f7ff'; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
+  ctx.fillStyle = fgC || '#f2f7ff'; ctx.font = `bold ${FT}px 'Segoe UI', sans-serif`;
   for (const ln of titleLines) { ctx.fillText(ln, W / 2, y); y += Math.round(FT * 1.2); }
   ctx.textAlign = 'left';
   if (titleLines.length) y += 10;
-  ctx.fillStyle = '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
+  ctx.fillStyle = fgC ? _ipRgba(fgC, 0.82) : '#c6d2e4'; ctx.font = `${FS}px 'Segoe UI', sans-serif`;
   for (const ln of textLines) { ctx.fillText(ln, PAD, y); y += LH; }
   if (ask) {
     y += Math.round(FS * 0.5);
@@ -8239,7 +8288,7 @@ async function openUoLens(o) {
     openInfopointOverlay({ title: (o.name || 'PDF') + ' · pagina ' + p.page + ' di ' + p.total, img: dataUrl, editable: false });
     return;
   }
-  openInfopointOverlay({ title: o.extra.title, text: o.extra.text, img: o.extra.img, editable: false });
+  openInfopointOverlay({ title: o.extra.title, text: o.extra.text, img: o.extra.img, fg: o.extra.fg || null, bg: o.extra.bg || null, editable: false });
 }
 // Clic in play sulla lente di un infopoint del ＋ → l'oggetto nota (per l'overlay a schermo intero)
 function pickNoteLens(clientX, clientY) {
@@ -9667,6 +9716,17 @@ function _noteFsSet(v) {
   const n = Math.max(14, Math.min(72, +v || 29));
   if (sl) sl.value = n; if (lb) lb.textContent = n;
 }
+function _noteColSet(fg, bg) {
+  const f = document.getElementById('uo-note-fg'), b = document.getElementById('uo-note-bg');
+  if (f) f.value = (fg && /^#[0-9a-f]{6}$/i.test(fg)) ? fg : '#f2f7ff';
+  if (b) b.value = (bg && /^#[0-9a-f]{6}$/i.test(bg)) ? bg : '#0c101a';
+}
+// i default NON si salvano: le schede restano identiche a prima finche' non si cambia colore
+function _noteColGet() {
+  const f = document.getElementById('uo-note-fg'), b = document.getElementById('uo-note-bg');
+  const fg = f ? f.value.toLowerCase() : '#f2f7ff', bg = b ? b.value.toLowerCase() : '#0c101a';
+  return { fg: fg === '#f2f7ff' ? null : fg, bg: bg === '#0c101a' ? null : bg };
+}
 function _noteFsGet() { const sl = document.getElementById('uo-note-fs'); return Math.max(14, Math.min(72, +(sl && sl.value) || 29)); }
 function _noteImgSync() {
   const pv = document.getElementById('uo-note-img-prev'), cl = document.getElementById('uo-note-img-clear');
@@ -9695,7 +9755,7 @@ function openUoEditor(o) {
     const t = document.getElementById('uo-note-text'); t.value = (o.extra && o.extra.text) || '';
     document.getElementById('uo-note-count').textContent = t.value.length + '/' + IP_TEXT_MAX;
     _noteImgUrl = (o.extra && o.extra.img) || null; _noteImgSync();
-    _noteFsSet((o.extra && o.extra.fs) || 29);
+    _noteFsSet((o.extra && o.extra.fs) || 29); _noteColSet(o.extra && o.extra.fg, o.extra && o.extra.bg);
     { const ac = document.getElementById('uo-note-ask'); if (ac) ac.checked = !!(o.extra && o.extra.ask); }
     const fc = document.getElementById('uo-note-face'); if (fc) fc.checked = !!(o.extra && o.extra.face);
     const lc = document.getElementById('uo-note-lens'); if (lc) lc.checked = !!(o.extra && o.extra.lens);
@@ -10042,7 +10102,7 @@ function selectionTargets() {
     // MODIFICA di un infopoint esistente: nuova scheda in place (posizione intatta)
     if (_uoEditTarget && _uoEditTarget.type === 'note') {
       const o = _uoEditTarget; _uoEditTarget = null;
-      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens; o.extra.ask = ask; o.extra.fs = _noteFsGet();
+      o.extra = o.extra || {}; o.extra.title = title; o.extra.text = text; o.extra.img = _noteImgUrl || null; o.extra.face = face; o.extra.lens = lens; o.extra.ask = ask; o.extra.fs = _noteFsGet(); { const c = _noteColGet(); o.extra.fg = c.fg; o.extra.bg = c.bg; }
       o.name = title || o.name || 'Infopoint';
       await _rebuildUoContent(o, buildUoNote);
       saveUserObjects();
@@ -10051,7 +10111,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, ask, fs: _noteFsGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, ask, fs: _noteFsGet(), ..._noteColGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
