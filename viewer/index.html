@@ -7745,6 +7745,7 @@ const UO_VISITOR_KEY = 'sc32-visitor-objects' + _KP; // oggetti locali del visit
 // visitatori non li vedevano MAI. Il flag arriva da /api/me al boot (initUserObjects).
 let IS_STAFF = false;
 const userObjects = [];   // {id,type,name,src,pos,rot,scale,extra,own,group,meshes}
+const _uoDeletedIds = new Set();   // cancellati QUI in questa sessione (la fusione col server non li fa risorgere)
 let _uoSeq = 0, _uoPrevBg = null, _uoSelected = null;
 
 // IndexedDB minimale per i file dei visitatori (i blob non stanno in localStorage)
@@ -7779,10 +7780,11 @@ function serializeUserObjects(ownOnly) {
 function saveUserObjects() {
   markDirty();
   scheduleExtras();
-  if (EDIT_MODE) localStorage.setItem(UO_KEY, JSON.stringify(serializeUserObjects(false)));
+  if (EDIT_MODE) { localStorage.setItem(UO_KEY, JSON.stringify(serializeUserObjects(false))); try { localStorage.setItem(UO_KEY + '::t', String(Date.now())); } catch {} }
   else if (IS_STAFF) {
     // redazione in play: gli oggetti sono del PROGETTO → copia-lavoro editor + pubblicazione sul server
     localStorage.setItem(UO_KEY, JSON.stringify(serializeUserObjects(false)));
+    try { localStorage.setItem(UO_KEY + '::t', String(Date.now())); } catch {}
     scheduleStaffUoSave();
   }
   else localStorage.setItem(UO_VISITOR_KEY, JSON.stringify(serializeUserObjects(true)));   // il visitatore ritrova i SUOI oggetti al ritorno
@@ -7799,14 +7801,29 @@ async function staffUoSaveNow() {
     const r = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}?t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const cfg = (await r.json()).sceneConfig || { version: 1 };
-    cfg.userObjects = serializeUserObjects(false);
+    // FUSIONE, non sostituzione: quello che e' sul server e che questa pagina non conosce
+    // (pubblicato da altri, o da questo stesso browser in un'altra scheda) resta. Spariscono
+    // solo gli oggetti cancellati QUI, di proposito. E' cosi' che 10 stand allestiti ieri
+    // non vengono piu' cancellati da chi oggi aggiunge due pannelli con una scheda vecchia.
+    const mine = serializeUserObjects(false);
+    const known = new Set(mine.map(o => String(o.id)));
+    const fresh = Array.isArray(cfg.userObjects) ? cfg.userObjects : [];
+    const others = fresh.filter(o => !known.has(String(o.id)) && !_uoDeletedIds.has(String(o.id)));
+    cfg.userObjects = [...mine, ...others];
+    if (others.length) {
+      // e compaiono anche QUI, cosi' la scena che vedo e' quella vera
+      _uoLoading = true;
+      for (const d of others) { try { await addUserObject(d, { own: false, fresh: false }); } catch {} }
+      _uoLoading = false;
+      renderUoPlayList();
+    }
     const w = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sceneConfig: cfg }),
     });
     if (!w.ok) throw new Error('HTTP ' + w.status);
     clearDirty();
-    showNotification('✅ Oggetti del ＋ pubblicati: i visitatori li vedono');
+    showNotification(others.length ? `✅ Pubblicato — conservati anche ${others.length} oggetti pubblicati da altri` : '✅ Oggetti del ＋ pubblicati: i visitatori li vedono');
   } catch (e) { showNotification('⚠ Pubblicazione oggetti non riuscita (' + e.message + ') — riprova o salva dall\'editor'); }
 }
 // Lista "I miei oggetti" in play: blocca/sblocca ed elimina
@@ -7855,14 +7872,28 @@ async function initUserObjects() {
   // chi apre il play è redazione loggata? (in editor lo è per forza: il server manda la scena solo ai loggati)
   if (EDIT_MODE) IS_STAFF = true;
   else { try { IS_STAFF = (await (await fetch('/api/me', { cache: 'no-store' })).json()).authed === true; } catch {} }
-  let published = null;
+  let published = null, _fromServer = 0;
   if (EDIT_MODE) { try { published = JSON.parse(localStorage.getItem(UO_KEY)); } catch {} }
   // copia-lavoro locale vuota → usa quella pubblicata sul server (evita di mascherarla)
   if (!published || !published.length) published = SCENE_CONFIG.userObjects || [];
+  else if (EDIT_MODE) {
+    // Copia locale presente MA il server e' stato salvato DOPO (da un altro browser, o dal
+    // play mode): quello che la copia non conosce si aggiunge, invece di sparire al primo
+    // Salva. Meglio un oggetto in piu' da togliere che dieci stand persi.
+    const localT = +(localStorage.getItem(UO_KEY + '::t') || 0);
+    const serverT = Date.parse((CURRENT_PROJECT && CURRENT_PROJECT.updatedAt) || '') || 0;
+    const server = SCENE_CONFIG.userObjects || [];
+    if (serverT > localT + 2000 && server.length) {
+      const have = new Set(published.map(o => String(o.id)));
+      const extra = server.filter(o => !have.has(String(o.id)));
+      if (extra.length) { published = [...published, ...extra]; _fromServer = extra.length; }
+    }
+  }
   _uoLoading = true;
   for (const d of published) await addUserObject(d, { own: false, fresh: false });
   _uoLoading = false;
   if (_uoHealedDuringLoad) { _uoHealedDuringLoad = false; saveUserObjects(); }   // un solo save, a lista COMPLETA
+  if (_fromServer) { saveUserObjects(); showNotification(`⬇️ ${_fromServer} oggetti pubblicati dopo la tua ultima modifica sono stati aggiunti alla copia di lavoro`); }
   if (!EDIT_MODE) {
     // Portal "editabili": applica i ritocchi locali del visitatore (nome/link) fatti in play
     const edits = _uoReadEdits();
@@ -8783,6 +8814,7 @@ async function changeUoPdfPage(o, delta) {
 // ── Rimozione ──
 function removeUserObject(o, silent) {
   const i = userObjects.indexOf(o); if (i === -1) return;
+  _uoDeletedIds.add(String(o.id));
   if (typeof releaseParentedChildren === 'function') releaseParentedChildren('u:' + o.id);   // i figli tornano alla radice
   userObjects.splice(i, 1);
   if (o.type === 'bg360') { scene.background = _uoPrevBg; if (o._tex) o._tex.dispose(); }
