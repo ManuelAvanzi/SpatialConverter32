@@ -1601,6 +1601,11 @@
   <div id="tab-settings" class="menu-tab-content">
     <h3>Impostazioni scena</h3>
     <label class="set-row"><input type="checkbox" id="set-grid"> Mostra griglia (solo editor)</label>
+    <div class="set-row" style="cursor:default"><span style="flex:1">Velocità di volo (editor)</span>
+      <input type="range" id="set-flyspeed" min="0.2" max="5" step="0.1" value="1" style="flex:0 0 110px;accent-color:#4a9eff">
+      <span id="set-flyspeed-val" style="width:34px;text-align:right;font-size:.74rem;color:#9fb0c8">1.0x</span>
+    </div>
+    <div class="sf-hint">Quanto corri con WASD in modalità Volo (pulsante Orbita/Volo nella scena). Shift raddoppia comunque. Preferenza di questo browser, non salvata col progetto.</div>
     <div class="set-row"><span style="flex:1">Metratura griglia</span>
       <select id="set-grid-size" class="ia-anim" style="flex:0 0 90px">
         <option value="1">1 m</option><option value="2">2 m</option>
@@ -6718,6 +6723,8 @@ let _editorNav = 'orbit';
 try { _editorNav = localStorage.getItem('sc32-editor-nav') === 'fly' ? 'fly' : 'orbit'; } catch {}
 let _flyDist = 12;   // distanza del pivot da ripristinare tornando in Orbita
 let _flyActive = false;   // true mentre si e' in Volo: tornando in Orbita il pivot va rimesso davanti alla camera
+let _flySpeedMul = 1;      // moltiplicatore della velocita' di Volo (Impostazioni, per browser)
+try { _flySpeedMul = Math.min(5, Math.max(0.2, parseFloat(localStorage.getItem('sc32-fly-speed')) || 1)); } catch {}
 const _flyDir = new THREE.Vector3();
 function applyEditorNavMode() {
   const btn = document.getElementById('btn-navmode'), lab = document.getElementById('btn-navmode-label');
@@ -6753,8 +6760,8 @@ function toggleEditorNav() {
   try { localStorage.setItem('sc32-editor-nav', _editorNav); } catch {}
   applyEditorNavMode();
   showNotification(_editorNav === 'fly'
-    ? 'Volo: trascina per guardarti attorno · WASD/QE per muoverti dove guardi · rotella avanti/indietro · Shift veloce'
-    : 'Orbita: trascina per ruotare attorno al pivot · rotella = zoom verso il puntatore · doppio clic = centra qui');
+    ? 'Volo (stile Unity): trascina per guardarti attorno · WASD/QE per muoverti dove guardi · rotella avanti/indietro · Shift veloce · velocità regolabile nelle Impostazioni'
+    : 'Orbita (stile Blender): trascina per ruotare attorno al pivot · rotella = zoom verso il puntatore · tasto destro = pan · doppio clic = centra qui');
 }
 const _flyFwd = new THREE.Vector3(), _flyRight = new THREE.Vector3(), _flyUp = new THREE.Vector3(0, 1, 0), _flyMove = new THREE.Vector3();
 let dragPrev = { x: 0, y: 0 };
@@ -10517,7 +10524,7 @@ async function init() {
     if (!EDIT_MODE || _previewMode || cameraMode !== 'overhead' || _editorNav !== 'fly') return;
     e.preventDefault();
     camera.getWorldDirection(_flyDir);
-    const step = -e.deltaY * 0.012 * Math.min(6, Math.max(0.5, _flyDist * 0.12)) * (e.shiftKey ? 3 : 1);
+    const step = -e.deltaY * 0.012 * Math.min(6, Math.max(0.5, _flyDist * 0.12)) * _flySpeedMul * (e.shiftKey ? 3 : 1);
     camera.position.addScaledVector(_flyDir, step);
   }, { passive: false });
   canvas.addEventListener('dblclick', e => {
@@ -10964,6 +10971,17 @@ async function init() {
     else _gridCellSize = +_gridSizeSel.value;
   });
   // Griglia: si attiva/disattiva SOLO da qui (riferimento dell'editor, mai in play/pubblicato)
+  {
+    const sl = document.getElementById('set-flyspeed'), lb = document.getElementById('set-flyspeed-val');
+    if (sl) {
+      sl.value = _flySpeedMul; if (lb) lb.textContent = _flySpeedMul.toFixed(1) + 'x';
+      sl.addEventListener('input', () => {
+        _flySpeedMul = Math.min(5, Math.max(0.2, parseFloat(sl.value) || 1));
+        if (lb) lb.textContent = _flySpeedMul.toFixed(1) + 'x';
+        try { localStorage.setItem('sc32-fly-speed', String(_flySpeedMul)); } catch {}
+      });
+    }
+  }
   const _gridCb = document.getElementById('set-grid');
   _gridShown = (SCENE_CONFIG.settings || {}).grid === true;   // default OFF: griglia solo se esplicitamente attivata
   if (_gridCb) {
@@ -16971,7 +16989,7 @@ function toggleOverhead() {
       try {
         if (!localStorage.getItem('sc32-nav-hint-v2')) {
           localStorage.setItem('sc32-nav-hint-v2', '1');
-          setTimeout(() => showNotification('Navigazione editor: rotella = zoom verso il puntatore · WASD/QE = muoviti (Shift veloce) · tasto destro = pan · doppio clic = centra qui · pulsante Orbita/Volo per cambiare modo'), 1500);
+          setTimeout(() => showNotification('Navigazione editor — Orbita: rotella = zoom verso il puntatore, tasto destro = pan, doppio clic = centra qui. Col pulsante Orbita/Volo passi al Volo: WASD/QE + mouse, come Unity'), 1500);
         }
       } catch {}
       setTimeout(applyEditorNavMode, 0);   // dopo il posizionamento iniziale della camera
@@ -17389,11 +17407,11 @@ function animate(timestamp, frame) {
 
   // OrbitControls (vista aerea)
   if (cameraMode === 'overhead' && orbitControls) {
-    // Navigazione alternativa in editor: WASD avanti/indietro/lati, Q/E giu'/su, Shift = piu' veloce.
-    // Camera e pivot traslano insieme, cosi' rotella e orbita continuano a funzionare da dove sei.
-    // Solo in editor puro (in play la vista aerea resta un'orbita), e mai mentre si scrive in un campo
-    // (i tasti non vengono registrati dal gestore keydown quando il focus e' su input/textarea).
-    if (EDIT_MODE && !_previewMode && !renderer.xr.isPresenting) {
+    // VOLO (stile Unity): WASD avanti/indietro/lati, Q/E giu'/su, Shift = piu' veloce, si va
+    // dove si guarda. In ORBITA i tasti NON muovono nulla: solo mouse, come Blender — e' questa
+    // la differenza tra le due modalita'. Mai mentre si scrive in un campo (il gestore keydown
+    // non registra i tasti quando il focus e' su input/textarea).
+    if (EDIT_MODE && !_previewMode && !renderer.xr.isPresenting && _editorNav === 'fly') {
       const now = performance.now();
       const dt = Math.min(0.05, (now - (_flyLast || now)) / 1000); _flyLast = now;
       let fx = 0, fz = 0, fy = 0;
@@ -17404,10 +17422,9 @@ function animate(timestamp, frame) {
       if (keys['KeyE']) fy += 1;
       if (keys['KeyQ']) fy -= 1;
       if (fx || fz || fy) {
-        const dist = _editorNav === 'fly' ? Math.max(_flyDist, Math.abs(camera.position.y)) : camera.position.distanceTo(orbitControls.target);
-        const speed = Math.min(60, Math.max(1.5, dist * 0.6)) * ((keys['ShiftLeft'] || keys['ShiftRight']) ? 3 : 1);
-        camera.getWorldDirection(_flyFwd);
-        if (_editorNav !== 'fly') _flyFwd.y = 0;   // in Orbita si resta in quota; in Volo si va DOVE SI GUARDA
+        const dist = Math.max(_flyDist, Math.abs(camera.position.y));
+        const speed = Math.min(60, Math.max(1.5, dist * 0.6)) * _flySpeedMul * ((keys['ShiftLeft'] || keys['ShiftRight']) ? 3 : 1);
+        camera.getWorldDirection(_flyFwd);   // in Volo si va DOVE SI GUARDA (anche in quota)
         if (_flyFwd.lengthSq() < 1e-6) _flyFwd.set(0, 0, -1); else _flyFwd.normalize();
         _flyRight.crossVectors(_flyFwd, _flyUp).normalize();
         _flyMove.set(0, 0, 0).addScaledVector(_flyFwd, fz).addScaledVector(_flyRight, fx).addScaledVector(_flyUp, fy);
