@@ -4244,6 +4244,8 @@ function addInfopoint(posArr, title, text, img, radius, id, save, extra) {
   radius = radius || 8;
   const group = createInfopointVisual(radius);
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
+  if (extra && Array.isArray(extra.rot)) group.rotation.set(extra.rot[0] || 0, extra.rot[1] || 0, extra.rot[2] || 0);
+  if (extra && Array.isArray(extra.scl)) group.scale.set(extra.scl[0] || 1, extra.scl[1] || 1, extra.scl[2] || 1);
   group.userData.gizmoName = `Infopoint ${id}`;
   scene.add(group);
   const ip = { id, group, title: title || '', text: (text || '').slice(0, IP_TEXT_MAX), img: img || null, radius,
@@ -4284,6 +4286,10 @@ function saveInfopoints() {
     ...(ip.alwaysOpen ? { alwaysOpen: true } : {}),
     ...(ip.still ? { still: true } : {}),
     ...(ip.uiName ? { uiName: ip.uiName } : {}),
+    ...(Math.abs(ip.group.rotation.x) + Math.abs(ip.group.rotation.y) + Math.abs(ip.group.rotation.z) > 1e-4
+      ? { rot: [ip.group.rotation.x, ip.group.rotation.y, ip.group.rotation.z].map(v => +v.toFixed(4)) } : {}),
+    ...(Math.abs(ip.group.scale.x - 1) + Math.abs(ip.group.scale.y - 1) + Math.abs(ip.group.scale.z - 1) > 1e-3
+      ? { scl: [ip.group.scale.x, ip.group.scale.y, ip.group.scale.z].map(v => +v.toFixed(3)) } : {}),
     radius: +(+ip.radius || 8).toFixed(2),
   }));
   localStorage.setItem(IP_STORE_KEY, JSON.stringify(data));
@@ -13713,7 +13719,9 @@ function duplicateRef(ref) {
   if (ref.kind === 'infopoint') {
     const ip = ref.ip; if (!infopoints.includes(ip)) return false;
     const p = _wpos(ip.group);
-    const copy = addInfopoint([p.x + 1, p.y, p.z], ip.title, ip.text, ip.img, ip.radius, null, true, { fg: ip.fg, bg: ip.bg, fs: ip.fs, editable: ip.editable, uiName: ip.uiName ? copyNumberName(ip.uiName, nm => infopoints.some(x => x.uiName === nm)) : '' });
+    const copy = addInfopoint([p.x + 1, p.y, p.z], ip.title, ip.text, ip.img, ip.radius, null, true, { fg: ip.fg, bg: ip.bg, fs: ip.fs, editable: ip.editable, alwaysOpen: ip.alwaysOpen, still: ip.still,
+      rot: [ip.group.rotation.x, ip.group.rotation.y, ip.group.rotation.z], scl: [ip.group.scale.x, ip.group.scale.y, ip.group.scale.z],
+      uiName: ip.uiName ? copyNumberName(ip.uiName, nm => infopoints.some(x => x.uiName === nm)) : '' });
     _sfInheritFolder('ip', ip.id, copy.id, copy.group);
     _undoRemove(() => removeInfopoint(copy));
     selectExclusive(() => selectGeneric(copy.group, 'Infopoint ' + copy.id));
