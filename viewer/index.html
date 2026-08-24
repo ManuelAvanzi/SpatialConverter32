@@ -570,7 +570,8 @@
     .quest-head { display: flex; align-items: center; gap: 10px; cursor: pointer; }
     .quest-titles { flex: 1; min-width: 0; }
     .quest-eyebrow { font-size: .62rem; font-weight: 700; letter-spacing: .12em; color: #5fb0ff; text-transform: uppercase; }
-    .quest-title { font-weight: 700; font-size: 1rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* il titolo va A CAPO come gli altri campi (prima: una riga con i puntini) */
+    .quest-title { font-weight: 700; font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
     #quest-checklist .quest-count { font-size: .78rem; color: #7fd0ff; font-weight: 700; padding: 2px 8px; border-radius: 999px;
       background: rgba(74,158,255,.16); border: 1px solid rgba(74,158,255,.3); white-space: nowrap; }
     #quest-checklist .quest-count.done { color: #8effb4; background: rgba(74,255,138,.16); border-color: rgba(74,255,138,.35); }
@@ -4185,7 +4186,7 @@ async function buildInfopointCard(ip) {
         img.onerror = () => { clearTimeout(t); rej(new Error('img error')); };
         img.src = url;
       });
-      imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
+      imgH = Math.min(380, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
     } catch { img = null; imgH = 0; }
   }
   // Card audiopoint senza immagine: larghezza adattiva al titolo (niente scheda enorme per due parole)
@@ -4201,8 +4202,14 @@ async function buildInfopointCard(ip) {
   ctx.strokeStyle = ip.fg ? _ipRgba(fg, 0.4) : 'rgba(138,184,255,0.4)'; ctx.lineWidth = 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, 24); ctx.stroke();
   let y = PAD;
   if (img && imgH) {
-    ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
-    ctx.drawImage(img, PAD, y, W - PAD * 2, imgH); ctx.restore();
+    // proporzioni VERE: se l'immagine e' verticale (altezza naturale oltre il tetto),
+    // si stringe in larghezza e si centra, invece di venire schiacciata a nastro
+    const _bw = W - PAD * 2;
+    const _nat = _bw * img.height / Math.max(1, img.width);
+    const _dw = _nat > imgH ? Math.max(1, Math.round(_bw * imgH / _nat)) : _bw;
+    const _dx = PAD + Math.round((_bw - _dw) / 2);
+    ctx.save(); _roundRect(ctx, _dx, y, _dw, imgH, 14); ctx.clip();
+    ctx.drawImage(img, _dx, y, _dw, imgH); ctx.restore();
     y += imgH + 18;
   }
   // titolo SEMPRE centrato (richiesta redazione); il testo resta allineato a sinistra
@@ -8246,7 +8253,7 @@ async function buildUoNote(o) {
   if (img) contentW = Math.max(contentW, W_MAX * 0.62);
   if (ask) contentW = Math.max(contentW, FS * 13);   // ci sta la riga "Clicca per rispondere"
   const W = Math.round(Math.max(FS * 6, Math.min(W_MAX, contentW + PAD * 2)));
-  if (img) imgH = Math.min(300, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
+  if (img) imgH = Math.min(380, Math.round((W - PAD * 2) * img.height / Math.max(1, img.width)));
   const H = Math.max(Math.round(FS * 3.2), PAD + (imgH ? imgH + 18 : 0) + titleLines.length * Math.round(FT * 1.2) + (titleLines.length ? 10 : 0) + textLines.length * LH + (ask ? Math.round(FS * 1.9) : 0) + PAD);
   c.width = W; c.height = H;
   const R = Math.round(Math.min(26, W / 5, H / 5));   // angoli proporzionali: su un post-it piccolo 26 sarebbe un ovale
@@ -8260,8 +8267,14 @@ async function buildUoNote(o) {
   ctx.lineWidth = ask ? 4 : 3; _roundRect(ctx, 1.5, 1.5, W - 3, H - 3, Math.max(1, R - 2)); ctx.stroke();
   let y = PAD;
   if (img && imgH) {
-    ctx.save(); _roundRect(ctx, PAD, y, W - PAD * 2, imgH, 14); ctx.clip();
-    ctx.drawImage(img, PAD, y, W - PAD * 2, imgH); ctx.restore();
+    // proporzioni VERE: se l'immagine e' verticale (altezza naturale oltre il tetto),
+    // si stringe in larghezza e si centra, invece di venire schiacciata a nastro
+    const _bw = W - PAD * 2;
+    const _nat = _bw * img.height / Math.max(1, img.width);
+    const _dw = _nat > imgH ? Math.max(1, Math.round(_bw * imgH / _nat)) : _bw;
+    const _dx = PAD + Math.round((_bw - _dw) / 2);
+    ctx.save(); _roundRect(ctx, _dx, y, _dw, imgH, 14); ctx.clip();
+    ctx.drawImage(img, _dx, y, _dw, imgH); ctx.restore();
     y += imgH + 18;
   }
   // titolo SEMPRE centrato (richiesta redazione); il testo resta a sinistra
