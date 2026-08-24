@@ -13678,7 +13678,9 @@ function duplicateRef(ref) {
   if (ref.kind === 'interactable') {
     const a = ref.ia; if (!interactables.includes(a)) return false;
     const p = _wpos(a.group);
-    const copy = addInteractable([p.x + 1, p.y, p.z], a.text, a.radius, a.anim, a.showRing, null, true, null, a.taskLink, a.vis);
+    // taskLink CLONATO: passato per riferimento, originale e copia restavano collegati
+    // (l'Inspector muta taskLink.taskId sul posto → cambiando il task a uno cambiava anche l'altro)
+    const copy = addInteractable([p.x + 1, p.y, p.z], a.text, a.radius, a.anim, a.showRing, null, true, null, a.taskLink ? { ...a.taskLink } : a.taskLink, a.vis);
     _sfInheritFolder('ia', a.id, copy.id, copy.group);
     copy.desc = a.desc || ''; copy.enabled = a.enabled; if (a.uiName) copy.uiName = copyNumberName(a.uiName, nm => interactables.some(x => x.uiName === nm));
     if (Array.isArray(a.actions)) copy.actions = JSON.parse(JSON.stringify(a.actions));
