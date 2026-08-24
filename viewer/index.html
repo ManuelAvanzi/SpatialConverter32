@@ -6583,9 +6583,16 @@ function execActions(actions) {
         }
         continue;
       }
-      if (a.op === 'anim') {
+      if (a.op === 'anim' || a.op === 'anim-stop' || a.op === 'anim-pause') {
         const ch = gltfCharacters.find(c => 'm:' + c.name === a.target);
-        if (ch && ch.action) { ch.action.reset(); ch.action.paused = false; ch.action.play(); }
+        if (ch && ch.action) {
+          if (a.op === 'anim') { ch.action.reset(); ch.action.paused = false; ch.action.play(); }
+          // stop(): ferma E riporta il modello alla POSA INIZIALE — e' il "reset" che mancava
+          // (con "una volta sola" il modello restava congelato sull'ultimo fotogramma per sempre)
+          else if (a.op === 'anim-stop') { ch.action.stop(); ch.action.paused = true; }
+          else ch.action.paused = true;   // pausa: si congela dov'e', un nuovo "avvia" riparte
+          if (typeof syncAnimToggle === 'function') syncAnimToggle(ch);   // pannello Animazione allineato
+        }
         continue;
       }
       const obj = _resolveHierKey(a.target);
@@ -13233,7 +13240,9 @@ const IA_ACT_OPS = [
   ['toggle',     'Alterna (mostra/nascondi)'],
   ['audio-play', 'Avvia audio'],
   ['audio-stop', 'Ferma audio'],
-  ['anim',       'Riavvia animazione'],
+  ['anim',       'Avvia / riavvia animazione'],
+  ['anim-stop',  'Ferma animazione (posa iniziale)'],
+  ['anim-pause', 'Pausa animazione'],
   ['image-show', 'Mostra immagine a schermo'],
 ];
 let _actImgPick = null;   // azione in attesa del file scelto da #iac-img-in
@@ -13251,7 +13260,7 @@ function _iaActTargets(op) {
   let entries;
   if (op === 'audio-play' || op === 'audio-stop')
     entries = userObjects.filter(o => o.type === 'audio').map(o => ({ v: 'u:' + o.id, l: o.name || 'Audio', pk: parentKey('u:' + o.id) }));
-  else if (op === 'anim')
+  else if (op === 'anim' || op === 'anim-stop' || op === 'anim-pause')
     entries = gltfCharacters.filter(c => c.action && c.name).map(c => ({ v: 'm:' + c.name, l: c.label || c.name, pk: parentKey('m:' + c.name) }));
   else {
     // mostra/nascondi/alterna: TUTTI i modelli e gli oggetti (tranne lo sfondo 360)
