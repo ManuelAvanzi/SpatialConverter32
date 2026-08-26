@@ -11974,7 +11974,7 @@ async function loadCustomZip(file) {
       const _sjf = zip.file('scene.json');
       if (_sjf) {
         const _sj = JSON.parse(await _sjf.async('string'));
-        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds', 'teleports', 'entrances', 'sceneMenu']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
+        for (const _k of ['lighting', 'environment', 'environmentParams', 'userObjects', 'settings', 'customEdits', 'interactables', 'huds', 'teleports', 'entrances', 'sceneMenu', 'quizzes', 'levelSpawns']) if (_sj[_k] != null) SCENE_CONFIG[_k] = _sj[_k];
         try { if (_sj.lighting) applyLighting(_sj.lighting); } catch (e) {}
         try { if (_sj.environment === 'sea') { if (_sj.environmentParams) Object.assign(_seaParams, _sj.environmentParams); setSeaEnvironment(true); } } catch (e) {}
         for (const _ia of (_sj.interactables || [])) { try { addInteractable(_ia.pos, _ia.text, _ia.radius, _ia.anim, _ia.showRing !== false, _ia.id, false, _ia.uid, _ia.taskLink, _ia.vis); } catch (e) {} }
@@ -11993,6 +11993,8 @@ async function loadCustomZip(file) {
         // dopo l'upload persisterebbe l'eventuale lista stantia invece dei pad appena arrivati
         try { saveTeleports(); saveEntrances(); } catch (e) {}
         try { initSceneMenuFromConfig(); } catch (e) {}
+        // quiz nativi dal bundle (marker per domanda, poi modificabili dall'editor)
+        try { if (Array.isArray(_sj.quizzes) && _sj.quizzes.length) { applyQuizImport(_sj.quizzes, _sj.levelSpawns); if (typeof buildQuizPoints === 'function') buildQuizPoints(); } } catch (e) {}
         for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
         try { if (typeof saveUserObjects === 'function') saveUserObjects(); } catch (e) {}
         try { if (typeof applyCustomEdits === 'function') await applyCustomEdits(); } catch (e) {}
@@ -12093,6 +12095,8 @@ async function loadScene() {
       }
     } catch (e) { console.warn('spatial features salvate (custom)', e); }
     try { initSceneMenuFromConfig(); } catch (e) { console.warn('menu di scena (custom)', e); }
+    // Quiz nativi anche nei progetti custom (sceneConfig.quizzes → marker per domanda)
+    try { loadUiQuizzes(); buildQuizPoints(); deriveLevels(); } catch (e) { console.warn('quiz (custom)', e); }
     scheduleExtras();   // costruisce l'outliner: AMBIENTE / ILLUMINAZIONE / SPATIAL FEATURES / OGGETTI (con i "+")
     try { updateSceneBoundingBox(); } catch {}
     return;
