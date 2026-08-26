@@ -2006,6 +2006,11 @@
       </label>
     </div>
   </div>
+  <!-- Componente Dettagli: numeri dell'oggetto selezionato (misure, mesh, materiali, clip) -->
+  <div id="details-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".4"/></svg>Dettagli</div>
+    <div id="details-body" style="font-size:.72rem;color:#cdd6e2;line-height:1.6;padding:2px 0 4px"></div>
+  </div>
   <!-- Componente Mare (caratteristiche acqua) — visibile solo quando è selezionato il Mare -->
   <div id="sea-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c2 0 2 1.6 4 1.6S8 6 10 6s2 1.6 4 1.6S16 6 18 6s2 1.6 4 1.6"/><path d="M2 12c2 0 2 1.6 4 1.6S8 12 10 12s2 1.6 4 1.6S16 12 18 12s2 1.6 4 1.6"/><path d="M2 18c2 0 2 1.6 4 1.6S8 18 10 18s2 1.6 4 1.6S16 18 18 18s2 1.6 4 1.6"/></svg>Mare / Acqua</div>
@@ -13142,7 +13147,7 @@ function refreshInspectorProps() {
   const animComp = document.getElementById('anim-comp');
   if (!box) return;
   const colRoot = selectedColliderRoot();      // modello / editabile custom / forma
-  if (!colRoot) { box.style.display = 'none'; if (lbl) lbl.style.display = 'none'; if (animComp) animComp.style.display = 'none'; return; }
+  if (!colRoot) { box.style.display = 'none'; if (lbl) lbl.style.display = 'none'; if (animComp) animComp.style.display = 'none'; const _dc = document.getElementById('details-comp'); if (_dc) _dc.style.display = 'none'; return; }
   box.style.display = 'flex'; if (lbl) lbl.style.display = 'block';
   const cbtn = document.getElementById('ce-prop-collider');
   if (cbtn) cbtn.classList.toggle('active', colliderRoots.has(colRoot));
@@ -13179,8 +13184,8 @@ function refreshInspectorProps() {
     if (fcbtn) { fcbtn.style.display = mediaSel ? '' : 'none'; fcbtn.classList.toggle('active', !!(mediaSel && mediaSel.extra && mediaSel.extra.face)); }
     if (lnbtn) { lnbtn.style.display = mediaSel ? '' : 'none'; lnbtn.classList.toggle('active', !!(mediaSel && mediaSel.extra && mediaSel.extra.lens)); }
   }
-  // Pannello "Animazione": solo per i modelli con una clip
-  const ch = _inspectorModel;
+  // Pannello "Animazione": modelli con clip E editabili dei bundle custom con clip
+  const ch = _animCh();
   if (animComp) {
     if (ch && ch.action) {
       animComp.style.display = 'block';
@@ -13199,7 +13204,20 @@ function refreshInspectorProps() {
       }
       const loopSel = document.getElementById('anim-loop'); if (loopSel) loopSel.value = ch._loop || 'repeat';
       const autoCb = document.getElementById('anim-auto'); if (autoCb) autoCb.checked = ch._auto !== false;
+      // "Parte da sola": e' una preferenza salvata dei modelli piattaforma — per i
+      // personaggi dei bundle decide il bundle, quindi la riga si nasconde
+      const autoRow = autoCb && autoCb.closest('.anim-row');
+      if (autoRow) autoRow.style.display = ch._isCustom ? 'none' : '';
     } else animComp.style.display = 'none';
+  }
+  // Pannello "Dettagli": i numeri dell'oggetto selezionato (misure, mesh, materiali, clip)
+  const detComp = document.getElementById('details-comp');
+  if (detComp) {
+    if (colRoot) {
+      detComp.style.display = 'block';
+      const body = document.getElementById('details-body');
+      if (body) { try { body.innerHTML = _objDetailsHtml(colRoot, ch); } catch (e) { body.textContent = '—'; } }
+    } else detComp.style.display = 'none';
   }
 }
 // Cambia la clip riprodotta da un modello (mantiene velocità e stato play/pausa).
@@ -13226,6 +13244,56 @@ function applyModelLoop(ch) {
   else { ch.action.setLoop(THREE.LoopRepeat, Infinity); ch.action.clampWhenFinished = false; }
 }
 function _fmtSpeed(v) { return (Math.round(v * 100) / 100) + '×'; }
+// ── Animazioni degli editabili dei bundle custom ─────────────────────────────
+// Un bundle puo' esporre su un editabile userData._mrAnim = {mixer, clips, actions}:
+// qui lo si adatta alla forma dei modelli della piattaforma, cosi' il pannello
+// Animazione (play/pausa, clip, loop, velocita') funziona identico anche per loro.
+function _customAnimAdapterOf(obj) {
+  let n = obj;
+  while (n) {
+    const a = n.userData && n.userData._mrAnim;
+    if (a && a.mixer && Array.isArray(a.clips) && a.clips.length) {
+      if (!n.userData._mrAnimCh) {
+        const act = (a.actions && a.actions[0]) || a.mixer.clipAction(a.clips[0]);
+        n.userData._mrAnimCh = { root: n, _mixer: a.mixer, _clips: a.clips, action: act, _clipIndex: 0, _loop: 'repeat', _auto: true, _isCustom: true };
+      }
+      return n.userData._mrAnimCh;
+    }
+    n = n.parent;
+  }
+  return null;
+}
+// Il bersaglio del pannello Animazione: modello della piattaforma o editabile custom con clip
+function _animCh() { return _inspectorModel || (gizmoTarget ? _customAnimAdapterOf(gizmoTarget) : null); }
+// Riepilogo leggibile dell'oggetto selezionato (per il pannello "Dettagli")
+function _objDetailsHtml(root, ch) {
+  let meshes = 0, verts = 0, tris = 0; const mats = new Set(); const texs = new Set();
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    meshes++;
+    const g = o.geometry, p = g.attributes && g.attributes.position;
+    if (p) verts += p.count;
+    tris += Math.round((g.index ? g.index.count : (p ? p.count : 0)) / 3);
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (!m) return;
+      mats.add(m.name || '(senza nome)');
+      for (const k in m) { const v = m[k]; if (v && v.isTexture) texs.add(v.uuid); }
+    });
+  });
+  const b = new THREE.Box3().setFromObject(root); const sz = b.getSize(new THREE.Vector3());
+  const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
+  const matList = [...mats].slice(0, 6).map(_escOutliner).join(', ') + (mats.size > 6 ? '…' : '');
+  const rows = [
+    ['Misure', sz.x.toFixed(2) + ' × ' + sz.y.toFixed(2) + ' × ' + sz.z.toFixed(2) + ' m'],
+    ['Geometria', fmt(meshes) + ' mesh · ' + fmt(verts) + ' vertici · ' + fmt(tris) + ' triangoli'],
+    ['Materiali', mats.size + (mats.size ? ' — ' + matList : '')],
+    ['Texture', String(texs.size)],
+  ];
+  if (ch && ch._clips && ch._clips.length) {
+    rows.push(['Animazioni', ch._clips.map(c => _escOutliner(c.name || '—') + ' (' + (c.duration || 0).toFixed(1) + 's)').join(', ')]);
+  }
+  return rows.map(r => '<div style="display:flex;gap:8px"><span style="color:#8ea0b8;min-width:64px;flex:none">' + r[0] + '</span><span style="flex:1;word-break:break-word">' + r[1] + '</span></div>').join('');
+}
 // Riallinea i campi del pannello "Interagibile" all'oggetto selezionato.
 function syncIaUI(ia) {
   const t = document.getElementById('iac-text'); if (t) t.value = ia.text || '';
@@ -13985,40 +14053,41 @@ function setupCoordEditor() {
   }
   // Pannello "Animazione" (sotto Transform): play/pausa + velocità del modello selezionato
   document.getElementById('anim-toggle').addEventListener('click', () => {
-    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    const ch = _animCh(); if (!ch || !ch.action) return;
     ch.action.paused = !ch.action.paused;
-    syncAnimToggle(ch); markDirty();
+    if (ch._isCustom && !ch.action.isRunning()) ch.action.play();   // scenari fermi al primo frame: parte
+    syncAnimToggle(ch); if (!ch._isCustom) markDirty();
   });
   document.getElementById('anim-speed').addEventListener('input', e => {
-    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    const ch = _animCh(); if (!ch || !ch.action) return;
     const v = +e.target.value; ch.action.timeScale = v;
     document.getElementById('anim-speed-val').textContent = _fmtSpeed(v);
-    markDirty();   // la velocità ora si salva col progetto
+    if (!ch._isCustom) markDirty();   // la velocità si salva solo per i modelli della piattaforma
   });
   // Riavvia dall'inizio
   document.getElementById('anim-restart').addEventListener('click', () => {
-    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    const ch = _animCh(); if (!ch || !ch.action) return;
     ch.action.reset(); ch.action.paused = false;
     if (!ch.action.isRunning()) ch.action.play();
     syncAnimToggle(ch);
   });
   // Scelta della clip (se il GLB ne ha più d'una)
   document.getElementById('anim-clip').addEventListener('change', e => {
-    const ch = _inspectorModel; if (!ch) return;
-    setModelClip(ch, +e.target.value);
+    const ch = _animCh(); if (!ch) return;
+    setModelClip(ch, +e.target.value, ch._isCustom);   // per i custom: senza markDirty
     syncAnimToggle(ch);
   });
   // Modalità di loop
   document.getElementById('anim-loop').addEventListener('change', e => {
-    const ch = _inspectorModel; if (!ch || !ch.action) return;
+    const ch = _animCh(); if (!ch || !ch.action) return;
     ch._loop = e.target.value;
     applyModelLoop(ch);
     ch.action.reset().play(); ch.action.paused = false;   // riparte per mostrare subito l'effetto
-    syncAnimToggle(ch); markDirty();
+    syncAnimToggle(ch); if (!ch._isCustom) markDirty();
   });
   // "Parte da sola in play": se spenta, in play l'animazione resta ferma al primo frame
   document.getElementById('anim-auto').addEventListener('change', e => {
-    const ch = _inspectorModel; if (!ch) return;
+    const ch = _animCh(); if (!ch || ch._isCustom) return;
     ch._auto = e.target.checked;
     markDirty();
   });
