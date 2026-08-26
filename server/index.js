@@ -14,6 +14,61 @@ const VIEWER_DIR = path.join(__dirname, '..', 'viewer');
 app.use(express.json({ limit: '8mb' }));
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
 
+// ── Limitatore per gli OSPITI (scritture senza login sui progetti guestEdit) ──
+// In memoria, per IP: minimo 1200 ms tra le scritture e tetto orario. La redazione
+// loggata non passa di qui.
+const _guestHits = new Map();
+function guestRateLimited(req, maxPerHour) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').split(',')[0].trim();
+  const now = Date.now();
+  let h = _guestHits.get(ip);
+  if (!h || now - h.windowStart > 3600000) { h = { windowStart: now, count: 0, last: 0 }; _guestHits.set(ip, h); }
+  if (now - h.last < 1200) return true;
+  if (h.count >= maxPerHour) return true;
+  h.last = now; h.count++;
+  if (_guestHits.size > 5000) _guestHits.clear();   // fusibile: mai crescere senza limite
+  return false;
+}
+
+// ── Bonifica degli oggetti del + inviati da OSPITI ──────────────────────────
+// Whitelist di campi e tipi, tetti sulle stringhe, e link solo http(s): un record
+// ostile non deve poter iniettare ne' script ne' url strani nel progetto.
+const GUEST_UO_TYPES = new Set(['model', 'image', 'note', 'bg360', 'youtube', 'mp4', 'pdf', 'wiki', 'portal', 'shape', 'light', 'empty', 'audio']);
+function sanitizeGuestUo(list) {
+  const okStr = (v, max) => typeof v === 'string' && v.length <= max;
+  const okVec = v => Array.isArray(v) && v.length <= 3 && v.every(n => typeof n === 'number' && isFinite(n));
+  const okSrc = v => okStr(v, 500000) && (/^\/api\/asset\//.test(v) || /^idb:/.test(v) || /^data:image\//.test(v) || /^https?:\/\//i.test(v));
+  const out = [];
+  for (const o of list) {
+    if (!o || typeof o !== 'object' || !GUEST_UO_TYPES.has(o.type)) continue;
+    const c = { type: o.type };
+    if (o.id != null) c.id = String(o.id).slice(0, 80);
+    if (okStr(o.name, 300)) c.name = o.name;
+    if (o.src != null) { if (!okSrc(String(o.src))) continue; c.src = String(o.src); }
+    if (o.pv === 2) c.pv = 2;
+    if (o.wp) c.wp = 1;
+    if (o.hidden) c.hidden = true;
+    // il lucchetto lo mette SOLO la redazione: un ospite non blocca (ne' sblocca) niente
+    if (okVec(o.pos)) c.pos = o.pos; if (okVec(o.rot)) c.rot = o.rot; if (okVec(o.scale)) c.scale = o.scale;
+    if (o.extra && typeof o.extra === 'object' && !Array.isArray(o.extra)) {
+      const e = {};
+      for (const [k, v] of Object.entries(o.extra)) {
+        if (typeof k !== 'string' || k.length > 40) continue;
+        if (typeof v === 'string') { if (v.length > 500000) continue; e[k] = v; }
+        else if (typeof v === 'number' && isFinite(v)) e[k] = v;
+        else if (typeof v === 'boolean' || v === null) e[k] = v;
+      }
+      if (e.url != null && !/^https?:\/\//i.test(String(e.url))) delete e.url;
+      if (o.type === 'wiki' && e.url != null && !/^https:\/\/[a-z-]+(\.m)?\.wikipedia\.org\//i.test(String(e.url))) delete e.url;
+      if (e.videoId != null && !/^[\w-]{5,20}$/.test(String(e.videoId))) delete e.videoId;
+      if (e.img != null && !okSrc(String(e.img))) delete e.img;
+      c.extra = e;
+    }
+    out.push(c);
+  }
+  return out;
+}
+
 // ─── Config viewer: base-URL asset (R2 in prod, vuoto in locale) ─────────────
 app.get('/api/config', (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -89,11 +144,22 @@ app.put('/api/projects/:slug/user-objects', async (req, res) => {
     const proj = await store.getProject(req.params.slug);
     if (!proj) return res.status(404).json({ error: 'Progetto non trovato' });
     if (!isAuthed(req) && !proj.guestEdit) return res.status(401).json({ error: 'Non autorizzato' });
-    const list = req.body && req.body.userObjects;
+    let list = req.body && req.body.userObjects;
     if (!Array.isArray(list)) return res.status(400).json({ error: 'userObjects mancante' });
     if (list.length > 400) return res.status(400).json({ error: 'Troppi oggetti (max 400)' });
     if (JSON.stringify(list).length > 3000000) return res.status(413).json({ error: 'Lista troppo grande' });
-    if (list.some(o => !o || typeof o !== 'object' || typeof o.type !== 'string')) return res.status(400).json({ error: 'Formato non valido' });
+    if (!isAuthed(req)) {
+      if (guestRateLimited(req, 90)) return res.status(429).json({ error: 'Troppe richieste: riprova tra qualche secondo' });
+      list = sanitizeGuestUo(list);
+      // gli oggetti BLOCCATI dalla redazione sono intoccabili dagli ospiti: qualunque
+      // cosa arrivi, la versione bloccata originale viene rimessa al suo posto
+      const cur = (proj.sceneConfig && proj.sceneConfig.userObjects) || [];
+      const lockedOrig = cur.filter(o => o && o.locked);
+      const lockedIds = new Set(lockedOrig.map(o => String(o.id)));
+      list = [...list.filter(o => !lockedIds.has(String(o.id))), ...lockedOrig];
+    } else if (list.some(o => !o || typeof o !== 'object' || typeof o.type !== 'string')) {
+      return res.status(400).json({ error: 'Formato non valido' });
+    }
     const p = await store.saveUserObjectsOnly(req.params.slug, list);
     res.json({ ok: true, updatedAt: p.updatedAt });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -295,6 +361,10 @@ app.post('/api/projects/:slug/asset', upload.single('file'), async (req, res) =>
     if (!proj) return res.status(404).json({ error: 'Progetto non trovato' });
     // redazione sempre; ospiti solo se il progetto lo permette (spunta in dashboard)
     if (!isAuthed(req) && !proj.guestEdit) return res.status(401).json({ error: 'Non autorizzato' });
+    if (!isAuthed(req)) {
+      if (guestRateLimited(req, 60)) return res.status(429).json({ error: 'Troppe richieste: riprova tra qualche secondo' });
+      if (req.file && req.file.buffer.length > 25 * 1024 * 1024) return res.status(413).json({ error: 'File troppo grande per gli ospiti (max 25 MB)' });
+    }
     if (!req.file) return res.status(400).json({ error: 'Nessun file' });
     const safe = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
     const ext = (safe.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();

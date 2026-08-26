@@ -9280,7 +9280,11 @@ function interactUserObject(o, hit, fromVR) {
   // In PLAY gli oggetti BLOCCATI non catturano il click: il lucchetto serve proprio a "non dare
   // fastidio" (es. doppio click di teletrasporto sul prato bloccato: prima apriva la pill).
   // Per sbloccarli: editor, oppure la lista ≡. In ANTEPRIMA la pill si apre come prima.
-  if (!EDIT_MODE && o.locked) return false;
+  if (!EDIT_MODE && o.locked) {
+    // redazione o proprietario: la pill si apre in stato "lucchetto" e si sblocca in place
+    if (IS_STAFF || o.own) { showUoPill(o); return true; }
+    return false;   // visitatori e ospiti: il bloccato resta trasparente al click (protezione)
+  }
   if ((!EDIT_MODE && (o.own || IS_STAFF || GUEST_EDIT)) || (EDIT_MODE && _previewMode)) {
     showUoPill(o); return true;   // da bloccato (in anteprima) la pill si apre SENZA gizmo: si sblocca col lucchetto
   }
@@ -9783,7 +9787,8 @@ function showUoPill(o) {
   const locked = !!o.locked;
   // lucchetto: icona/stato correnti; da bloccato niente gizmo, ma la pill resta (per sbloccare in place)
   const lk = document.getElementById('uo-pill-lock');
-  if (lk) { lk.innerHTML = UO_LOCK_SVG(locked); lk.classList.toggle('lock-on', locked); lk.title = locked ? 'Sblocca l\'oggetto' : 'Blocca l\'oggetto (resta fermo)'; }
+  if (lk) { lk.innerHTML = UO_LOCK_SVG(locked); lk.classList.toggle('lock-on', locked); lk.title = locked ? 'Sblocca l\'oggetto' : 'Blocca l\'oggetto (resta fermo)';
+    lk.style.display = (!EDIT_MODE && !IS_STAFF && GUEST_EDIT && !o.own) ? 'none' : ''; }   // il lucchetto e' uno strumento della redazione
   for (const id of ['uo-pill-t', 'uo-pill-r', 'uo-pill-s', 'uo-pill-move']) {
     const b = document.getElementById(id);
     if (b) { b.style.opacity = locked ? '.35' : ''; b.style.pointerEvents = locked ? 'none' : ''; }
@@ -10276,7 +10281,7 @@ function selectionTargets() {
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };
   document.getElementById('uo-go-ok').onclick = () => {
-    if (_uoGoTarget) window.open(_uoGoTarget, '_blank', 'noopener');
+    if (_uoGoTarget && /^https?:\/\//i.test(_uoGoTarget)) window.open(_uoGoTarget, '_blank', 'noopener');
     document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null;
   };
   // Portal editabile: il visitatore modifica nome/link (solo sul proprio dispositivo)

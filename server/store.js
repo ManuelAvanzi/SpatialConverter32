@@ -63,6 +63,7 @@ function summary(p) {
     assetPrefix: p.assetPrefix || '', tags: Array.isArray(p.tags) ? p.tags : [],
     cover: p.cover || '', updatedAt: p.updatedAt, createdAt: p.createdAt,
     custom: !!(p.sceneConfig && p.sceneConfig.custom),   // progetto custom (SDK): badge "custom" + "Aggiorna bundle"; si apre nell'editor standard (index.html)
+    guestEdit: !!p.guestEdit,   // badge "+ Ospiti" in dashboard
   };
 }
 

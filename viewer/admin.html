@@ -138,6 +138,8 @@
   .card .top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
   .card .name { font-size:1rem; font-weight:700; letter-spacing:-.01em; }
   .card .meta { font-size:.72rem; color:var(--muted); margin-top:3px; }
+  .guestbadge { display:inline-block; color:#7fd4a8; background:rgba(127,212,168,.12); border:1px solid rgba(127,212,168,.45);
+    border-radius:999px; padding:1px 9px; font-size:.68rem; font-weight:700; margin-left:8px; vertical-align:1px; }
   .status { font-size:.64rem; font-weight:800; padding:4px 9px; border-radius:999px; text-transform:uppercase;
     letter-spacing:.05em; flex-shrink:0; display:inline-flex; align-items:center; gap:5px; }
   .status::before { content:''; width:6px; height:6px; border-radius:50%; }
@@ -517,7 +519,7 @@ function render() {
     card.innerHTML = `<span class="stdot ${p.status}" title="${stLabel}"></span>`
       + coverHtml
       + `<div class="info">`
-      +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}</div></div>`
+      +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}${p.guestEdit ? ' <span class=\"guestbadge\" title=\"Chiunque abbia il link può aggiungere e modificare i contenuti del ＋\">＋ Ospiti</span>' : ''}</div></div>`
       +     `<span class="status ${p.status}">${stLabel}</span></div>`
       +   `<div class="tags">${tagsHtml}</div>`
       + `</div>`
