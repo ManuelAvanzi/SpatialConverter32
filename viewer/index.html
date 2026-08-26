@@ -7827,6 +7827,10 @@ const UO_VISITOR_KEY = 'sc32-visitor-objects' + _KP; // oggetti locali del visit
 // pubblicano sul server — prima finivano nei "miei oggetti" (localStorage del browser) e i
 // visitatori non li vedevano MAI. Il flag arriva da /api/me al boot (initUserObjects).
 let IS_STAFF = false;
+// "Permetti a utenti ospiti di modificare": il progetto ha guestEdit e chi visita NON e'
+// redazione → i suoi oggetti del + diventano DEL PROGETTO e si pubblicano per tutti
+let GUEST_EDIT = false;
+const _uoNewOwn = () => !EDIT_MODE && !IS_STAFF && !GUEST_EDIT;
 const userObjects = [];   // {id,type,name,src,pos,rot,scale,extra,own,group,meshes}
 const _uoDeletedIds = new Set();   // cancellati QUI in questa sessione (la fusione col server non li fa risorgere)
 let _uoSeq = 0, _uoPrevBg = null, _uoSelected = null;
@@ -7870,6 +7874,7 @@ function saveUserObjects() {
     try { localStorage.setItem(UO_KEY + '::t', String(Date.now())); } catch {}
     scheduleStaffUoSave();
   }
+  else if (GUEST_EDIT) scheduleGuestUoSave();   // ospite su progetto aperto: pubblica per tutti (fusione, mai sovrascrittura)
   else localStorage.setItem(UO_VISITOR_KEY, JSON.stringify(serializeUserObjects(true)));   // il visitatore ritrova i SUOI oggetti al ritorno
   if (EDIT_MODE) renderUserObjectList();
   renderUoPlayList();
@@ -7878,6 +7883,33 @@ function saveUserObjects() {
 // server e aggiorna SOLO userObjects — niente rischi su posizioni/luci/feature della scena.
 let _staffUoSaveT = null;
 function scheduleStaffUoSave() { clearTimeout(_staffUoSaveT); _staffUoSaveT = setTimeout(staffUoSaveNow, 1200); }
+let _guestUoSaveT = null;
+function scheduleGuestUoSave() { clearTimeout(_guestUoSaveT); _guestUoSaveT = setTimeout(guestUoSaveNow, 1200); }
+async function guestUoSaveNow() {
+  if (!PROJECT_SLUG || !GUEST_EDIT) return;
+  try {
+    const r = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const cfg = (await r.json()).sceneConfig || {};
+    // FUSIONE come per la redazione: cio' che e' sul server e questa pagina non conosce resta
+    const mine = serializeUserObjects(false);
+    const known = new Set(mine.map(o => String(o.id)));
+    const fresh = Array.isArray(cfg.userObjects) ? cfg.userObjects : [];
+    const others = fresh.filter(o => !known.has(String(o.id)) && !_uoDeletedIds.has(String(o.id)));
+    const w = await fetch(`/api/projects/${encodeURIComponent(PROJECT_SLUG)}/user-objects`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userObjects: [...mine, ...others] }),
+    });
+    if (!w.ok) throw new Error('HTTP ' + w.status);
+    if (others.length) {
+      _uoLoading = true;
+      for (const d of others) { try { await addUserObject(d, { own: false, fresh: false }); } catch {} }
+      _uoLoading = false;
+      renderUoPlayList();
+    }
+    showNotification('\u2705 Modifiche salvate nella scena: le vedono tutti');
+  } catch (e) { showNotification('\u26a0 Salvataggio non riuscito (' + e.message + ') \u2014 riprova tra poco'); }
+}
 async function staffUoSaveNow() {
   if (!PROJECT_SLUG || !IS_STAFF || EDIT_MODE) return;
   try {
@@ -7927,7 +7959,7 @@ function renderUoPlayList() {
   const body = document.getElementById('uo-list-body'); if (!body) return;
   body.innerHTML = '';
   // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Forme/Empty/Audio stanno in OGGETTI.
-  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : (IS_STAFF || o.own)) && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
+  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : (IS_STAFF || GUEST_EDIT || o.own)) && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
@@ -7948,6 +7980,12 @@ function renderUoPlayList() {
     };
     row.querySelector('.uol-lock').onclick = () => { toggleUoLock(o); renderUoPlayList(); };
     row.querySelector('.uol-del').onclick = () => { removeUserObject(o); renderUoPlayList(); };
+    if (!EDIT_MODE && !IS_STAFF && !o.own) {
+      // ospite sugli oggetti del progetto: il lucchetto e' della redazione; un oggetto
+      // bloccato non si puo' nemmeno eliminare (protezione dell'allestimento base)
+      const lk = row.querySelector('.uol-lock'); if (lk) lk.style.display = 'none';
+      if (o.locked) { const dl = row.querySelector('.uol-del'); if (dl) dl.style.display = 'none'; }
+    }
     body.appendChild(row);
   }
 }
@@ -7955,6 +7993,7 @@ async function initUserObjects() {
   // chi apre il play è redazione loggata? (in editor lo è per forza: il server manda la scena solo ai loggati)
   if (EDIT_MODE) IS_STAFF = true;
   else { try { IS_STAFF = (await (await fetch('/api/me', { cache: 'no-store' })).json()).authed === true; } catch {} }
+  GUEST_EDIT = !EDIT_MODE && !IS_STAFF && !!(CURRENT_PROJECT && CURRENT_PROJECT.guestEdit);
   let published = null, _fromServer = 0;
   if (EDIT_MODE) { try { published = JSON.parse(localStorage.getItem(UO_KEY)); } catch {} }
   // copia-lavoro locale vuota → usa quella pubblicata sul server (evita di mascherarla)
@@ -7988,7 +8027,7 @@ async function initUserObjects() {
       }
     }
     let mine = []; try { mine = JSON.parse(localStorage.getItem(UO_VISITOR_KEY)) || []; } catch {}
-    if (IS_STAFF && mine.length) {
+    if ((IS_STAFF || GUEST_EDIT) && mine.length) {
       // MIGRAZIONE: oggetti creati in play dalla redazione PRIMA del fix — vivevano solo su questo
       // browser come "miei oggetti": vengono promossi a oggetti del progetto e pubblicati.
       const have = new Map(userObjects.map(o => [o.id, o]));
@@ -8026,7 +8065,7 @@ const _HEAL_EXT_BY_TYPE = { image: '.jpg', bg360: '.jpg', pdf: '.pdf', mp4: '.mp
 // Core riusabile: dato un src "idb:" il cui blob esiste su QUESTO browser, lo carica sul
 // server e ritorna il nuovo URL stabile (o null). Usato da user-object, infopoint, audiopoint.
 async function healSrcValue(src, name, typeHint) {
-  if (!EDIT_MODE || !PROJECT_SLUG || !src || !String(src).startsWith('idb:')) return null;
+  if ((!EDIT_MODE && !IS_STAFF && !GUEST_EDIT) || !PROJECT_SLUG || !src || !String(src).startsWith('idb:')) return null;
   const blob = await uoIdbGet(String(src).slice(4));
   if (!blob) return null;
   const ext = _HEAL_EXT[blob.type] || _HEAL_EXT_BY_TYPE[typeHint];
@@ -8935,7 +8974,7 @@ function removeUserObject(o, silent) {
 
 // ── Upload (redazione) o IndexedDB (visitatore / fallback) ──
 async function storeUserFile(file) {
-  if (EDIT_MODE && PROJECT_SLUG) {
+  if ((EDIT_MODE || IS_STAFF || GUEST_EDIT) && PROJECT_SLUG) {
     let why = 'rete assente';
     // due tentativi: un singhiozzo di rete non deve più lasciare il file solo sul browser
     for (let tent = 0; tent < 2; tent++) {
@@ -9121,7 +9160,7 @@ async function handleUserFile(type, file) {
   const src = await storeUserFile(file);
   const name = file.name.replace(/\.[a-z0-9]+$/i, '');
   const d = Object.assign({ type, name, src }, type === 'bg360' ? {} : uoSpawnPose());
-  const o = await addUserObject(d, { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+  const o = await addUserObject(d, { own: _uoNewOwn(), fresh: true });
   if (o) showNotification('✅ ' + name + ' aggiunto' + (EDIT_MODE ? ' (💾 per pubblicare)' : ''));
   else showNotification('❌ Non sono riuscito a caricare ' + file.name);
 }
@@ -9242,7 +9281,7 @@ function interactUserObject(o, hit, fromVR) {
   // fastidio" (es. doppio click di teletrasporto sul prato bloccato: prima apriva la pill).
   // Per sbloccarli: editor, oppure la lista ≡. In ANTEPRIMA la pill si apre come prima.
   if (!EDIT_MODE && o.locked) return false;
-  if ((!EDIT_MODE && (o.own || IS_STAFF)) || (EDIT_MODE && _previewMode)) {
+  if ((!EDIT_MODE && (o.own || IS_STAFF || GUEST_EDIT)) || (EDIT_MODE && _previewMode)) {
     showUoPill(o); return true;   // da bloccato (in anteprima) la pill si apre SENZA gizmo: si sblocca col lucchetto
   }
   return false;
@@ -10120,7 +10159,7 @@ function selectionTargets() {
       showNotification('✅ Video aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'youtube', name: 'Video YouTube', extra: { videoId: m[1] } }, uoSpawnPose()), { own: _uoNewOwn(), fresh: true });
     showNotification('✅ Video aggiunto');
   };
   document.getElementById('uo-wiki-cancel').onclick = () => { document.getElementById('uo-wiki-modal').classList.remove('open'); _uoUrlEditTarget = null; };
@@ -10151,7 +10190,7 @@ function selectionTargets() {
       showNotification('✅ Voce aggiornata');
       return;
     }
-    await addUserObject(Object.assign({ type: 'wiki', name: title, extra: { url } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'wiki', name: title, extra: { url } }, uoSpawnPose()), { own: _uoNewOwn(), fresh: true });
     showNotification('✅ Finestra Wikipedia aggiunta');
   };
   document.getElementById('uo-portal-cancel').onclick = () => { document.getElementById('uo-portal-modal').classList.remove('open'); _uoEditTarget = null; _portalDropPt = null; };
@@ -10177,7 +10216,7 @@ function selectionTargets() {
     // posizione: punto del drop dalla palette (se c'è) oppure davanti a chi lo crea
     const pose = _portalDropPt ? { pos: [_portalDropPt.x, _portalDropPt.y, _portalDropPt.z], rot: [0, 0, 0], scale: [1, 1, 1] } : uoSpawnPose();
     _portalDropPt = null;
-    await addUserObject(Object.assign({ type: 'portal', name, extra: { url, color } }, pose), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'portal', name, extra: { url, color } }, pose), { own: _uoNewOwn(), fresh: true });
     showNotification('✅ Bolla creata');
   };
   // Infopoint semplice del menu ＋: titolo + testo, niente immagini
@@ -10232,7 +10271,7 @@ function selectionTargets() {
       showNotification('✅ Infopoint aggiornato');
       return;
     }
-    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, ask, fs: _noteFsGet(), ..._noteColGet() } }, uoSpawnPose()), { own: !EDIT_MODE && !IS_STAFF, fresh: true });
+    await addUserObject(Object.assign({ type: 'note', name: title || 'Infopoint', extra: { title, text, img: _noteImgUrl || null, face, lens, ask, fs: _noteFsGet(), ..._noteColGet() } }, uoSpawnPose()), { own: _uoNewOwn(), fresh: true });
     showNotification('✅ Infopoint aggiunto');
   };
   document.getElementById('uo-go-cancel').onclick = () => { document.getElementById('uo-go-modal').classList.remove('open'); _uoGoTarget = null; };

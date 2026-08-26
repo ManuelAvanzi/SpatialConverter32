@@ -81,6 +81,24 @@ app.put('/api/projects/:slug', requireAuth, async (req, res) => {
     res.json(p);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// ─── Oggetti del + ("Permetti a utenti ospiti di modificare") ────────────────
+// SOLO sceneConfig.userObjects: un ospite non puo' toccare quest, modelli o impostazioni.
+// La storia delle versioni viene scritta anche qui: un ospite maldestro si annulla col restore.
+app.put('/api/projects/:slug/user-objects', async (req, res) => {
+  try {
+    const proj = await store.getProject(req.params.slug);
+    if (!proj) return res.status(404).json({ error: 'Progetto non trovato' });
+    if (!isAuthed(req) && !proj.guestEdit) return res.status(401).json({ error: 'Non autorizzato' });
+    const list = req.body && req.body.userObjects;
+    if (!Array.isArray(list)) return res.status(400).json({ error: 'userObjects mancante' });
+    if (list.length > 400) return res.status(400).json({ error: 'Troppi oggetti (max 400)' });
+    if (JSON.stringify(list).length > 3000000) return res.status(413).json({ error: 'Lista troppo grande' });
+    if (list.some(o => !o || typeof o !== 'object' || typeof o.type !== 'string')) return res.status(400).json({ error: 'Formato non valido' });
+    const p = await store.saveUserObjectsOnly(req.params.slug, list);
+    res.json({ ok: true, updatedAt: p.updatedAt });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ─── Storia delle versioni (copia automatica prima di ogni salvataggio) ──────
 app.get('/api/projects/:slug/history', requireAuth, async (req, res) => {
   try {
@@ -270,11 +288,13 @@ const ASSET_EXT = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/
   // audio: senza queste OGNI audio della redazione (oggetto Audio, audiopoint, registrazioni
   // microfono .webm) veniva rifiutato con 400 e restava per sempre solo sul browser di chi lo caricava
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.webm': 'audio/webm' };
-app.post('/api/projects/:slug/asset', requireAuth, upload.single('file'), async (req, res) => {
+app.post('/api/projects/:slug/asset', upload.single('file'), async (req, res) => {
   try {
     const slug = req.params.slug;
     const proj = await store.getProject(slug);
     if (!proj) return res.status(404).json({ error: 'Progetto non trovato' });
+    // redazione sempre; ospiti solo se il progetto lo permette (spunta in dashboard)
+    if (!isAuthed(req) && !proj.guestEdit) return res.status(401).json({ error: 'Non autorizzato' });
     if (!req.file) return res.status(400).json({ error: 'Nessun file' });
     const safe = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
     const ext = (safe.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();

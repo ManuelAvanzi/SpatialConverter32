@@ -284,6 +284,8 @@
     <input id="mTags" type="text" placeholder="es. sicurezza, cantiere, VR">
     <label>Descrizione (mostrata durante il caricamento in play)</label>
     <textarea id="mDesc" rows="3" placeholder="Due righe che raccontano l'ambiente a chi lo apre"></textarea>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mGuest" style="margin:0;width:auto"> Permetti a utenti ospiti di modificare (tasto \uff0b)</label>
+    <div style="font-size:.72rem;color:var(--muted);margin:2px 0 8px">Chiunque abbia il link potr\u00e0 aggiungere, spostare e modificare i contenuti del \uff0b (immagini, PDF, video, link\u2026) salvandoli per tutti. L'editor resta riservato alla redazione. Gli oggetti bloccati col lucchetto restano intoccabili.</div>
     <label>Copertina (mostrata durante il caricamento in play)</label>
     <div class="cover-edit">
       <div class="cover-prev" id="mCoverPrev"></div>
@@ -569,6 +571,7 @@ function openModal(project, opts) {
   $('#mName').value = dup ? '' : (project ? project.name : '');
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
   $('#mDesc').value = project ? (project.description || '') : '';
+  $('#mGuest').checked = false;   // il valore vero arriva col record completo (la lista non lo include)
   $('#mCoverPrev').style.backgroundImage = (!dup && project && project.cover) ? `url('${project.cover}')` : 'none';
   $('#mLogoPrev').style.backgroundImage = 'none';
   $('#mLogoClear').style.display = 'none';
@@ -582,6 +585,7 @@ function openModal(project, opts) {
     }
     // la lista può non includere la descrizione: la prendo dal record completo
     if (full && full.description && modalSrcSlug === project.slug && !$('#mDesc').value) $('#mDesc').value = full.description;
+    if (!dup && full && modalSrcSlug === project.slug) $('#mGuest').checked = !!full.guestEdit;
   }).catch(() => {});
   $('#mSave').textContent = dup ? 'Duplica' : (project ? 'Salva modifiche' : 'Crea e apri editor');
   $('#editModal').classList.add('show');
@@ -638,9 +642,9 @@ $('#mSave').onclick = async () => {
     const r = await api('/api/projects', { method: 'POST', body: JSON.stringify({ name, tags }) });
     if (!r.ok) { alert('Errore nella creazione'); return; }
     slug = (await r.json()).slug;
-    if (description) await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ description }) });
+    if (description || $('#mGuest').checked) await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ description, guestEdit: $('#mGuest').checked }) });
   } else {
-    await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ name, tags, description }) });
+    await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ name, tags, description, guestEdit: $('#mGuest').checked }) });
   }
   // Copertina: solo se hai caricato un'immagine (niente campo URL/percorso).
   if (coverFile) {

@@ -169,6 +169,19 @@ async function saveProject(slug, patch) {
   if (patch.description != null) p.description = patch.description;
   if (patch.cover != null) p.cover = patch.cover;
   if (patch.sceneConfig != null) p.sceneConfig = patch.sceneConfig;
+  if (patch.guestEdit != null) p.guestEdit = !!patch.guestEdit;   // ospiti col link possono modificare gli oggetti del +
+  p.updatedAt = new Date().toISOString();
+  return putProject(p);
+}
+
+// Aggiorna SOLO gli oggetti del + (usato dall'endpoint per gli ospiti): il resto del
+// progetto — quest, modelli, impostazioni — non e' toccabile da questa via.
+async function saveUserObjectsOnly(slug, list) {
+  const p = await getProject(slug);
+  if (!p) return null;
+  try { await writeHistory(slug, p); } catch (e) { console.warn('[history] non scritta:', e.message); }
+  p.sceneConfig = p.sceneConfig || { version: 1 };
+  p.sceneConfig.userObjects = list;
   p.updatedAt = new Date().toISOString();
   return putProject(p);
 }
@@ -210,6 +223,6 @@ async function deleteProject(slug) {
 
 module.exports = {
   available, listProjects, getProject, createProject, saveProject, deleteProject, slugify,
-  listHistory, getHistoryVersion, restoreHistoryVersion,
+  listHistory, getHistoryVersion, restoreHistoryVersion, saveUserObjectsOnly,
   putAsset, listAssetFiles, getAssetBuffer, getSignedAssetUrl, duplicateProject,
 };
