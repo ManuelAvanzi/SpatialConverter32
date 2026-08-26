@@ -424,6 +424,22 @@
       #exam-report a { color: #2f6fd0; }
       #exam-report .er-foot { color: #94a1b3; }
     }
+    /* ── Lettore PDF a schermo intero ── */
+    #pdf-overlay { position: fixed; inset: 0; z-index: 117; display: none; flex-direction: column;
+      background: rgba(6,10,18,.82); backdrop-filter: blur(6px); }
+    #pdf-overlay.open { display: flex; }
+    .pdf-ov-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+      background: rgba(12,16,24,.92); border-bottom: 1px solid rgba(255,255,255,.12); color: #eef2f8; }
+    #pdf-ov-title { flex: 1; font-weight: 700; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pdf-ov-bar button { font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; border-radius: 8px;
+      padding: 7px 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #dde5f0; }
+    #pdf-ov-dl { background: #4a9eff; border-color: #4a9eff; color: #fff; }
+    #pdf-ov-dl:hover { background: #3b8ef0; }
+    .pdf-ov-bar button:hover { background: rgba(255,255,255,.12); }
+    #pdf-ov-dl:hover { background: #3b8ef0; }
+    #pdf-ov-body { flex: 1; overflow-y: auto; padding: 18px 0 40px; text-align: center; }
+    .pdf-ov-page { display: block; margin: 0 auto 14px; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.5); background: #fff; }
+    .pdf-ov-more { color: #9fb0c6; font-size: .82rem; padding: 10px; }
     .uo-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center; z-index: 120; }
     .uo-modal.open { display: flex; }
@@ -1381,6 +1397,16 @@
   <div class="uo-actions"><button class="pri" id="ask-ok">Salva risposta</button><button id="ask-cancel">Annulla</button></div>
   <div style="font-size:.7rem;color:#7f8ea3;margin-top:10px;line-height:1.45">La risposta resta sul tuo dispositivo e compare nel report di fine prova.</div>
 </div></div>
+
+<!-- Lettore PDF a schermo intero (2D): colonna di pagine scorrevole -->
+<div id="pdf-overlay">
+  <div class="pdf-ov-bar">
+    <span id="pdf-ov-title"></span>
+    <button id="pdf-ov-dl" title="Scarica il file">Scarica</button>
+    <button id="pdf-ov-close" title="Chiudi (Esc)">Chiudi ✕</button>
+  </div>
+  <div id="pdf-ov-body"></div>
+</div>
 
 <!-- Report di fine prova: pannello a schermo intero, stampabile (→ Salva come PDF) -->
 <div id="exam-report">
@@ -8906,6 +8932,66 @@ async function buildUoPdf(o) {
   _addReadableBack(mesh);
   _uoLensCorner(o, mesh, W, W / aspect);
 }
+// ── PDF a schermo intero (2D): tutte le pagine in una colonna scorrevole ──
+let _pdfOvO = null;
+function pdfOverlayOpen() { const el = document.getElementById('pdf-overlay'); return !!(el && el.classList.contains('open')); }
+async function openUoPdfOverlay(o) {
+  if (!o || !o._pdf) return;
+  const ov = document.getElementById('pdf-overlay'); if (!ov) return;
+  _pdfOvO = o;
+  document.getElementById('pdf-ov-title').textContent = o.name || 'Documento PDF';
+  const body = document.getElementById('pdf-ov-body');
+  body.innerHTML = '';
+  ov.classList.add('open');
+  // l'avatar si ferma, come per la scheda a schermo intero
+  try { for (const k in keys) keys[k] = false; touchMoveX = touchMoveZ = 0; isDragging = false; } catch {}
+  const { doc, total, page } = o._pdf;
+  const MAXP = 80;   // documenti mostruosi: si renderizzano le prime 80 pagine
+  const shown = Math.min(total, MAXP);
+  const width = Math.min(880, Math.round(window.innerWidth * 0.9));
+  let target = null;
+  for (let i = 1; i <= shown; i++) {
+    if (_pdfOvO !== o || !ov.classList.contains('open')) return;   // chiuso mentre renderizzava
+    try {
+      const pg = await doc.getPage(i);
+      const vp1 = pg.getViewport({ scale: 1 });
+      const scale = (width / vp1.width) * Math.min(2, window.devicePixelRatio || 1);
+      const vp = pg.getViewport({ scale });
+      const pc = document.createElement('canvas');
+      pc.width = vp.width; pc.height = vp.height;
+      pc.style.width = width + 'px';
+      pc.className = 'pdf-ov-page';
+      const cx = pc.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, pc.width, pc.height);
+      await pg.render({ canvasContext: cx, viewport: vp }).promise;
+      body.appendChild(pc);
+      if (i === page) target = pc;
+      if (i === page && target) target.scrollIntoView({ block: 'start' });
+    } catch {}
+  }
+  if (total > MAXP) {
+    const more = document.createElement('div');
+    more.className = 'pdf-ov-more';
+    more.textContent = 'Documento molto lungo: mostrate le prime ' + MAXP + ' pagine di ' + total + '. Usa Scarica per il file completo.';
+    body.appendChild(more);
+  }
+}
+function closeUoPdfOverlay() { const ov = document.getElementById('pdf-overlay'); if (ov) ov.classList.remove('open'); _pdfOvO = null; }
+// ── Download del file PDF originale ──
+async function downloadUoPdf(o) {
+  try {
+    const url = await resolveUoSrc(o.src);
+    if (!url) { showNotification('⚠ File non trovato'); return; }
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (String(o.name || 'documento').replace(/[^\w. -]/g, '_') || 'documento') + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    showNotification('⬇️ Download avviato: ' + a.download);
+  } catch (e) { showNotification('⚠ Download non riuscito (' + e.message + ')'); }
+}
 async function renderUoPdfPage(o) {
   const { doc, page, total } = o._pdf;
   const pg = await doc.getPage(page);
@@ -8922,12 +9008,29 @@ async function renderUoPdfPage(o) {
   ctx.fillStyle = 'rgba(12,16,24,0.92)'; ctx.fillRect(0, pc.height, c.width, UO_PDF_NAV);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const ny = pc.height + UO_PDF_NAV / 2;
+  // 5 zone uguali: ‹ · pagina/totale · › · schermo intero · scarica (il click usa le stesse fasce)
   ctx.fillStyle = page > 1 ? '#fff' : 'rgba(255,255,255,0.25)';
-  ctx.font = 'bold 44px Segoe UI'; ctx.fillText('‹', c.width * 0.12, ny);
-  ctx.fillStyle = page < total ? '#fff' : 'rgba(255,255,255,0.25)';
-  ctx.fillText('›', c.width * 0.88, ny);
+  ctx.font = 'bold 44px Segoe UI'; ctx.fillText('‹', c.width * 0.1, ny);
   ctx.fillStyle = '#cdd6e6'; ctx.font = '26px Segoe UI';
-  ctx.fillText(page + ' / ' + total, c.width / 2, ny);
+  ctx.fillText(page + ' / ' + total, c.width * 0.3, ny);
+  ctx.fillStyle = page < total ? '#fff' : 'rgba(255,255,255,0.25)';
+  ctx.font = 'bold 44px Segoe UI'; ctx.fillText('›', c.width * 0.5, ny);
+  // separatore + icone (tratto, niente emoji): schermo intero e download
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const ic = (cx, draw) => { ctx.save(); ctx.translate(cx, ny); draw(); ctx.restore(); };
+  ic(c.width * 0.7, () => {   // schermo intero: 4 angoli
+    const k = 13, g = 6;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * (k - g) + sx * g, sy * k); ctx.lineTo(sx * k, sy * k); ctx.lineTo(sx * k, sy * (k - g) + sy * g);
+      ctx.stroke();
+    }
+  });
+  ic(c.width * 0.9, () => {   // download: freccia nel vassoio
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-7, -1); ctx.lineTo(0, 6); ctx.lineTo(7, -1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-12, 12); ctx.lineTo(12, 12); ctx.stroke();
+  });
   if (o._pdfTex) { o._pdfTex.needsUpdate = true; }
 }
 async function changeUoPdfPage(o, delta) {
@@ -9205,8 +9308,17 @@ function interactUserObject(o, hit, fromVR) {
   if (o.type === 'note' && o.extra && o.extra.ask && inPlay()) { openAskModal(o); return true; }
   if (kind === 'pdf' && hit.uv) {
     if (hit.uv.y < (o._navRatio || 0.1)) {
-      if (hit.uv.x < 0.25) { changeUoPdfPage(o, -1); return true; }
-      if (hit.uv.x > 0.75) { changeUoPdfPage(o, +1); return true; }
+      const z = Math.floor(hit.uv.x * 5);   // 5 zone: ‹ · n/N · › · schermo intero · scarica
+      if (z === 0) { changeUoPdfPage(o, -1); return true; }
+      if (z === 2) { changeUoPdfPage(o, +1); return true; }
+      if (z === 3) {
+        if (fromVR) { showNotification('🥽 Nel visore lo schermo intero non è disponibile: sfoglia con ‹ e ›'); return true; }
+        openUoPdfOverlay(o); return true;
+      }
+      if (z === 4) {
+        if (fromVR) { showNotification('🥽 Il download non è disponibile nel visore'); return true; }
+        downloadUoPdf(o); return true;
+      }
       return true;
     }
     if (inPlay()) return true;   // corpo pagina: in play/anteprima non fa nulla, in editor seleziona
@@ -10619,7 +10731,7 @@ async function init() {
   });
   canvas.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
-    if (infopointOverlayOpen() || examReportOpen()) return;   // scheda o report aperti: niente mouse-look
+    if (infopointOverlayOpen() || examReportOpen() || pdfOverlayOpen()) return;   // scheda/report/PDF aperti: niente mouse-look
     if (gizmoDragging || (transformControls && transformControls.axis)) return; // gizmo ha priorità
     isDragging = true;
     dragMoved  = false;
@@ -10733,7 +10845,7 @@ async function init() {
   // il dito che ruota la visuale (tracking per identifier, non touches[0])
   let _lookTouchId = null;
   canvas.addEventListener('touchstart', e => {
-    if (infopointOverlayOpen() || examReportOpen()) return;   // scheda o report aperti: niente look/tap sulla scena
+    if (infopointOverlayOpen() || examReportOpen() || pdfOverlayOpen()) return;   // scheda/report/PDF aperti: niente look/tap sulla scena
     if (_lookTouchId !== null) return;             // già un dito che guarda
     const t = e.changedTouches[0];                 // il dito NUOVO su questo canvas
     _lookTouchId = t.identifier;
@@ -10803,6 +10915,7 @@ async function init() {
 
     // Scheda infopoint a schermo intero: blocca i comandi di gioco (Esc la chiude)
     if (actionImageOpen()) { if (e.code === 'Escape') closeActionImage(); return; }
+    if (pdfOverlayOpen()) { if (e.code === 'Escape') closeUoPdfOverlay(); return; }
     if (examReportOpen()) { if (e.code === 'Escape') closeExamReport(); return; }
     if (infopointOverlayOpen()) { if (e.code === 'Escape') closeInfopointOverlay(); return; }
 
@@ -10878,6 +10991,8 @@ async function init() {
   });
   document.getElementById('er-print').addEventListener('click', () => window.print());
   document.getElementById('er-retry').addEventListener('click', examRetry);
+  document.getElementById('pdf-ov-close').addEventListener('click', closeUoPdfOverlay);
+  document.getElementById('pdf-ov-dl').addEventListener('click', () => { if (_pdfOvO) downloadUoPdf(_pdfOvO); });
   document.getElementById('ask-cancel').addEventListener('click', closeAskModal);
   document.getElementById('ask-ok').addEventListener('click', saveAskAnswer);
   {
@@ -17591,7 +17706,7 @@ function animate(timestamp, frame) {
     const speed = MOVE_SPEED * (isSprinting ? SPRINT_MULTIPLIER : 1);
 
     moveDir.set(0, 0, 0);
-    if (!infopointOverlayOpen() && !actionImageOpen() && !examReportOpen()) {   // scheda/immagine/report aperti: l'avatar resta fermo (gravità/collisioni restano attive)
+    if (!infopointOverlayOpen() && !actionImageOpen() && !examReportOpen() && !pdfOverlayOpen()) {   // scheda/immagine/report/PDF aperti: l'avatar resta fermo (gravità/collisioni restano attive)
       if (keys['KeyW'] || keys['ArrowUp'])    moveDir.z -= 1;
       if (keys['KeyS'] || keys['ArrowDown'])  moveDir.z += 1;
       if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.x -= 1;
