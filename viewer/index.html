@@ -4905,6 +4905,9 @@ function renderQuizChecklist() {
            +   `<div class="quest-title">${escHtml((sq && sq.title) || 'Quiz conoscenze')}</div>`
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
+           // "Permetti di rifare la prova": a quiz completato il reset dev'essere A PORTATA DI MANO
+           // qui nel pannello, non solo sepolto nel report di fine prova (segnalazione 31/08)
+           + (complete && sq && sq.retry ? `<button class="quest-restart" title="Rifai la prova da capo (cancella le risposte date)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_quizCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body"><div class="quest-tasks">`;
@@ -4923,7 +4926,9 @@ function renderQuizChecklist() {
   const head = panel.querySelector('.quest-head');
   const doToggle = e => { if (e) e.stopPropagation(); _quizCollapsed = !_quizCollapsed; panel.classList.toggle('collapsed', _quizCollapsed); toggle.textContent = _quizCollapsed ? '▸' : '▾'; };
   toggle.onclick = doToggle;
-  head.onclick = e => { if (e.target !== toggle) doToggle(e); };
+  const restart = panel.querySelector('.quest-restart');
+  if (restart) restart.onclick = e => { e.stopPropagation(); examRetry(); };   // stesso reset del report (chiede conferma)
+  head.onclick = e => { if (e.target !== toggle && !(restart && restart.contains(e.target))) doToggle(e); };
   // clic su una voce: in play apre quella domanda, in editor seleziona il marker
   panel.querySelectorAll('.quest-task').forEach(el => el.onclick = e => {
     e.stopPropagation();
