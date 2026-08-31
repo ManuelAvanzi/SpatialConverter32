@@ -7,9 +7,12 @@ const {
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 
 const BUCKET = process.env.S3_BUCKET || process.env.R2_BUCKET || 'immersivelab-assets';
-const REGION = process.env.AWS_REGION || process.env.S3_REGION || 'eu-south-1';
 // Endpoint opzionale: vuoto su AWS (l'SDK lo deduce dalla region), valorizzato per R2.
 const ENDPOINT = process.env.S3_ENDPOINT || process.env.R2_ENDPOINT || '';
+// R2 accetta SOLO 'auto' come region (le region AWS tipo eu-south-1 fanno fallire i LIST
+// con "region name not valid"): con endpoint R2 si forza 'auto', su AWS non cambia nulla.
+const REGION = /r2\.cloudflarestorage\.com/i.test(ENDPOINT) ? 'auto'
+  : (process.env.AWS_REGION || process.env.S3_REGION || 'eu-south-1');
 const ACCESS_KEY = process.env.AWS_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY_ID;
 const SECRET_KEY = process.env.AWS_SECRET_ACCESS_KEY || process.env.R2_SECRET_ACCESS_KEY;
 // TTL dei presigned URL (default 12h): generoso perché i GLB sono pesanti e il
