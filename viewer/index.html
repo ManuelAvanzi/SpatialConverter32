@@ -2948,6 +2948,7 @@ const SVG_SM_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const SVG_SM_OBJ  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';   // interruttore (pulsante Oggetto)
 let sceneMenu = { title: 'Menu di scena', open: false, items: [] };
 let _smRowsOpen = true;   // outliner: i pulsanti del menu sono mostrati sotto la riga-titolo (stile cartella)
+let _smToggleT = null;    // apri/chiudi rimandato di un attimo: il doppio clic (rinomina) lo annulla
 let _smNextId = 1;
 let _smActive = -1;        // indice del pulsante attivo (-1 = nessuno)
 let _smViewOn = false;     // true se la vista aerea attiva l'abbiamo aperta noi (per il ripristino)
@@ -16502,7 +16503,13 @@ function highlightOutliner(obj) {
 // Guardia su proprietà della funzione (hoisted, niente TDZ se chiamata da codice che precede).
 function scheduleExtras() {
   clearTimeout(scheduleExtras._t);
-  scheduleExtras._t = setTimeout(() => { rebuildSceneExtras(); renderFundamentals(); }, 60);
+  scheduleExtras._t = setTimeout(() => {
+    // rinomina in corso (doppio clic su una riga): la ricostruzione distruggerebbe
+    // l'input sotto le dita — si rimanda a quando l'input si chiude
+    const ae = document.activeElement;
+    if (ae && ae.classList && ae.classList.contains('rename-input')) { scheduleExtras(); return; }
+    rebuildSceneExtras(); renderFundamentals();
+  }, 60);
 }
 // Mostra/nascondi il pavimento della scena vuota: è anche la superficie calpestabile,
 // quindi sincronizza i collidabili (toglierlo = si cade nel vuoto). Ritorna lo stato.
@@ -16978,7 +16985,13 @@ function rebuildModelsList() {
   // pulsante, cestino = elimina tutto il menu) + i pulsanti INDENTATI sotto, come dentro la cartella.
   if (sceneMenu.items.length) {
     const mrow = buildExtraRow({ name: 'Menu · ' + sceneMenu.title, icon: SVG_SM_MENU, color: '#7fd4a8', obj: null,
-      onSelect: () => { _smRowsOpen = !_smRowsOpen; scheduleExtras(); },
+      onSelect: () => {
+        // il clic apre/chiude, ma RICOSTRUISCE la riga: se scattasse subito, il secondo
+        // clic di un doppio clic (rinomina) atterrerebbe su un elemento nuovo e l'input
+        // di rinomina verrebbe distrutto. Si aspetta un attimo: il doppio clic lo annulla.
+        if (_smToggleT) { clearTimeout(_smToggleT); _smToggleT = null; return; }
+        _smToggleT = setTimeout(() => { _smToggleT = null; _smRowsOpen = !_smRowsOpen; scheduleExtras(); }, 280);
+      },
       onDelete: () => { for (const x of [...sceneMenu.items]) removeSceneMenuItem(x); scheduleExtras(); } });
     const mv = mrow.querySelector('.vis-btn'); if (mv) mv.style.display = 'none';
     const tw = document.createElement('span'); tw.className = 'sm-twist' + (_smRowsOpen ? ' open' : ''); tw.innerHTML = SVG_CHEVRON;
