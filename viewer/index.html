@@ -13030,6 +13030,7 @@ function hideCoordEditor() {
   _inspectorModel = null;
   _setInspMode(false);
   _selQuest = null;
+  _selQuizRoot = null;   // Esc / clic nel vuoto: anche il pannello quiz si chiude
   const qc = document.getElementById('quest-comp'); if (qc) qc.style.display = 'none';
 }
 
@@ -13232,6 +13233,8 @@ function refreshInspectorProps() {
   if (qzComp) {
     _selQuizPoint = gizmoTarget ? (quizPoints.find(p => p.group === gizmoTarget) || null) : null;
     if (_selQuizPoint) _selQuizRoot = null;                       // selezionata una domanda: non piu' la radice
+    if (gizmoTarget && !_selQuizPoint) _selQuizRoot = null;       // selezionato un ALTRO oggetto: il pannello quiz si chiude
+    if (_selQuest || _lightingSel) _selQuizRoot = null;           // selezionata una quest o l'illuminazione: idem
     if (_selQuizRoot && !uiQuizzes.includes(_selQuizRoot)) _selQuizRoot = null;   // quiz eliminato
     qzComp.style.display = (_selQuizPoint || _selQuizRoot) ? 'block' : 'none';
     if (_selQuizPoint) { _qzFace(false); syncQuizUI(_selQuizPoint); }
@@ -16682,7 +16685,9 @@ function rebuildSceneExtras() {
   // (rebuildModelsList) per TUTTI i progetti, 32 compreso: qui restano solo i Contenuti.
   // Contenuti = media (immagini/video/PDF/portal/infopoint) + CARTELLE, ad ALBERO come Oggetti:
   // il "＋" crea una cartella, si trascinano i contenuti sulla sua riga per metterli dentro.
-  const media = userObjects.filter(o => o.group && !['shape', 'light', 'empty', 'audio'].includes(o.type));
+  // Lo sfondo 360° non ha un gruppo 3D (vive su scene.background): entra comunque in lista,
+  // altrimenti resta invisibile e non c'e' modo di toglierlo dall'editor.
+  const media = userObjects.filter(o => (o.group || o.type === 'bg360') && !['shape', 'light', 'empty', 'audio'].includes(o.type));
   const cFolders = userObjects.filter(o => _isContentFolder(o) && o.group);
   // In editor la categoria c'è SEMPRE: il suo ＋ è la via per aggiungere i contenuti (immagini…)
   if (EDIT_MODE || media.length || cFolders.length) {
@@ -16691,10 +16696,17 @@ function rebuildSceneExtras() {
     _wireHeaderDnd(ch);   // trascina qui una riga per tirarla FUORI dalla cartella
     const entries = [];
     for (const o of cFolders) entries.push({ key: 'u:' + o.id, name: o.name || 'Cartella', mk: () => buildShapeRow(o) });
-    for (const o of media) entries.push({ key: 'u:' + o.id, name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', mk: () => buildExtraRow({
-      name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
-      onSelect: () => { selectUserObject(o); highlightOutliner(gizmoTarget); }, onDelete: () => deleteUserObjectWithUndo(o),
-      onRename: nv => { o.name = nv; if (o.type === 'portal') rebuildPortalVisual(o); saveUserObjects(); scheduleExtras(); } }) });
+    for (const o of media) entries.push({ key: 'u:' + o.id, name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', mk: () => {
+      const row = buildExtraRow({
+        name: o.name || UO_TYPE_LABEL[o.type] || 'Oggetto', icon: UO_ICON(o.type), color: '#9fd0ff', obj: o.group,
+        onSelect: () => { if (o.group) { selectUserObject(o); highlightOutliner(gizmoTarget); } }, onDelete: () => deleteUserObjectWithUndo(o),
+        onRename: nv => { o.name = nv; if (o.type === 'portal') rebuildPortalVisual(o); saveUserObjects(); scheduleExtras(); } });
+      if (!o.group) {   // sfondo 360°: niente "Inquadra" (non e' un oggetto in scena), il cestino lo rimuove
+        const vb = row.querySelector('.vis-btn'); if (vb) vb.style.display = 'none';
+        row.title = 'Sfondo 360° attivo — il cestino lo rimuove';
+      }
+      return row;
+    } });
     emitOutlinerTree(entries, SCENE_CONFIG.parenting || {}, el => list.appendChild(el));
   }
   applyCatCollapse(list);
@@ -16961,30 +16973,6 @@ function rebuildModelsList() {
     for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
     emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
   }
-  // 3b-bis) QUIZ — sezione dedicata (come le altre): il ＋ a fianco aggiunge una DOMANDA.
-  // La riga del quiz apre le sue impostazioni nell'Inspector; sotto, una riga per domanda.
-  {
-    const zq = _sceneQuiz();
-    if (zq) {
-      const nQ = (zq.questions || []).length;
-      after(makeCatHead({ label: `Quiz${nQ ? ' (' + nQ + ')' : ''}`, key: 'quiz', onPlus: () => addQuestionToQuiz(zq) }));
-      const qnm = zq.title || `Quiz ${zq.id}`;
-      const qrow = buildExtraRow({ name: qnm, icon: SVG_QUIZ, color: '#4a9eff', obj: null,
-        onSelect: () => selectQuizRoot(zq), onDelete: () => removeQuizKnowledge(zq),
-        onRename: nv => { zq.title = nv; _qzRefreshNames(zq); saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); renderQuizChecklist(); scheduleExtras(); } });
-      { const vb = qrow.querySelector('.vis-btn'); if (vb) vb.style.display = 'none'; }   // il quiz non ha un occhio: non e' un oggetto in scena
-      qrow.title = 'Clicca per le impostazioni del quiz · doppio clic sul nome per rinominare · ＋ della sezione per aggiungere una domanda';
-      after(qrow);
-      for (const qp of quizPoints.filter(p => p.q === zq)) {
-        const qi = zq.questions.indexOf(qp.d);
-        const nm = `· Domanda ${qi + 1}`;
-        const row = buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#7fa8d8', obj: qp.group,
-          onSelect: () => selectGeneric(qp.group, qp.group.userData.gizmoName), onDelete: () => removeQuizQuestion(qp) });
-        row.style.paddingLeft = '24px'; row.classList.add('child-row');
-        after(row);
-      }
-    }
-  }
   for (const q of quests) after(buildQuestRow(q));
   // Menu di scena: riga-titolo stile CARTELLA (clic = apri/chiudi, chevron di stato, ＋ = nuovo
   // pulsante, cestino = elimina tutto il menu) + i pulsanti INDENTATI sotto, come dentro la cartella.
@@ -17011,6 +16999,33 @@ function rebuildModelsList() {
       row.title = 'Clicca per selezionare il marker (gizmo + Inspector) — doppio clic sul nome per rinominare';
       wireRename(row, () => it.label, nv => { it.label = nv || it.label; if (it._marker) it._marker.userData.gizmoName = 'Menu · ' + it.label; buildSceneMenuOverlay(); markDirty(); scheduleExtras(); });
       after(row);
+    }
+  }
+
+  // 3b-bis) QUIZ — sezione dedicata (come le altre): il ＋ a fianco aggiunge una DOMANDA.
+  // La riga del quiz apre le sue impostazioni nell'Inspector; sotto, una riga per domanda.
+  // DOPO quest e Menu di scena: quelle righe appartengono a SPATIAL FEATURES — se il capo-sezione
+  // Quiz stesse prima, finirebbero visivamente dentro la sua "tendina" (e sparirebbero chiudendola).
+  {
+    const zq = _sceneQuiz();
+    if (zq) {
+      const nQ = (zq.questions || []).length;
+      after(makeCatHead({ label: `Quiz${nQ ? ' (' + nQ + ')' : ''}`, key: 'quiz', onPlus: () => addQuestionToQuiz(zq) }));
+      const qnm = zq.title || `Quiz ${zq.id}`;
+      const qrow = buildExtraRow({ name: qnm, icon: SVG_QUIZ, color: '#4a9eff', obj: null,
+        onSelect: () => selectQuizRoot(zq), onDelete: () => removeQuizKnowledge(zq),
+        onRename: nv => { zq.title = nv; _qzRefreshNames(zq); saveUiQuizzes(); if (typeof markDirty === 'function') markDirty(); renderQuizChecklist(); scheduleExtras(); } });
+      { const vb = qrow.querySelector('.vis-btn'); if (vb) vb.style.display = 'none'; }   // il quiz non ha un occhio: non e' un oggetto in scena
+      qrow.title = 'Clicca per le impostazioni del quiz · doppio clic sul nome per rinominare · ＋ della sezione per aggiungere una domanda';
+      after(qrow);
+      for (const qp of quizPoints.filter(p => p.q === zq)) {
+        const qi = zq.questions.indexOf(qp.d);
+        const nm = `· Domanda ${qi + 1}`;
+        const row = buildExtraRow({ name: nm, icon: SVG_QUIZ, color: '#7fa8d8', obj: qp.group,
+          onSelect: () => selectGeneric(qp.group, qp.group.userData.gizmoName), onDelete: () => removeQuizQuestion(qp) });
+        row.style.paddingLeft = '24px'; row.classList.add('child-row');
+        after(row);
+      }
     }
   }
 
