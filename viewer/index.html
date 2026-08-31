@@ -313,6 +313,11 @@
     /* Il bottone ≡ (I miei oggetti) sta sulla STESSA riga del "+", subito alla sua sinistra */
     body.play-mode #uo-list-btn { top: 56px; right: 64px; }
     body.play-mode #uo-list { top: 106px; right: 64px; }
+    /* Colonna DIDATTICA a destra in play (proposta 31/08): Termina prova sulla fila di ＋ e ≡,
+       checklist quiz sotto, quest sotto il quiz. Il lato sinistro resta alla NAVIGAZIONE
+       (Vista aerea / Terza persona / Menu di scena): niente più sovrapposizioni col menu. */
+    body.play-mode #btn-endexam { position: fixed; top: 60px; right: 116px; z-index: 40; }
+    body.play-mode #quiz-checklist, body.play-mode #quest-checklist { left: auto; right: 12px; bottom: auto; top: 110px; }
     /* Impostazioni + Schermo intero: pulsanti nell'header in alto a destra, solo in play (visitatore) */
     #btn-settings, #btn-fs { display: none; }
     body.play-mode #btn-settings, body.play-mode #btn-fs { display: flex; }
@@ -4520,6 +4525,13 @@ function refreshEndExamBtn() {
   const b = document.getElementById('btn-endexam'); if (!b) return;
   const on = _examOn && inPlay() && _examHasActivity();
   b.style.display = on ? '' : 'none';
+  // In play sta a destra, in fila con ＋ e ≡: se quei pulsanti mancano (visitatore
+  // senza permessi di modifica) scala verso il bordo per non lasciare il buco
+  if (on && document.body.classList.contains('play-mode')) {
+    const vis = el => el && getComputedStyle(el).display !== 'none';
+    b.style.right = (12 + (vis(document.getElementById('add-fab')) ? 52 : 0)
+                        + (vis(document.getElementById('uo-list-btn')) ? 52 : 0)) + 'px';
+  }
   // Tutto svolto: il pulsante si accende, cosi' si capisce che e' il momento di
   // consegnare (prima restava un pulsante qualunque in mezzo agli altri)
   b.classList.toggle('ready', on && _examAllDone());
@@ -4884,11 +4896,16 @@ function openQuizPoint(qp) {
 // ── Contatore a schermo (stile checklist quest): domande risolte nella scena ──
 let _quizCollapsed = EDIT_MODE;
 function _syncQuizChecklistPos() {
-  const el = document.getElementById('quiz-checklist'); if (!el) return;
-  if (!document.body.classList.contains('play-mode')) { el.style.bottom = ''; return; }   // in editor: posizione dal CSS
+  const qz = document.getElementById('quiz-checklist');
   const qc = document.getElementById('quest-checklist');
-  const questVisible = qc && qc.style.display === 'block';
-  el.style.bottom = questVisible ? (16 + qc.offsetHeight + 10) + 'px' : '16px';   // impilato sopra la quest
+  if (!document.body.classList.contains('play-mode')) {   // in editor: posizione dal CSS
+    if (qz) { qz.style.bottom = ''; qz.style.top = ''; }
+    if (qc) qc.style.top = '';
+    return;
+  }
+  // In play la colonna didattica sta a DESTRA (CSS: top 110 sotto ＋/≡/Termina prova):
+  // qui si impila solo la quest SOTTO il quiz; senza quiz, la quest resta al posto suo
+  if (qc) qc.style.top = (qz && qz.style.display === 'block') ? (110 + qz.offsetHeight + 10) + 'px' : '';
 }
 function renderQuizChecklist() {
   refreshEndExamBtn();
@@ -4937,10 +4954,13 @@ function renderQuizChecklist() {
     if (inPlay()) openQuizPoint(qp);
     else selectGeneric(qp.group, qp.group.userData.gizmoName);
   });
-  // resta impilato sopra la checklist quest anche quando quella cambia dimensione
+  // la quest resta impilata sotto il quiz anche quando uno dei due cambia dimensione
+  // (collasso, righe in piu'/in meno): si osservano ENTRAMBI i pannelli
   if (!window._qzRO && window.ResizeObserver) {
+    window._qzRO = new ResizeObserver(_syncQuizChecklistPos);
     const qc = document.getElementById('quest-checklist');
-    if (qc) { window._qzRO = new ResizeObserver(_syncQuizChecklistPos); window._qzRO.observe(qc); }
+    if (qc) window._qzRO.observe(qc);
+    { const qzp = document.getElementById('quiz-checklist'); if (qzp) window._qzRO.observe(qzp); }
   }
   _syncQuizChecklistPos();
 }
