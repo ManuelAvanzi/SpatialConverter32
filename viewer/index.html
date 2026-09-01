@@ -11713,6 +11713,7 @@ function teleportPlayerTo(x, groundY, z) {
 // non dati. L'editor standard lo carica ed esegue qui, riusando scena/camera/luci/
 // fisica/loader già presenti (niente più custom.html separato — unificazione, Fase A).
 let _customApi = null, _customCtx = null, _customErrLogged = false, _customMenu = null, _customSource = null, _customParamsTimer = null, _customEditables = [];
+let _customCam = null, _customCamPrev = null;   // camera 'presa' da un progetto custom via ctx.camera (desktop, fuori VR)
 let _customButtons = {};   // ctx.input.onButton: nome-tasto → [callback] (vedi _CUSTOM_BTN_MAP/pollCustomButtons)
 const _customTime = { dt: 0, elapsed: 0, frame: 0 };
 const _customGltfLoader = new GLTFLoader();
@@ -11765,6 +11766,27 @@ function makeCustomCtx(resolve, base, manifest) {
           velocityY = 0; isOnGround = true; _fallStartT = 0;
         }
       }
+    },
+    // Controllo CAMERA per i progetti custom (desktop, fuori VR): il progetto la
+    // "prende" con take(fn) e la muove nel suo fn(camera, dt) — es. camera che
+    // insegue un drone. Finche' e' presa, il movimento WASD dell'avatar e' sospeso.
+    camera: {
+      take: fn => {
+        if (typeof fn !== 'function' || renderer.xr.isPresenting) return false;
+        if (!_customCam) _customCamPrev = { pos: camera.position.clone(), yaw: cameraYaw, pitch: cameraPitch };
+        _customCam = fn; return true;
+      },
+      release: () => {
+        if (!_customCam) return;
+        _customCam = null;
+        if (_customCamPrev) {
+          camera.position.copy(_customCamPrev.pos);
+          cameraYaw = _customCamPrev.yaw; cameraPitch = _customCamPrev.pitch;
+          camera.rotation.order = 'YXZ'; camera.rotation.y = cameraYaw; camera.rotation.x = cameraPitch; camera.rotation.z = 0;
+          _customCamPrev = null;
+        }
+      },
+      get active() { return !!_customCam; }
     },
     input: { onButton: (button, cb) => {                                        // tasti del controller VR (vedi _CUSTOM_BTN_MAP)
       if (typeof cb !== 'function' || !button) return () => {};
@@ -17761,7 +17783,7 @@ function animate(timestamp, frame) {
   }
 
   // Movimento WASD + Shift sprint — solo in modalità FPS
-  if (!renderer.xr.isPresenting && cameraMode === 'fps') {
+  if (!renderer.xr.isPresenting && cameraMode === 'fps' && !_customCam) {
     const isSprinting = keys['ShiftLeft'] || keys['ShiftRight'];
     const speed = MOVE_SPEED * (isSprinting ? SPRINT_MULTIPLIER : 1);
 
@@ -17916,6 +17938,10 @@ function animate(timestamp, frame) {
   // In editor (non anteprima) renderizzo col composer per il contorno a sagoma (OutlinePass);
   // in play/anteprima/VR uso il render normale (nessun impatto sul visore).
   const _cam = viewCam();
+  // Progetto custom che ha "preso" la camera (ctx.camera.take): la muove lui
+  if (_customCam && !renderer.xr.isPresenting && cameraMode === 'fps') {
+    try { _customCam(camera, _customTime.dt || 0.016); } catch (e) { console.error('ctx.camera fn:', e); _customCam = null; }
+  }
   if (EDIT_MODE && !_previewMode && !renderer.xr.isPresenting) {
     const comp = ensureEditComposer();
     _renderPass.camera = _cam; _outlinePass.renderCamera = _cam;
