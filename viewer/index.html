@@ -313,12 +313,13 @@
     /* Il bottone ≡ (I miei oggetti) sta sulla STESSA riga del "+", subito alla sua sinistra */
     body.play-mode #uo-list-btn { top: 56px; right: 64px; }
     body.play-mode #uo-list { top: 106px; right: 64px; }
-    /* Colonna DIDATTICA in BASSO a destra in play (rivisto 03/09): quest in fondo, quiz
-       impilato sopra. Niente sovrapposizioni con la fila ＋/≡/Termina prova in alto né col
-       Menu di scena a sinistra; i corpi scorrono, così anche 30 domande restano in colonna. */
+    /* Didattica agli ANGOLI BASSI in play (schema utente 03/09): QUIZ in basso a destra,
+       QUEST in basso a sinistra. Niente sovrapposizioni con la fila ＋/≡/Termina prova in
+       alto né tra loro; i corpi scorrono, così anche 30 domande restano nel pannello. */
     body.play-mode #btn-endexam { position: fixed; top: 60px; right: 116px; z-index: 40; }
-    body.play-mode #quiz-checklist, body.play-mode #quest-checklist { left: auto; right: 12px; top: auto; bottom: 12px; }
-    body.has-touch.play-mode #quiz-checklist, body.has-touch.play-mode #quest-checklist { bottom: 112px; }   /* sopra il tasto Salta */
+    body.play-mode #quiz-checklist { left: auto; right: 12px; top: auto; bottom: 12px; }
+    body.play-mode #quest-checklist { left: 12px; right: auto; top: auto; bottom: 12px; }
+    body.has-touch.play-mode #quiz-checklist { bottom: 112px; }   /* sopra il tasto Salta (in basso a destra) */
     body.play-mode #quiz-checklist .quest-body, body.play-mode #quest-checklist .quest-body { max-height: 30vh; }
     body.play-mode #quiz-checklist .quest-task, body.play-mode #quest-checklist .quest-task { font-size: .8rem; padding: 5px 7px; }
     /* Impostazioni + Schermo intero: pulsanti nell'header in alto a destra, solo in play (visitatore) */
@@ -4920,13 +4921,10 @@ function _syncQuizChecklistPos() {
     if (qc) { qc.style.top = ''; qc.style.bottom = ''; }
     return;
   }
-  // In play la colonna didattica sta in BASSO a destra: la quest sta in fondo (base dal
-  // CSS, che sui touch la alza sopra il tasto Salta), il quiz si impila SOPRA la quest.
-  if (qc) qc.style.top = '';
-  if (!qz) return;
-  qz.style.top = '';
-  const questVisible = qc && qc.style.display === 'block';
-  qz.style.bottom = questVisible ? Math.round(innerHeight - qc.getBoundingClientRect().top + 10) + 'px' : '';
+  // In play ognuno ha il SUO angolo basso (quiz a destra, quest a sinistra, dal CSS):
+  // qui basta pulire eventuali posizioni inline rimaste da editor/anteprima.
+  if (qc) { qc.style.top = ''; qc.style.bottom = ''; }
+  if (qz) { qz.style.top = ''; qz.style.bottom = ''; }
 }
 function renderQuizChecklist() {
   refreshEndExamBtn();
