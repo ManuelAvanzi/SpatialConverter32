@@ -161,12 +161,12 @@
   /* le VOCI della tendina restano neutre: il colore di stato vale solo sul select chiuso */
   .stsel option { color:var(--text); background:var(--panel); font-weight:600; }
   .tags { display:flex; flex-wrap:wrap; gap:6px; min-height:4px; }
-  /* chips dei tag GIA' esistenti nella modale: si "pesca" dall'elenco invece di riscriverli */
-  .tagpick { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0 10px; }
-  .tagpick .tp { font-size:.7rem; padding:2px 9px; border-radius:999px; border:1px solid rgba(255,255,255,.16);
-    color:var(--muted); cursor:pointer; user-select:none; transition:border-color .12s, color .12s; }
-  .tagpick .tp:hover { border-color:#4a9eff; color:#cfe4ff; }
-  .tagpick .tp.on { background:rgba(74,158,255,.18); border-color:rgba(74,158,255,.55); color:#9fccff; }
+  /* suggerimento tag mentre si digita (in produzione i tag sono 150+: niente muro di chips) */
+  .tagsugg { position:absolute; left:0; right:0; top:100%; z-index:40; background:#151b26;
+    border:1px solid rgba(255,255,255,.16); border-radius:10px; margin-top:4px; overflow:hidden;
+    box-shadow:0 12px 34px rgba(0,0,0,.5); max-height:180px; overflow-y:auto; }
+  .tagsugg .ts { padding:6px 12px; font-size:.8rem; color:#dfe7f2; cursor:pointer; }
+  .tagsugg .ts.sel, .tagsugg .ts:hover { background:rgba(74,158,255,.22); color:#fff; }
   .tag { font-size:.7rem; color:var(--muted); background:var(--bg); border:1px solid var(--line);
     border-radius:7px; padding:2px 9px; }
   .card .info { display:flex; flex-direction:column; gap:11px; flex:1; min-width:0; }
@@ -289,8 +289,11 @@
     <label>Nome</label>
     <input id="mName" type="text" placeholder="Nome del progetto">
     <label>Tag (separati da virgola)</label>
-    <input id="mTags" type="text" placeholder="es. sicurezza, cantiere, VR">
-    <div class="tagpick" id="mTagPick" title="Clicca un tag esistente per aggiungerlo o toglierlo"></div>
+    <div style="position:relative">
+      <input id="mTags" type="text" placeholder="es. sicurezza, cantiere, VR" autocomplete="off">
+      <div id="mTagSugg" class="tagsugg" style="display:none"></div>
+    </div>
+    <div style="font-size:.7rem;color:var(--muted);margin:2px 0 6px">Mentre scrivi ti vengono suggeriti i tag già esistenti: Invio o clic per usarli (così non nascono doppioni).</div>
     <label>Descrizione (mostrata durante il caricamento in play)</label>
     <textarea id="mDesc" rows="3" placeholder="Due righe che raccontano l'ambiente a chi lo apre"></textarea>
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mGuest" style="margin:0;width:auto"> Permetti a utenti ospiti di modificare (tasto \uff0b)</label>
@@ -579,7 +582,7 @@ function openModal(project, opts) {
   // riempiono ex novo. Descrizione e logo restano ereditati (modificabili).
   $('#mName').value = dup ? '' : (project ? project.name : '');
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
-  renderTagPick();
+  hideTagSugg(); wireTagSugg();
   $('#mDesc').value = project ? (project.description || '') : '';
   $('#mGuest').checked = false;   // il valore vero arriva col record completo (la lista non lo include)
   $('#mCoverPrev').style.backgroundImage = (!dup && project && project.cover) ? `url('${project.cover}')` : 'none';
@@ -602,26 +605,62 @@ function openModal(project, opts) {
   setTimeout(() => { $('#mName').focus(); $('#mName').select(); }, 50);
 }
 function closeModal() { $('#editModal').classList.remove('show'); }
-// Chips dei tag esistenti (di TUTTI i progetti) nella modale: clic = aggiungi/togli dal campo.
-// L'input libero resta per i tag nuovi; scrivendo, le chips si accendono da sole.
-function renderTagPick() {
-  const box = $('#mTagPick'); if (!box) return;
-  const all = [...new Set(PROJECTS.flatMap(p => p.tags || []))].sort((a, b) => a.localeCompare(b, 'it'));
-  const cur = () => $('#mTags').value.split(',').map(s => s.trim()).filter(Boolean);
-  box.innerHTML = '';
-  for (const t of all) {
-    const c = document.createElement('span');
-    c.className = 'tp' + (cur().includes(t) ? ' on' : '');
-    c.textContent = t;   // textContent: i tag sono testo degli utenti
-    c.onclick = () => {
-      const list = cur(), i = list.indexOf(t);
-      if (i === -1) list.push(t); else list.splice(i, 1);
-      $('#mTags').value = list.join(', ');
-      renderTagPick();
-    };
-    box.appendChild(c);
+// Suggerimento AUTOMATICO dei tag esistenti mentre si digita. Niente elenco da cui
+// "pescare": coi tag di produzione (150+) diventava un muro illeggibile che rallentava
+// la modale. Qui si digita e comparono (max 8) i tag simili gia' in uso — ignorando
+// maiuscole e accenti; Invio o clic inserisce il tag NELLA GRAFIA GIA' IN USO, cosi'
+// non nascono doppioni tipo "Sicurezza / sicurezza".
+let _tsSel = -1;
+const _tagNorm = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+function hideTagSugg() { const b = $('#mTagSugg'); if (b) { b.style.display = 'none'; b.innerHTML = ''; b._hits = []; } _tsSel = -1; }
+function renderTagSugg() {
+  const inp = $('#mTags'), box = $('#mTagSugg'); if (!inp || !box) return;
+  const parts = inp.value.split(',');
+  const active = _tagNorm(parts[parts.length - 1] || '');
+  if (!active) { hideTagSugg(); return; }
+  const chosen = new Set(parts.slice(0, -1).map(_tagNorm));
+  const starts = [], contains = [];
+  for (const t of new Set(PROJECTS.flatMap(p => p.tags || []))) {
+    const n = _tagNorm(t);
+    if (chosen.has(n) || n === active) continue;
+    if (n.startsWith(active)) starts.push(t);
+    else if (n.includes(active)) contains.push(t);
   }
-  if (!box._wired) { box._wired = true; $('#mTags').addEventListener('input', renderTagPick); }
+  const hits = [...starts.sort((a, b) => a.localeCompare(b, 'it')), ...contains.sort((a, b) => a.localeCompare(b, 'it'))].slice(0, 8);
+  if (!hits.length) { hideTagSugg(); return; }
+  box.innerHTML = '';
+  hits.forEach((t, i) => {
+    const r = document.createElement('div');
+    r.className = 'ts' + (i === _tsSel ? ' sel' : '');
+    r.textContent = t;   // textContent: i tag sono testo degli utenti
+    // mousedown (non click): parte PRIMA del blur dell'input, che chiuderebbe la tendina
+    r.addEventListener('mousedown', e => { e.preventDefault(); acceptTagSugg(t); });
+    box.appendChild(r);
+  });
+  box.style.display = 'block';
+  box._hits = hits;
+}
+function acceptTagSugg(t) {
+  const inp = $('#mTags');
+  const parts = inp.value.split(',');
+  parts[parts.length - 1] = t;
+  inp.value = parts.map(s => s.trim()).filter(Boolean).join(', ') + ', ';
+  hideTagSugg();
+  inp.focus();
+}
+function wireTagSugg() {
+  const inp = $('#mTags'); if (!inp || inp._sugg) return; inp._sugg = true;
+  inp.addEventListener('input', () => { _tsSel = -1; renderTagSugg(); });
+  inp.addEventListener('keydown', e => {
+    const box = $('#mTagSugg');
+    const open = box && box.style.display !== 'none' && box._hits && box._hits.length;
+    if (!open) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); _tsSel = Math.min(box._hits.length - 1, _tsSel + 1); renderTagSugg(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); _tsSel = Math.max(0, _tsSel - 1); renderTagSugg(); }
+    else if (e.key === 'Enter') { e.preventDefault(); acceptTagSugg(box._hits[_tsSel === -1 ? 0 : _tsSel]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); hideTagSugg(); }
+  });
+  inp.addEventListener('blur', () => setTimeout(hideTagSugg, 150));
 }
 $('#newBtn').onclick = () => openModal(null);
 $('#mCancel').onclick = closeModal;
