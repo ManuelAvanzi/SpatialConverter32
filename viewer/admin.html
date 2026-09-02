@@ -167,6 +167,12 @@
     box-shadow:0 12px 34px rgba(0,0,0,.5); max-height:180px; overflow-y:auto; }
   .tagsugg .ts { padding:6px 12px; font-size:.8rem; color:#dfe7f2; cursor:pointer; }
   .tagsugg .ts.sel, .tagsugg .ts:hover { background:rgba(74,158,255,.22); color:#fff; }
+  /* opzioni del Duplica (id nel selettore: la regola generica input{width:100%} della modale
+     altrimenti vince e i radio finiscono centrati su una riga tutta loro) */
+  #mDupOpts .duprow { display:flex; gap:8px; align-items:flex-start; cursor:pointer; font-size:.78rem;
+    line-height:1.45; padding:4px 0; color:#cdd7e4; }
+  #mDupOpts .duprow input { margin:3px 0 0; width:auto; flex:0 0 auto; }
+  #mDupOpts .duprow span { flex:1; }
   .tag { font-size:.7rem; color:var(--muted); background:var(--bg); border:1px solid var(--line);
     border-radius:7px; padding:2px 9px; }
   .card .info { display:flex; flex-direction:column; gap:11px; flex:1; min-width:0; }
@@ -296,6 +302,14 @@
     <div style="font-size:.7rem;color:var(--muted);margin:2px 0 6px">Mentre scrivi ti vengono suggeriti i tag già esistenti: Invio o clic per usarli (così non nascono doppioni).</div>
     <label>Descrizione (mostrata durante il caricamento in play)</label>
     <textarea id="mDesc" rows="3" placeholder="Due righe che raccontano l'ambiente a chi lo apre"></textarea>
+    <!-- Opzioni SOLO per il Duplica: cosa copiare + scena fisica collegata -->
+    <div id="mDupOpts" style="display:none">
+      <label>Cosa duplicare</label>
+      <label class="duprow"><input type="radio" name="mDupMode" value="full" checked><span><b>Tutto l'ambiente</b> — scena, contenuti, quiz e interazioni, nelle stesse posizioni: poi sostituisci i contenuti o cambi le domande senza rifare l'allestimento</span></label>
+      <label class="duprow"><input type="radio" name="mDupMode" value="scene"><span><b>Solo la scena fisica</b> — modelli, forme, luci e atmosfera, senza contenuti multimediali né quiz/interazioni: da allestire da zero (es. una nuova edizione della fiera)</span></label>
+      <label class="duprow" style="margin-top:8px"><input type="checkbox" id="mDupLink"><span>Mantieni la <b>scena fisica collegata</b> all'originale</span></label>
+      <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px;padding-left:24px">I modelli 3D restano gli stessi file: aggiornarne uno nella matrice lo aggiorna anche nella copia (e viceversa). Contenuti, quiz e interazioni restano comunque indipendenti. Spenta = i file vengono copiati e le due scene sono del tutto autonome.</div>
+    </div>
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mGuest" style="margin:0;width:auto"> Permetti a utenti ospiti di modificare (tasto ＋)</label>
     <div style="font-size:.72rem;color:var(--muted);margin:2px 0 8px"><b>Attiva:</b> chiunque abbia il link potrà aggiungere, spostare e modificare i contenuti del ＋ (immagini, PDF, video, link…) salvandoli per tutti — anche quelli inseriti da altri. <b>Spenta:</b> il ＋ condiviso resta solo alla redazione; un visitatore può comunque aggiungere oggetti che vede solo lui, sul suo dispositivo. In ogni caso l'editor è riservato alla redazione e gli oggetti bloccati col lucchetto restano intoccabili.</div>
     <label>Copertina (mostrata durante il caricamento in play)</label>
@@ -583,6 +597,10 @@ function openModal(project, opts) {
   $('#mName').value = dup ? '' : (project ? project.name : '');
   $('#mTags').value = project ? (project.tags || []).join(', ') : '';
   hideTagSugg(); wireTagSugg();
+  // opzioni di copia: solo in Duplica; ogni apertura riparte da "tutto" e collegamento SPENTO
+  $('#mDupOpts').style.display = dup ? '' : 'none';
+  const _mf = document.querySelector('input[name="mDupMode"][value="full"]'); if (_mf) _mf.checked = true;
+  $('#mDupLink').checked = false;
   $('#mDesc').value = project ? (project.description || '') : '';
   $('#mGuest').checked = false;   // il valore vero arriva col record completo (la lista non lo include)
   $('#mCoverPrev').style.backgroundImage = (!dup && project && project.cover) ? `url('${project.cover}')` : 'none';
@@ -704,8 +722,10 @@ $('#mSave').onclick = async () => {
       $('#mName').focus(); return;
     }
     // Il server duplica il progetto (scena, modelli, logo) col NUOVO nome → nuovo slug/URL.
+    const mode = (document.querySelector('input[name="mDupMode"]:checked') || {}).value || 'full';
+    const linked = $('#mDupLink').checked;
     const r = await api('/api/projects/' + encodeURIComponent(dupSlug) + '/duplicate',
-      { method: 'POST', body: JSON.stringify({ name, tags, description }) });
+      { method: 'POST', body: JSON.stringify({ name, tags, description, mode, linked }) });
     if (!r.ok) { alert('Errore nella duplicazione'); return; }
     slug = (await r.json()).slug;
   } else if (isNew) {

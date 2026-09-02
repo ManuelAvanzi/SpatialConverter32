@@ -112,15 +112,31 @@ async function copyAssetFolder(srcPrefix, dstPrefix) {
   return n;
 }
 
+// "Solo scena FISICA": via contenuti multimediali e interazioni/didattica, restano
+// modelli, posizioni, gerarchie, forme/luci/cartelle, atmosfera e mare. Caso d'uso
+// fiere: stessa scena 3D, allestimenti diversi per ogni edizione.
+const PHYS_UO_TYPES = new Set(['model', 'shape', 'light', 'empty', 'bg360']);
+const DIDACTIC_KEYS = ['teleports', 'interactables', 'quests', 'taskTriggers', 'actionZones',
+  'quizzes', 'levelSpawns', 'infopoints', 'audiopoints', 'sceneMenu'];
+function sceneOnlyConfig(sc) {
+  const c = { ...sc };
+  for (const k of DIDACTIC_KEYS) delete c[k];
+  if (Array.isArray(c.userObjects)) c.userObjects = c.userObjects.filter(o => o && PHYS_UO_TYPES.has(o.type));
+  return c;
+}
+
 // Duplica un progetto (record + scene-config + tag; la copertina NON si eredita).
-// Gli ASSET vengono COPIATI su un prefisso tutto del duplicato: prima la copia
-// condivideva la cartella con l'originale, quindi ricaricare un modello nell'uno
-// lo cambiava anche nell'altro (segnalazione 02/09). I riferimenti /api/asset/<vecchio>/
-// dentro la scena (contenuti del +, loghi…) vengono riscritti sul nuovo prefisso;
-// i modelli non ne hanno bisogno (si caricano per nome dal prefisso del progetto).
+// opts.mode: 'full' (default, tutto l'ambiente) oppure 'scene' (solo la scena fisica).
+// opts.linked (default false): la scena fisica resta COLLEGATA all'originale — stessa
+// cartella di modelli, aggiornare un GLB nell'uno lo aggiorna nell'altro ("entanglement"
+// scelto, non più bug); contenuti/quiz/interazioni restano comunque indipendenti (vivono
+// nella sceneConfig, che è per-progetto). Con linked spento gli asset vengono COPIATI su
+// un prefisso tutto del duplicato e i riferimenti /api/asset/<vecchio>/ riscritti.
 async function duplicateProject(slug, opts = {}) {
   const src = await getProject(slug);
   if (!src) return null;
+  const mode = opts.mode === 'scene' ? 'scene' : 'full';
+  const linked = !!opts.linked;
   // Il NOME arriva dalla dashboard (la modale lo chiede): da lì nasce lo slug/URL del nuovo
   // progetto. Fallback al vecchio "<nome> (copia)" se per qualche motivo non è stato passato.
   const name = (opts.name != null && String(opts.name).trim()) || ((src.name || 'Progetto') + ' (copia)');
@@ -130,7 +146,7 @@ async function duplicateProject(slug, opts = {}) {
   let newPrefix = srcPrefix;
   // 'spatial32' è la base STATICA condivisa del vecchio 32: resta in comune per design
   // (copiarla moltiplicherebbe centinaia di MB a ogni duplicato)
-  if (srcPrefix !== 'spatial32') {
+  if (srcPrefix !== 'spatial32' && !linked) {
     newPrefix = copy.slug;
     try {
       await copyAssetFolder(srcPrefix, newPrefix);
@@ -141,6 +157,7 @@ async function duplicateProject(slug, opts = {}) {
     }
   }
   let sceneConfig = src.sceneConfig || { version: 1 };
+  if (mode === 'scene') sceneConfig = sceneOnlyConfig(sceneConfig);
   if (newPrefix !== srcPrefix) {
     sceneConfig = JSON.parse(JSON.stringify(sceneConfig)
       .split(`/api/asset/${srcPrefix}/`).join(`/api/asset/${newPrefix}/`));
