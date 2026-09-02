@@ -220,7 +220,8 @@
     display:none; align-items:center; justify-content:center; z-index:50; }
   .modal-overlay.show { display:flex; }
   .modal-box { background:var(--panel); border:1px solid var(--line); border-radius:16px;
-    padding:22px; width:420px; max-width:92vw; box-shadow:var(--shadow); }
+    padding:22px; width:420px; max-width:92vw; box-shadow:var(--shadow);
+    max-height:90vh; overflow-y:auto; }   /* la modale e' cresciuta: se non entra, SCORRE */
   .modal-title { font-size:1.05rem; font-weight:700; margin-bottom:16px; }
   .modal-box label { display:block; font-size:.76rem; color:var(--muted); margin:12px 0 5px; }
   .modal-box input, .modal-box textarea { width:100%; background:var(--bg); border:1px solid var(--line);
@@ -299,19 +300,19 @@
       <input id="mTags" type="text" placeholder="es. sicurezza, cantiere, VR" autocomplete="off">
       <div id="mTagSugg" class="tagsugg" style="display:none"></div>
     </div>
-    <div style="font-size:.7rem;color:var(--muted);margin:2px 0 6px">Mentre scrivi ti vengono suggeriti i tag già esistenti: Invio o clic per usarli (così non nascono doppioni).</div>
+    <div style="font-size:.7rem;color:var(--muted);margin:2px 0 6px">Mentre scrivi compaiono i tag già esistenti: Invio o clic per usarli.</div>
     <label>Descrizione (mostrata durante il caricamento in play)</label>
     <textarea id="mDesc" rows="3" placeholder="Due righe che raccontano l'ambiente a chi lo apre"></textarea>
     <!-- Opzioni SOLO per il Duplica: cosa copiare + scena fisica collegata -->
     <div id="mDupOpts" style="display:none">
       <label>Cosa duplicare</label>
-      <label class="duprow"><input type="radio" name="mDupMode" value="full" checked><span><b>Tutto l'ambiente</b> — scena, contenuti, quiz e interazioni, nelle stesse posizioni: poi sostituisci i contenuti o cambi le domande senza rifare l'allestimento</span></label>
-      <label class="duprow"><input type="radio" name="mDupMode" value="scene"><span><b>Solo la scena fisica</b> — modelli, forme, luci e atmosfera, senza contenuti multimediali né quiz/interazioni: da allestire da zero (es. una nuova edizione della fiera)</span></label>
-      <label class="duprow" style="margin-top:8px"><input type="checkbox" id="mDupLink"><span>Mantieni la <b>scena fisica collegata</b> all'originale</span></label>
-      <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px;padding-left:24px">I modelli 3D restano gli stessi file: aggiornarne uno nella matrice lo aggiorna anche nella copia (e viceversa). Contenuti, quiz e interazioni restano comunque indipendenti. Spenta = i file vengono copiati e le due scene sono del tutto autonome.</div>
+      <label class="duprow"><input type="radio" name="mDupMode" value="full" checked><span><b>Tutto l'ambiente</b> — scena, contenuti, quiz e interazioni nelle stesse posizioni</span></label>
+      <label class="duprow"><input type="radio" name="mDupMode" value="scene"><span><b>Solo la scena fisica</b> — modelli, forme, luci e atmosfera: da allestire da zero</span></label>
+      <label class="duprow" style="margin-top:6px"><input type="checkbox" id="mDupLink"><span>Mantieni la <b>scena fisica collegata</b> all'originale</span></label>
+      <div style="font-size:.7rem;color:var(--muted);margin:0 0 6px;padding-left:24px">I modelli 3D restano in comune: aggiornarne uno li aggiorna in entrambe le scene. Contenuti e quiz restano indipendenti.</div>
     </div>
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mGuest" style="margin:0;width:auto"> Permetti a utenti ospiti di modificare (tasto ＋)</label>
-    <div style="font-size:.72rem;color:var(--muted);margin:2px 0 8px"><b>Attiva:</b> chiunque abbia il link potrà aggiungere, spostare e modificare i contenuti del ＋ (immagini, PDF, video, link…) salvandoli per tutti — anche quelli inseriti da altri. <b>Spenta:</b> il ＋ condiviso resta solo alla redazione; un visitatore può comunque aggiungere oggetti che vede solo lui, sul suo dispositivo. In ogni caso l'editor è riservato alla redazione e gli oggetti bloccati col lucchetto restano intoccabili.</div>
+    <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px"><b>Attiva:</b> chiunque abbia il link aggiunge e modifica i contenuti del ＋, per tutti. <b>Spenta:</b> il ＋ condiviso resta alla redazione. L'editor è comunque riservato; il lucchetto protegge i singoli oggetti.</div>
     <label>Copertina (mostrata durante il caricamento in play)</label>
     <div class="cover-edit">
       <div class="cover-prev" id="mCoverPrev"></div>
