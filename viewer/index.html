@@ -313,11 +313,14 @@
     /* Il bottone ≡ (I miei oggetti) sta sulla STESSA riga del "+", subito alla sua sinistra */
     body.play-mode #uo-list-btn { top: 56px; right: 64px; }
     body.play-mode #uo-list { top: 106px; right: 64px; }
-    /* Colonna DIDATTICA a destra in play (proposta 31/08): Termina prova sulla fila di ＋ e ≡,
-       checklist quiz sotto, quest sotto il quiz. Il lato sinistro resta alla NAVIGAZIONE
-       (Vista aerea / Terza persona / Menu di scena): niente più sovrapposizioni col menu. */
+    /* Colonna DIDATTICA in BASSO a destra in play (rivisto 03/09): quest in fondo, quiz
+       impilato sopra. Niente sovrapposizioni con la fila ＋/≡/Termina prova in alto né col
+       Menu di scena a sinistra; i corpi scorrono, così anche 30 domande restano in colonna. */
     body.play-mode #btn-endexam { position: fixed; top: 60px; right: 116px; z-index: 40; }
-    body.play-mode #quiz-checklist, body.play-mode #quest-checklist { left: auto; right: 12px; bottom: auto; top: 110px; }
+    body.play-mode #quiz-checklist, body.play-mode #quest-checklist { left: auto; right: 12px; top: auto; bottom: 12px; }
+    body.has-touch.play-mode #quiz-checklist, body.has-touch.play-mode #quest-checklist { bottom: 112px; }   /* sopra il tasto Salta */
+    body.play-mode #quiz-checklist .quest-body, body.play-mode #quest-checklist .quest-body { max-height: 30vh; }
+    body.play-mode #quiz-checklist .quest-task, body.play-mode #quest-checklist .quest-task { font-size: .8rem; padding: 5px 7px; }
     /* Impostazioni + Schermo intero: pulsanti nell'header in alto a destra, solo in play (visitatore) */
     #btn-settings, #btn-fs { display: none; }
     body.play-mode #btn-settings, body.play-mode #btn-fs { display: flex; }
@@ -4914,12 +4917,16 @@ function _syncQuizChecklistPos() {
   const qc = document.getElementById('quest-checklist');
   if (!document.body.classList.contains('play-mode')) {   // in editor: posizione dal CSS
     if (qz) { qz.style.bottom = ''; qz.style.top = ''; }
-    if (qc) qc.style.top = '';
+    if (qc) { qc.style.top = ''; qc.style.bottom = ''; }
     return;
   }
-  // In play la colonna didattica sta a DESTRA (CSS: top 110 sotto ＋/≡/Termina prova):
-  // qui si impila solo la quest SOTTO il quiz; senza quiz, la quest resta al posto suo
-  if (qc) qc.style.top = (qz && qz.style.display === 'block') ? (110 + qz.offsetHeight + 10) + 'px' : '';
+  // In play la colonna didattica sta in BASSO a destra: la quest sta in fondo (base dal
+  // CSS, che sui touch la alza sopra il tasto Salta), il quiz si impila SOPRA la quest.
+  if (qc) qc.style.top = '';
+  if (!qz) return;
+  qz.style.top = '';
+  const questVisible = qc && qc.style.display === 'block';
+  qz.style.bottom = questVisible ? Math.round(innerHeight - qc.getBoundingClientRect().top + 10) + 'px' : '';
 }
 function renderQuizChecklist() {
   refreshEndExamBtn();
@@ -4969,13 +4976,14 @@ function renderQuizChecklist() {
     if (inPlay()) openQuizPoint(qp);
     else selectGeneric(qp.group, qp.group.userData.gizmoName);
   });
-  // la quest resta impilata sotto il quiz anche quando uno dei due cambia dimensione
-  // (collasso, righe in piu'/in meno): si osservano ENTRAMBI i pannelli
+  // il quiz resta impilato sopra la quest anche quando uno dei due cambia dimensione
+  // (collasso, righe in piu'/in meno) o cambia l'altezza della finestra
   if (!window._qzRO && window.ResizeObserver) {
     window._qzRO = new ResizeObserver(_syncQuizChecklistPos);
     const qc = document.getElementById('quest-checklist');
     if (qc) window._qzRO.observe(qc);
     { const qzp = document.getElementById('quiz-checklist'); if (qzp) window._qzRO.observe(qzp); }
+    window.addEventListener('resize', _syncQuizChecklistPos);
   }
   _syncQuizChecklistPos();
 }
@@ -8033,6 +8041,9 @@ function renderUoPlayList() {
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
+  // il ≡ puo' comparire DOPO che "Termina prova" si e' gia' posizionato in fila:
+  // senza questo ricalcolo i due finivano sovrapposti (segnalazione 03/09)
+  if (typeof refreshEndExamBtn === 'function') refreshEndExamBtn();
   if (!mine.length) document.getElementById('uo-list').classList.remove('open');
   if (!mine.length) { body.innerHTML = '<div class="uol-empty">Nessun oggetto. Aggiungine col ＋.</div>'; return; }
   for (const o of mine) {
