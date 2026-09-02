@@ -2,7 +2,7 @@
 // Ogni progetto = un JSON in _projects/<slug>.json nello stesso bucket degli asset.
 // Compatibile S3 (AWS) e S3-like (R2) tramite endpoint opzionale.
 const {
-  S3Client, ListObjectsV2Command, GetObjectCommand, PutObjectCommand, DeleteObjectCommand,
+  S3Client, ListObjectsV2Command, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, CopyObjectCommand,
 } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 
@@ -90,7 +90,34 @@ async function getAssetBuffer(key) {
   } catch { return null; }
 }
 
-// Duplica un progetto (record + scene-config + tag + cover; stessi asset/prefix)
+// Copia TUTTI i file di una cartella asset su un nuovo prefisso. CopyObject lavora
+// LATO S3 (i byte non passano dal server): anche progetti pesanti si copiano in fretta.
+// Batch da 8 in parallelo; segmenti del CopySource codificati (i nomi hanno spazi/parentesi).
+async function copyAssetFolder(srcPrefix, dstPrefix) {
+  const cl = s3(); if (!cl) throw new Error('S3 non configurato');
+  let token, n = 0;
+  do {
+    const out = await cl.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: srcPrefix + '/', ContinuationToken: token }));
+    const keys = (out.Contents || []).map(o => o.Key);
+    for (let i = 0; i < keys.length; i += 8) {
+      await Promise.all(keys.slice(i, i + 8).map(k => cl.send(new CopyObjectCommand({
+        Bucket: BUCKET,
+        CopySource: [BUCKET, ...k.split('/')].map(encodeURIComponent).join('/'),
+        Key: dstPrefix + '/' + k.slice(srcPrefix.length + 1),
+      }))));
+      n += Math.min(8, keys.length - i);
+    }
+    token = out.IsTruncated ? out.NextContinuationToken : undefined;
+  } while (token);
+  return n;
+}
+
+// Duplica un progetto (record + scene-config + tag; la copertina NON si eredita).
+// Gli ASSET vengono COPIATI su un prefisso tutto del duplicato: prima la copia
+// condivideva la cartella con l'originale, quindi ricaricare un modello nell'uno
+// lo cambiava anche nell'altro (segnalazione 02/09). I riferimenti /api/asset/<vecchio>/
+// dentro la scena (contenuti del +, loghi…) vengono riscritti sul nuovo prefisso;
+// i modelli non ne hanno bisogno (si caricano per nome dal prefisso del progetto).
 async function duplicateProject(slug, opts = {}) {
   const src = await getProject(slug);
   if (!src) return null;
@@ -98,15 +125,30 @@ async function duplicateProject(slug, opts = {}) {
   // progetto. Fallback al vecchio "<nome> (copia)" se per qualche motivo non è stato passato.
   const name = (opts.name != null && String(opts.name).trim()) || ((src.name || 'Progetto') + ' (copia)');
   const tags = Array.isArray(opts.tags) ? opts.tags : src.tags;
-  // NB: la copertina NON viene ereditata (il duplicato parte senza copertina, la si carica
-  // dalla modale). Scena, modelli e logo (dentro sceneConfig) sì.
-  const copy = await createProject(name, {
-    assetPrefix: src.assetPrefix, tags, sceneConfig: src.sceneConfig,
-  });
+  const copy = await createProject(name, { tags });
+  const srcPrefix = src.assetPrefix || slug;   // senza prefisso gli upload finiscono sotto lo slug
+  let newPrefix = srcPrefix;
+  // 'spatial32' è la base STATICA condivisa del vecchio 32: resta in comune per design
+  // (copiarla moltiplicherebbe centinaia di MB a ogni duplicato)
+  if (srcPrefix !== 'spatial32') {
+    newPrefix = copy.slug;
+    try {
+      await copyAssetFolder(srcPrefix, newPrefix);
+    } catch (e) {
+      // copia fallita: meglio NESSUN duplicato che un "gemello siamese" silenzioso
+      try { await deleteProject(copy.slug); } catch {}
+      throw new Error('Copia degli asset fallita: ' + e.message);
+    }
+  }
+  let sceneConfig = src.sceneConfig || { version: 1 };
+  if (newPrefix !== srcPrefix) {
+    sceneConfig = JSON.parse(JSON.stringify(sceneConfig)
+      .split(`/api/asset/${srcPrefix}/`).join(`/api/asset/${newPrefix}/`));
+  }
   // descrizione: campo top-level (non in sceneConfig) → copiala se il chiamante non l'ha data
   const description = opts.description != null ? String(opts.description) : src.description;
-  if (description != null) return saveProject(copy.slug, { description });
-  return copy;
+  return saveProject(copy.slug, { assetPrefix: newPrefix, sceneConfig,
+    ...(description != null ? { description } : {}) });
 }
 
 async function getProject(slug) {
