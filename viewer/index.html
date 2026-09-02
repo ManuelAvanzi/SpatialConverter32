@@ -1622,8 +1622,8 @@
 <!-- Pannello menu (modelli + spatial features) -->
 <div id="models-panel">
   <div class="menu-tabs">
-    <button class="menu-tab active" data-tab="models" title="Modelli" aria-label="Modelli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></button>
-    <button class="menu-tab"        data-tab="spatial" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button>
+    <button class="menu-tab active" data-tab="models" title="Scena" aria-label="Scena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></button>
+    <button class="menu-tab"        data-tab="spatial" title="Interazioni" aria-label="Interazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button>
     <button class="menu-tab" style="display:none" data-tab="light" title="Scena" aria-label="Scena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="m4 20 6-11 4 6 2-3.5 4 8.5"/><circle cx="17.5" cy="6.5" r="2"/></svg></button>
     <button class="menu-tab"        data-tab="settings" title="Opzioni" aria-label="Opzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
@@ -1706,6 +1706,18 @@
         <div id="custom-project-controls"></div>
       </div>
     </div>
+    <!-- Import/export tecnici: stavano in cima al tab Interazioni, dove confondevano la
+         redazione. Servono SOLO a chi porta scene da Unity col kit (Tools ▸ Esporta per
+         MetaReality): qui in fondo, chiusi di default, restano per quel flusso. -->
+    <div class="set-group collapsed" id="lg-unity">
+      <div class="set-group-head" id="lg-unity-head">Scambio con Unity<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="set-group-body">
+        <button id="btn-import-unity-all" class="export-cfg-btn" title="Il file esportato da Unity (Tools ▸ Esporta per MetaReality): modelli e funzioni in un colpo solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Importa da Unity</button>
+        <input id="import-unity-all-input" type="file" accept=".zip,application/zip,.json,application/json" style="display:none">
+        <div class="sf-hint">Per i kit preparati con l'export Unity di MetaReality: modelli e funzioni in un colpo solo. Se non lavori coi kit Unity, non ti serve.</div>
+        <button id="btn-export-config" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Esporta scene-config.json</button>
+      </div>
+    </div>
   </div>
   <div id="tab-models" class="menu-tab-content active">
     <button id="btn-upload-model" class="export-cfg-btn" data-guide="upload" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:6px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Carica contenuti (.glb / .fbx)</button>
@@ -1714,15 +1726,12 @@
     <div id="scene-extras"></div>
   </div>
   <div id="tab-spatial" class="menu-tab-content">
-    <button id="btn-export-config" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Esporta scene-config.json</button>
-    <!-- UN SOLO pulsante di import: digerisce lo zip del kit Unity (GLB + JSON)
-         oppure un singolo JSON (scene-config o export interactable/quest/azioni) -->
-    <button id="btn-import-unity-all" class="export-cfg-btn" title="Il file esportato da Unity (Tools ▸ Esporta per MetaReality): modelli e funzioni in un colpo solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Importa da Unity</button>
-    <input id="import-unity-all-input" type="file" accept=".zip,application/zip,.json,application/json" style="display:none">
+    <!-- (Esporta scene-config / Importa da Unity spostati nelle Impostazioni ▸ "Scambio con Unity":
+         qui confondevano — questo tab e' la palette delle interazioni, non un'area tecnica) -->
     <div class="sec" data-sec="palette">
-      <h3 class="sec-head">Spatial Features <span class="sec-arrow">▾</span></h3>
+      <h3 class="sec-head">Interazioni <span class="sec-arrow">▾</span></h3>
       <div class="sec-body">
-        <div class="sf-hint">Trascina una feature nella scena, oppure premi ＋ per metterla davanti a te.</div>
+        <div class="sf-hint">Trascina un elemento nella scena, oppure premi ＋ per metterlo davanti a te.</div>
         <div id="spatial-palette"></div>
       </div>
     </div>
@@ -11315,6 +11324,8 @@ async function init() {
   {
     const head = document.getElementById('lg-custom-head'), grp = document.getElementById('lg-custom');
     if (head && grp) head.addEventListener('click', () => grp.classList.toggle('collapsed'));
+    { const h2 = document.getElementById('lg-unity-head'), g2 = document.getElementById('lg-unity');
+      if (h2 && g2) h2.addEventListener('click', () => g2.classList.toggle('collapsed')); }
     const cBtn = document.getElementById('set-custom-btn'), cInput = document.getElementById('set-custom-input');
     if (cBtn && cInput) {
       cBtn.addEventListener('click', () => cInput.click());
@@ -15596,7 +15607,7 @@ async function importProjectZip(file) {
   }
   // Le funzioni Spatial DOPO i modelli, così trovano la scena montata
   for (const o of unityJsons) {
-    setUploadLabel('Importo le funzioni Spatial…');
+    setUploadLabel('Importo le interazioni della scena…');
     try { importFromUnity(o); } catch (e) { console.error('[import] JSON Unity', e); }
   }
   setUploadLabel('Salvo il progetto…');
@@ -17037,7 +17048,7 @@ function rebuildModelsList() {
 
   // 3b) SPATIAL FEATURES — teleport/interactable/trigger/infopoint/quest, con "+"; prima di Oggetti.
   const nFeat = teleports.length + interactables.length + questTriggers.length + infopoints.length + audiopoints.length + quests.length + sceneMenu.items.length;   // il quiz ha la sua sezione
-  after(makeCatHead({ label: `Spatial features${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));
+  after(makeCatHead({ label: `Interazioni${nFeat ? ' (' + nFeat + ')' : ''}`, key: 'spatial', onPlus: openSpatialMenu }));   // (ex "Spatial features" — la chiave interna resta 'spatial')
   // Feature ad ALBERO: le CARTELLE create dal ＋ di questa sezione + le feature trascinabili dentro
   {
     const sfEntries = [];
