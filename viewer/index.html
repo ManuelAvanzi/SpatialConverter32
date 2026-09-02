@@ -508,8 +508,8 @@
     #uo-list-btn svg { width: 18px; height: 18px; }
     #uo-list { position: fixed; right: 76px; top: 70px; z-index: 60; display: none;
       background: rgba(16,20,28,.96); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.13);
-      border-radius: 13px; padding: 9px; width: 250px; max-height: 46vh; overflow-y: auto;
-      box-shadow: 0 14px 50px rgba(0,0,0,.55); }
+      border-radius: 13px; padding: 9px; width: 340px; max-width: calc(100vw - 24px); max-height: 46vh; overflow-y: auto;
+      box-shadow: 0 14px 50px rgba(0,0,0,.55); }   /* larga: i nomi dei contenuti possono essere lunghi */
     #uo-list.open { display: block; }
     #uo-list h4 { font-size: .72rem; color: #8ea0b8; text-transform: uppercase; letter-spacing: .05em;
       margin: 2px 4px 8px; font-weight: 700; }
@@ -1359,6 +1359,7 @@
   <div class="am-sep"></div>
   <div class="am-row" data-add="youtube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/></svg>Video YouTube<span class="am-badge">embed</span></div>
   <div class="am-row" data-add="mp4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Video MP4<span class="am-badge">3D / VR</span></div>
+  <div class="am-row" data-add="audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Audio ambientale<span class="am-badge">MP3</span></div>
   <div class="am-row" data-add="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>PDF<span class="am-badge">sfogliabile</span></div>
   <div class="am-row" data-add="wiki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>Pagina Wikipedia<span class="am-badge">finestra</span></div>
   <div class="am-sep"></div>
@@ -4023,6 +4024,10 @@ function togglePreview() {
   if (!EDIT_MODE) return;
   _previewMode = !_previewMode;
   document.body.classList.toggle('preview-mode', _previewMode);
+  // le checklist cambiano faccia tra editor e anteprima (in anteprima hanno i pulsanti
+  // di reset per il collaudo dell'autore): vanno ridisegnate subito
+  try { renderQuizChecklist(); } catch {}
+  try { renderQuestPanel(); } catch {}
   if (_previewMode) {
     // entrando: stacca il gizmo, chiudi editor coord e il menu ＋
     if (gizmoTarget) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
@@ -4923,8 +4928,9 @@ function renderQuizChecklist() {
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
            // "Permetti di rifare la prova": a quiz completato il reset dev'essere A PORTATA DI MANO
-           // qui nel pannello, non solo sepolto nel report di fine prova (segnalazione 31/08)
-           + (complete && sq && sq.retry ? `<button class="quest-restart" title="Rifai la prova da capo (cancella le risposte date)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
+           // qui nel pannello, non solo sepolto nel report di fine prova (segnalazione 31/08).
+           // In ANTEPRIMA (autore che collauda) il reset c'e' SEMPRE appena c'e' qualcosa da azzerare.
+           + (((complete && sq && sq.retry) || (document.body.classList.contains('preview-mode') && doneN > 0)) ? `<button class="quest-restart" title="Rifai la prova da capo (cancella le risposte date)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_quizCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body"><div class="quest-tasks">`;
@@ -6246,7 +6252,8 @@ function renderQuestPanel() {
            +   `<div class="quest-title">${escHtml(q.name)}</div>`
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
-           + (complete ? `<button class="quest-restart" title="Ricomincia la quest da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
+           // il "Ricomincia" appare a missione completata — e in ANTEPRIMA anche a meta' strada (collaudo)
+           + ((complete || (document.body.classList.contains('preview-mode') && doneN > 0)) ? `<button class="quest-restart" title="Ricomincia la quest da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_questCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body">`;
@@ -8010,8 +8017,10 @@ function toggleUoLock(o) {
 function renderUoPlayList() {
   const body = document.getElementById('uo-list-body'); if (!body) return;
   body.innerHTML = '';
-  // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Forme/Empty/Audio stanno in OGGETTI.
-  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : (IS_STAFF || GUEST_EDIT || o.own)) && o.type !== 'shape' && o.type !== 'light' && o.type !== 'empty' && o.type !== 'audio');
+  // play: i TUOI oggetti; editor: quelli del progetto (caricati col ＋). Forme/Empty stanno in OGGETTI;
+  // l'audio in editor sta in OGGETTI, ma in play va in lista (dal ＋ e' l'unico modo di gestirlo).
+  const _hidden = EDIT_MODE ? ['shape', 'light', 'empty', 'audio'] : ['shape', 'light', 'empty'];
+  const mine = userObjects.filter(o => (EDIT_MODE ? !o.own : (IS_STAFF || GUEST_EDIT || o.own)) && !_hidden.includes(o.type));
   // il bottone lista appare solo quando c'è almeno un oggetto del ＋
   const btn = document.getElementById('uo-list-btn');
   if (btn) btn.style.display = mine.length ? 'flex' : 'none';
@@ -8162,6 +8171,7 @@ function uoSpawnPose() {
 // Flusso di creazione di un contenuto del ＋ (condiviso: menu ＋ del play e ＋ CONTENUTI dell'editor)
 function openAddContentFlow(t) {
   if (t === 'model') { openSkfModal(); }   // come Spatial: cerca su Sketchfab (o .glb dal PC)
+  else if (t === 'audio') { pickAudioFile(); }   // stesso flusso dell'editor (niente input fisso in pagina)
   else if (t === 'youtube') { _uoUrlEditTarget = null; document.getElementById('uo-yt-url').value = ''; document.getElementById('uo-yt-ok').textContent = 'Aggiungi'; document.getElementById('uo-yt-modal').classList.add('open'); }
   else if (t === 'wiki') { _uoUrlEditTarget = null; document.getElementById('uo-wiki-q').value = ''; document.getElementById('uo-wiki-ok').textContent = 'Aggiungi'; document.getElementById('uo-wiki-modal').classList.add('open'); }
   else if (t === 'portal') { openPortalCreateModal(); }
@@ -16181,7 +16191,9 @@ async function addAudioObject(file) {
   if (mb > 3 && !confirm(`"${file.name}" pesa ${mb.toFixed(1)} MB.\n\nGli audio devono pesare poco (consigliato sotto i 3 MB) per non rallentare il caricamento della scena.\n\nCaricarlo comunque?`)) return;
   showNotification('Carico l\'audio…');
   const src = await storeUserFile(file);
-  const o = await addUserObject({ type: 'audio', name: _uniqueUoName(file.name.replace(/\.[^.]+$/, '') || 'Audio'), src, extra: { range: 12 }, pos: _spawnPoint() }, { fresh: true, own: false });
+  // own come gli altri contenuti del ＋: in editor e per redazione/ospiti e' condiviso (false),
+  // per il visitatore semplice resta solo sul suo dispositivo (true)
+  const o = await addUserObject({ type: 'audio', name: _uniqueUoName(file.name.replace(/\.[^.]+$/, '') || 'Audio'), src, extra: { range: 12 }, pos: _spawnPoint() }, { fresh: true, own: _uoNewOwn() });
   if (o) { pushUoAddUndo(o, 'Audio'); showNotification('Audio aggiunto: in play suona in loop, più forte da vicino — avvio e loop si regolano dall\'Inspector'); }
 }
 // Nome univoco fra gli user-object (evita "Cubo" doppio)
@@ -16257,11 +16269,14 @@ function openContentMenu(anchorBtn) {
   };
   const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   addRow(SVG_FOLDER, 'Cartella', addContentFolder, null, '#e0b34d');
+  // parita' col ＋ del visitatore ("stesso nome, stesse funzioni"): anche Modello 3D e Wikipedia
+  addRow(svg('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>'), 'Modello 3D…', () => openAddContentFlow('model'), 'Sketchfab / GLB');
   addRow(svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'), 'Immagine…', () => openAddContentFlow('image'), 'JPG / PNG');
   addRow(svg('<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'), 'Infopoint…', () => openAddContentFlow('note'), 'testo');
   addRow(svg('<rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>'), 'Video YouTube…', () => openAddContentFlow('youtube'));
   addRow(svg('<polygon points="6 4 20 12 6 20 6 4"/>'), 'Video MP4…', () => openAddContentFlow('mp4'));
   addRow(svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>'), 'PDF…', () => openAddContentFlow('pdf'), 'sfogliabile');
+  addRow(svg('<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>'), 'Pagina Wikipedia…', () => openAddContentFlow('wiki'), 'finestra');
   addRow(svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>'), 'Portal…', () => openAddContentFlow('portal'), 'URL');
   addRow(svg('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/><path d="M12 3a17 17 0 0 1 0 18"/>'), 'Sfondo 360°…', () => openAddContentFlow('bg360'), 'equirett.');
   document.body.appendChild(menu);
