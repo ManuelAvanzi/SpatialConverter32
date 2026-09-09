@@ -1064,6 +1064,9 @@
     .iac-act-row .iac-act-del svg { width: 12px; height: 12px; display: block; }
     /* L'Inspector non deve MAI scorrere in orizzontale */
     #coord-editor { overflow-x: hidden; }
+    /* cintura: NESSUN contenitore interno dell'Inspector puo' scorrere di lato — una riga
+       piu' larga del pannello non deve mai spostare la colonna con la rotella */
+    #coord-editor .sec-body, #coord-editor .lp-section, #lighting-panel { overflow-x: hidden; }
     /* Componente Animazione (modelli con clip) */
     #coord-editor #anim-comp { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); }
     #coord-editor .anim-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
@@ -1910,11 +1913,14 @@
 
   <div class="lp-section">
     <div class="lp-section-title">Camera</div>
+    <!-- una riga per slider: i due gruppi in un'unica riga flex sbordavano di ~230px
+         e la rotella sopra il pannello scrollava DI LATO tutto l'Inspector -->
     <div class="lp-row">
       <label>Esposizione</label>
       <input type="range" id="lp-exposure" min="0" max="3" step="0.01" value="1.2" class="lp-slider">
       <span id="lp-exposure-val" class="lp-val">1.20</span>
-
+    </div>
+    <div class="lp-row">
       <label>Riflessi (IBL)</label>
       <input type="range" id="lp-env" min="0" max="4" step="0.05" value="0" class="lp-slider">
       <span id="lp-env-val" class="lp-val">off</span>
