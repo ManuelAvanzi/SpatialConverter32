@@ -21,3 +21,14 @@ docker compose ps
 echo "✅ Deploy completato. Health:"
 sleep 3
 docker inspect --format='{{.State.Health.Status}}' spatialconverter 2>/dev/null || echo "(healthcheck in avvio)"
+
+# ── Certificato HTTPS (aggiunto 11/09/26: il cert Let's Encrypt era scaduto perche'
+#    il rinnovo automatico non era mai stato attivato). Rinnova se in scadenza/scaduto,
+#    ricarica nginx e ABILITA il timer cosi' non ricapita. Tutto best-effort: il deploy
+#    dell'app non deve mai fallire per colpa del certificato.
+echo "▶ Certificato HTTPS: rinnovo se necessario..."
+sudo certbot renew --quiet || sudo certbot renew || true
+sudo systemctl reload nginx 2>/dev/null || sudo nginx -s reload 2>/dev/null || true
+sudo systemctl enable --now certbot.timer 2>/dev/null || true
+echo "▶ Scadenza certificato attuale:"
+(echo | openssl s_client -connect localhost:443 -servername portale.metareality.it 2>/dev/null | openssl x509 -noout -enddate) || true
