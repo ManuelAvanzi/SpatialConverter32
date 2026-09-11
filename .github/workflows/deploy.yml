@@ -17,4 +17,7 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             cd ~/SpatialConverter32
+            # pull PRIMA di eseguire: cosi' le correzioni a deploy.sh valgono da subito
+            # (e uno script rotto sul server non blocca mai il deploy successivo)
+            git pull --ff-only || true
             ./deploy.sh
