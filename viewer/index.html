@@ -12249,6 +12249,10 @@ async function loadCustomZip(file) {
         try { if (typeof saveUserObjects === 'function') saveUserObjects(); } catch (e) {}
         try { if (typeof applyCustomEdits === 'function') await applyCustomEdits(); } catch (e) {}
         try { if (typeof applyGridVisibility === 'function') { _gridShown = (_sj.settings || {}).grid === true; applyGridVisibility(); } } catch (e) {}
+        // Pavimento della scena vuota: rispetta settings.floor / floorRemoved del bundle. Prima venivano
+        // IGNORATI qui (solo applySceneConfig li leggeva) → il piano grigio 120×120 restava sopra il terreno
+        // del modello (col cielo realistico rende quasi nero: es. parcheggio Sole 365) e il Salva lo persisteva.
+        try { const _fs = _sj.settings || {}; if (_fs.floorRemoved && _sceneFloor) deleteFloor(); else if (_sceneFloor && _fs.floor === false) setFloorVisible(false); } catch (e) {}
         try { if (typeof scheduleExtras === 'function') scheduleExtras(); } catch (e) {}
       }
     } catch (e) { console.warn('scene.json (zip)', e); }
