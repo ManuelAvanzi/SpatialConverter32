@@ -32,3 +32,4 @@ sudo systemctl reload nginx 2>/dev/null || sudo nginx -s reload 2>/dev/null || t
 sudo systemctl enable --now certbot.timer 2>/dev/null || true
 echo "▶ Scadenza certificato attuale:"
 (echo | openssl s_client -connect localhost:443 -servername portale.metareality.it 2>/dev/null | openssl x509 -noout -enddate) || true
+# (file normalizzato LF l'11/09/2026 - non salvare con fine riga Windows)
