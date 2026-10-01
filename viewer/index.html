@@ -2847,6 +2847,16 @@ function createTeleportVisual(kind) {
     beam.position.y = 1.6;
     group.add(beam);
     group.userData.beam = beam;
+  } else {
+    // Destinazione: freccia di atterraggio (come quella dell'entrance) — dice in anticipo
+    // da che parte guarderai all'arrivo. Orientata in animateTeleports lungo pad→destinazione.
+    const arrowG = new THREE.Group();
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 16),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, blending: add, depthWrite: false }));
+    arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.06, -0.62);
+    arrowG.add(arrow);
+    group.add(arrowG);
+    group.userData.arrowG = arrowG;
   }
   group.userData.isTeleportPart = true;
   return group;
@@ -3783,6 +3793,17 @@ function checkTeleports() {
       if (fh.length) gy = fh[0].point.y;
     }
     teleportPlayerTo(t.x, gy, t.z);
+    // All'arrivo si guarda nel verso del viaggio pad→destinazione: è la direzione indicata
+    // dalla freccia sulla destinazione (certezza di "come si atterra", richiesta VR 30/09)
+    const _adx = t.x - p.x, _adz = t.z - p.z;
+    if (_adx * _adx + _adz * _adz > 0.25) {
+      const _ayaw = Math.atan2(-_adx, -_adz);
+      if (renderer.xr.isPresenting && playerRig) vrFaceYaw(_ayaw);
+      else {
+        cameraYaw = _ayaw; cameraPitch = 0;
+        camera.rotation.order = 'YXZ'; camera.rotation.y = cameraYaw; camera.rotation.x = 0;
+      }
+    }
     teleportCooldownUntil = performance.now() + 1200;
     // All'arrivo: il nome della destinazione (se impostato) conferma dove sei atterrato
     showNotification(tp.destLabel ? '🌀 ' + tp.destLabel : `🌀 Teleport ${tp.id}`);
@@ -3804,6 +3825,13 @@ function animateTeleports(t) {
       pos.setXYZ(0, a.x, a.y + 0.05, a.z);
       pos.setXYZ(1, b.x, b.y + 0.05, b.z);
       pos.needsUpdate = true;
+      // freccia della destinazione = direzione di sguardo all'arrivo (stessa di checkTeleports):
+      // si prosegue nel verso del viaggio pad→destinazione
+      const ag = tp.targetGroup.userData.arrowG;
+      if (ag) {
+        const dxh = b.x - a.x, dzh = b.z - a.z;
+        if (dxh * dxh + dzh * dzh > 0.25) ag.rotation.y = Math.atan2(-dxh, -dzh);
+      }
     }
   }
 }
@@ -4099,6 +4127,7 @@ function _setPlayStop(btn, active, bg, border) {
 }
 
 function applySpawn() {
+  const xr = renderer.xr.isPresenting && playerRig;   // in visore si muove il RIG, non la camera
   if (entrances.length) {
     const e = entrances[Math.floor(Math.random() * entrances.length)];
     const p = e.group.position;
@@ -4106,10 +4135,21 @@ function applySpawn() {
     const ang = Math.random() * Math.PI * 2;
     const rr = Math.sqrt(Math.random()) * Math.max(0, e.radius - 0.2);
     const x = p.x + Math.cos(ang) * rr, z = p.z + Math.sin(ang) * rr;
+    if (xr) {
+      teleportPlayerTo(x, p.y, z); vrFaceYaw(e.yaw);
+      vrFloorY = p.y; velocityY = 0; isOnGround = true; jumpCount = 0; _fallStartT = 0;
+      return;
+    }
     camera.position.set(x, p.y + PLAYER_HEIGHT, z);
     cameraYaw = e.yaw; cameraPitch = 0;
     camera.rotation.order = 'YXZ'; camera.rotation.y = cameraYaw; camera.rotation.x = 0;
     playerGroundY = p.y + PLAYER_HEIGHT; velocityY = 0; isOnGround = true; jumpCount = 0;
+    return;
+  }
+  if (xr) {   // respawn in visore senza entrance: centro scena sul pavimento vero
+    const c = defaultSceneSpawn();
+    teleportPlayerTo(c.x, c.y, c.z);
+    vrFloorY = c.y; velocityY = 0; isOnGround = true; jumpCount = 0; _fallStartT = 0;
     return;
   }
   if (loadSavedEntrance()) { applyEntrancePoint(); playerGroundY = PLAYER_HEIGHT; }
@@ -6155,6 +6195,7 @@ function _pickMarkerFromController(ctrl, entries) {
   const origin = new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld);
   const dir = ctrl.getWorldDirection(new THREE.Vector3()).negate();
   _qRay.set(origin, dir); _qRay.near = 0; _qRay.far = 40;
+  _qRay.camera = viewCam();   // serve per raycastare gli Sprite (marker quiz): senza, three lancia
   const hits = _qRay.intersectObjects(meshes, false);
   _qRay.far = Infinity;
   if (!hits.length) return null;
@@ -6162,14 +6203,43 @@ function _pickMarkerFromController(ctrl, entries) {
   return e ? e.item : null;
 }
 function pickInfopointFromController(ctrl) {
+  // Segnalazione Quest 30/09: "se il fascio lo colpisce, deve attivarsi". In visore il raggio
+  // apre la scheda anche FUORI dal raggio di prossimità (non si aspetta lo stato "lente"):
+  // basta che l'infopoint abbia contenuto da mostrare.
   return _pickMarkerFromController(ctrl, infopoints
-    .filter(ip => ip.group.userData.lensOn && ip.group.userData.hit)
+    .filter(ip => ip.group.userData.hit && (ip.group.userData.lensOn || ip.group.userData.card || ip.title || ip.text || ip.img))
     .map(ip => ({ hit: ip.group.userData.hit, item: ip })));
 }
 function pickAudiopointFromController(ctrl) {
+  // Idem: cliccabile col raggio anche da "idle" (la prossimità non è un prerequisito in VR);
+  // il toggle da fermo fa semplicemente partire l'audio.
   return _pickMarkerFromController(ctrl, audiopoints
-    .filter(ap => ap.group.userData.apMode !== 'idle' && ap.group.userData.hit)
+    .filter(ap => ap.group.userData.hit && ap.audio)
     .map(ap => ({ hit: ap.group.userData.hit, item: ap })));
+}
+// Icona ⊙ di un interactable puntata col raggio → interagisci (parità col clic desktop,
+// che su PC funziona da qualsiasi distanza finché l'icona è visibile). Gli Sprite si
+// raycastano solo con raycaster.camera impostata (fatto in _pickMarkerFromController
+// per i marker-mesh; qui serve lo stesso accorgimento).
+function pickInteractableFromController(ctrl) {
+  const sprites = interactables
+    .filter(ia => ia.on !== false && ia.group.visible && ia.group.userData.sprite && ia.group.userData.sprite.visible)
+    .map(ia => ia.group.userData.sprite);
+  if (!sprites.length) return null;
+  const origin = new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld);
+  const dir = ctrl.getWorldDirection(new THREE.Vector3()).negate();
+  _qRay.set(origin, dir); _qRay.near = 0; _qRay.far = 40;
+  _qRay.camera = viewCam();
+  const hits = _qRay.intersectObjects(sprites, false);
+  _qRay.far = Infinity;
+  if (!hits.length) return null;
+  return interactables.find(ia => ia.group.userData.sprite === hits[0].object) || null;
+}
+// Marker "?" di una domanda quiz puntato col raggio → apre quella domanda (pannello 3D in visore)
+function pickQuizPointFromController(ctrl) {
+  return _pickMarkerFromController(ctrl, quizPoints
+    .filter(p => p.group.visible && p.group.userData.marker)
+    .map(p => ({ hit: p.group.userData.marker, item: p })));
 }
 // Clic sull'icona ⊙ (sprite mano) di un interactable → ritorna l'interactable
 function pickInteractableSprite(clientX, clientY) {
@@ -7089,6 +7159,19 @@ const VR_SPEED = 3.0;            // m/s in VR
 const _upVec   = new THREE.Vector3(0, 1, 0);
 const _playerPos = new THREE.Vector3();
 const _vrA = new THREE.Vector3(), _vrB = new THREE.Vector3(), _vrHead = new THREE.Vector3();
+const _vrQTmp = new THREE.Quaternion(), _vrEulerTmp = new THREE.Euler();
+// Ruota il rig così che la TESTA guardi verso `yaw` (rotazione attorno alla testa,
+// non attorno all'origine del rig: sennò la stanza "scivola" sotto i piedi).
+function vrFaceYaw(yaw) {
+  if (!playerRig) return;
+  camera.getWorldPosition(_vrA);
+  const e = _vrEulerTmp.setFromQuaternion(camera.getWorldQuaternion(_vrQTmp), 'YXZ');
+  playerRig.rotation.y += (yaw - e.y);
+  playerRig.updateMatrixWorld(true);
+  camera.getWorldPosition(_vrB);
+  playerRig.position.x += _vrA.x - _vrB.x;
+  playerRig.position.z += _vrA.z - _vrB.z;
+}
 function playerWorld() { return camera.getWorldPosition(_playerPos); }
 // ── Zone a raggio (trigger, interagibile, infopoint, audiopoint, zone-azione) ──
 // Il raggio vale sul PIANO della zona: distanza orizzontale entro il raggio E piedi
@@ -11577,23 +11660,41 @@ function vrJumpAndGravity(dt) {
       break;
     }
   }
-  // pavimento sotto la testa
+  // Pavimento sotto la testa: raggio LUNGO. Con il vecchio far (altezza+3) scendere da una
+  // passerella lasciava SOSPESI a mezz'aria (il suolo 10 m più in basso non veniva visto e
+  // floorY restava quello di prima) — segnalazione Quest 30/09 "mi sposto nel vuoto e non cado".
   camera.getWorldPosition(_vrHead);
-  let floorY = vrFloorY;
+  let floorY = null;
   if (collidableMeshes.length > 0) {
-    colRaycaster.near = 0; colRaycaster.far = PLAYER_HEIGHT + 3.0;
+    colRaycaster.near = 0; colRaycaster.far = PLAYER_HEIGHT + 120;
     colRaycaster.set(_vrHead, _downVec);
     const fh = colRaycaster.intersectObjects(collidableMeshes, false);
     if (fh.length > 0) floorY = fh[0].point.y;
-  }
-  if (isOnGround) {
-    playerRig.position.y = floorY; vrFloorY = floorY;
   } else {
+    floorY = vrFloorY;   // progetti senza collider: suolo piatto, come prima
+  }
+  // il disco di un entrance è un'isola su cui si sta in piedi (parità col desktop)
+  const _eg = entranceGroundY(_vrHead.x, _vrHead.z);
+  if (_eg != null && (floorY === null || _eg > floorY)) floorY = _eg;
+
+  if (isOnGround) {
+    if (floorY !== null && Math.abs(playerRig.position.y - floorY) <= 0.9) {
+      // gradini e rampe: si resta incollati al suolo
+      playerRig.position.y = floorY; vrFloorY = floorY; _fallStartT = 0;
+    } else {
+      // bordo nel vuoto (o dislivello grande): si comincia a cadere davvero
+      isOnGround = false; velocityY = 0;
+    }
+  }
+  if (!isOnGround) {
     velocityY = Math.max(velocityY + GRAVITY * dt, -25);
     playerRig.position.y += velocityY * dt;
-    if (playerRig.position.y <= floorY) {
+    // caduto nel vuoto → respawn dopo 7s (stesso timer del desktop)
+    if (_fallStartT === 0) _fallStartT = performance.now();
+    if (performance.now() - _fallStartT > VOID_FALL_RESPAWN_MS) { _fallStartT = 0; applySpawn(); return; }
+    if (velocityY < 0 && floorY !== null && playerRig.position.y <= floorY) {
       playerRig.position.y = floorY; vrFloorY = floorY;
-      velocityY = 0; isOnGround = true; jumpCount = 0;
+      velocityY = 0; isOnGround = true; jumpCount = 0; _fallStartT = 0;
     }
   }
 }
@@ -11607,6 +11708,12 @@ function initVrTeleportVisuals() {
   _vrArcLine.frustumCulled = false; _vrArcLine.visible = false; scene.add(_vrArcLine);
   const rg = new THREE.RingGeometry(0.2, 0.34, 28); rg.rotateX(-Math.PI / 2);
   _vrReticle = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x4a9eff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+  // Freccina dentro il reticolo: l'arco NON cambia lo sguardo, quindi indica la direzione
+  // in cui guarderai all'atterraggio (= dove guardi ora) — richiesta VR 30/09
+  const _ra = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 12),
+    new THREE.MeshBasicMaterial({ color: 0x4a9eff, transparent: true, opacity: 0.95 }));
+  _ra.rotation.x = -Math.PI / 2; _ra.position.set(0, 0.02, -0.46);
+  _vrReticle.add(_ra);
   _vrReticle.visible = false; scene.add(_vrReticle);
 }
 function updateVrTeleportArc() {
@@ -11646,7 +11753,12 @@ function updateVrTeleportArc() {
   }
   _vrArcLine.geometry.attributes.position.needsUpdate = true;
   _vrArcLine.visible = true;
-  if (landing) { _vrReticle.position.copy(landing); _vrReticle.position.y += 0.02; _vrReticle.visible = true; _vrLandingPt = landing; }
+  if (landing) {
+    _vrReticle.position.copy(landing); _vrReticle.position.y += 0.02;
+    // la freccina del reticolo segue lo sguardo attuale (che resta invariato all'atterraggio)
+    _vrReticle.rotation.y = _vrEulerTmp.setFromQuaternion(camera.getWorldQuaternion(_vrQTmp), 'YXZ').y;
+    _vrReticle.visible = true; _vrLandingPt = landing;
+  }
   else { _vrReticle.visible = false; _vrLandingPt = null; }
 }
 function doVrTeleport() {
@@ -11737,6 +11849,7 @@ function teleportPlayerTo(x, groundY, z) {
     playerRig.position.x += x - _vrHead.x;
     playerRig.position.z += z - _vrHead.z;
     playerRig.position.y = groundY;
+    vrFloorY = groundY;
   } else {
     camera.position.set(x, groundY + PLAYER_HEIGHT, z);
   }
@@ -17526,6 +17639,17 @@ function onVRInteract(e) {
     // e se colpito fuori dai bottoni assorbe il click (non passa al mondo dietro)
     const ui = pickUiVrZone(ctrl);
     if (ui) { if (ui.zone) ui.zone.cb(); return; }
+    // Il raggio colpisce una ⚡ zona-trigger? → come entrarci (task + azioni) — primo, come su desktop
+    const qtr = pickQuestTriggerFromController(ctrl);
+    if (qtr) {
+      if (qtr.taskId) completeTask(qtr.questId, qtr.taskId);
+      if (Array.isArray(qtr.actions) && qtr.actions.length) execActions(qtr.actions);
+      return;
+    }
+    // Icona ⊙ di un interactable puntata col raggio → interagisci (prima mancava: in visore
+    // gli interactable si attivavano SOLO per prossimità — segnalazione Quest 30/09)
+    const iav = pickInteractableFromController(ctrl);
+    if (iav) { triggerSpatialIA(iav); return; }
     // Lente infopoint puntata col raggio → scheda 3D nel visore (ri-clic sul marker = chiudi)
     const ipl = pickInfopointFromController(ctrl);
     if (ipl) {
@@ -17533,19 +17657,15 @@ function onVRInteract(e) {
       else renderInfopointVrPanel(ipl);
       return;
     }
+    // Marker "?" di un quiz puntato col raggio → apre la domanda nel pannello 3D
+    const qzp = pickQuizPointFromController(ctrl);
+    if (qzp) { openQuizPoint(qzp); return; }
     // Altoparlante audiopoint puntato col raggio → avvia/ferma la narrazione
     const apm = pickAudiopointFromController(ctrl);
     if (apm) { toggleAudiopointAudio(apm); return; }
     // Oggetti utente: frecce PDF, controlli video MP4, bolle — puntabili col raggio
     const up = pickUserObjectFromController(ctrl);
     if (up && interactUserObject(up.o, up.hit, true)) return;
-    // Poi: il raggio colpisce una ⚡ zona-trigger? → come entrarci (task + azioni)
-    const qtr = pickQuestTriggerFromController(ctrl);
-    if (qtr) {
-      if (qtr.taskId) completeTask(qtr.questId, qtr.taskId);
-      if (Array.isArray(qtr.actions) && qtr.actions.length) execActions(qtr.actions);
-      return;
-    }
   }
   if (currentSpatialIA) { triggerSpatialIA(currentSpatialIA); return; }
   if (currentInteractable) triggerInteractable(currentInteractable);
