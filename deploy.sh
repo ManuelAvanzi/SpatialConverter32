@@ -7,6 +7,20 @@ cd "$(dirname "$0")"
 echo "▶ Pull ultime modifiche da git..."
 git pull --ff-only
 
+# ── Spazio su disco (aggiunto 05/10/26: deploy fallito con "No space left on device",
+#    disco saturato da immagini e build-cache accumulate dai deploy precedenti).
+#    Sopra l'85% di uso: pulizia aggressiva PRIMA del build — la cache si ricrea,
+#    un deploy rotto no. Il container in esecuzione non viene toccato.
+echo "▶ Spazio su disco:"
+df -h / | tail -1
+USO=$(df --output=pcent / | tail -1 | tr -dc '0-9')
+if [ "${USO:-0}" -ge 85 ]; then
+  echo "▶ Disco al ${USO}%: pulizia Docker (immagini inutilizzate + cache di build)..."
+  docker system prune -af || true
+  docker builder prune -af || true
+  df -h / | tail -1
+fi
+
 echo "▶ Rebuild + restart container..."
 
 docker compose up -d --build
