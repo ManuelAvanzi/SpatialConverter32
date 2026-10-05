@@ -445,6 +445,13 @@ interface Ctx {
   assets:   AssetResolver;       // su ASSET_BASE [ESISTE OGGI]
   time:     TimeInfo;            // mirror di dt/elapsed/frame (§4.4) [ESISTE OGGI]
   avatar:   AvatarInfo;          // sola lettura: getWorldPosition, isPresentingVR [ESISTE OGGI]
+  content:  ContentInfo;         // contenuti NATIVI del progetto, editabili dall'editor [ESISTE OGGI]
+                                 //   content.infopoints(): {id,title,text,img,pos:[x,y,z],radius}[]
+                                 //   (img già risolta; un img RELATIVO nello scene.json dello zip,
+                                 //    es. "cards/x.jpg", viene servito dagli asset custom del progetto).
+                                 //   Pattern consigliato: il bundle PRESENTA (menu, etichette, VR) e
+                                 //   la redazione EDITA i testi dall'editor — vedi porto-emergenze v2.
+                                 //   NB: possono arrivare DOPO l'avvio → rileggili con un poll in update().
   player:   PlayerCtl;           // teleport(pos,yaw?) a punti DICHIARATI dal progetto [ESISTE OGGI]
   input:    InputInfo;           // onButton filtrato (no eventi raw) [ESISTE OGGI]
   settings: Record<string,any>;  // valori dal manifest/editor [ESISTE OGGI]

@@ -11875,6 +11875,15 @@ function customAssetBase() {
   if (dev) return dev.endsWith('/') ? dev : dev + '/';                        // test locale: ?dev=../mr-sdk/projects/porto/
   return `/api/projects/${encodeURIComponent(PROJECT_SLUG)}/custom/`;          // produzione: stesso proxy same-origin di custom.html
 }
+// Immagini del bundle negli infopoint NATIVI: nei progetti custom un img RELATIVO
+// ("cards/x.jpg" nello scene.json dello zip) viene risolto sulla base degli asset
+// custom — così un bundle può consegnare infopoint fotografici editabili dall'editor.
+function resolveCustomIpImg(src) {
+  if (!src || typeof src !== 'string') return src || null;
+  if (/^(https?:|data:|blob:|idb:|\/)/i.test(src)) return src;
+  if (!isCustomProject()) return src;
+  return customAssetBase() + src.replace(/^\.\//, '');
+}
 
 // Costruisce il contratto `ctx` che createScene(ctx) si aspetta (vedi SDK).
 // `resolve(rel)` risolve un path relativo del bundle in URL caricabile (server/?dev o blob da zip).
@@ -11886,6 +11895,17 @@ function makeCustomCtx(resolve, base, manifest) {
     loader: { load: (url, onProg) => new Promise((res, rej) => _customGltfLoader.load(url, res, onProg, rej)) },  // gltf COMPLETO (.scene + .animations)
     assets: { base, url: resolve },
     time: _customTime,
+    // Contenuti NATIVI del progetto (editabili dall'editor standard): il bundle li legge e li
+    // presenta con la sua UI. È la via per avere bundle custom coi TESTI modificabili dalla
+    // redazione senza toccare il codice (es. porto-emergenze: aree → infopoint nativi).
+    content: {
+      infopoints: () => infopoints.map(ip => ({
+        id: ip.id, title: ip.title || '', text: ip.text || '',
+        img: resolveCustomIpImg(ip.img || null),
+        pos: [ip.group.position.x, ip.group.position.y, ip.group.position.z],
+        radius: ip.radius || 3,
+      })),
+    },
     avatar: {
       getWorldPosition: target => camera.getWorldPosition(target),
       get isPresentingVR() { return renderer.xr.isPresenting; },
@@ -12355,7 +12375,16 @@ async function loadCustomZip(file) {
         try { if (Array.isArray(_sj.quizzes) && _sj.quizzes.length) { applyQuizImport(_sj.quizzes, _sj.levelSpawns); if (typeof buildQuizPoints === 'function') buildQuizPoints(); } } catch (e) {}
         // infopoint nativi dal bundle (schede modificabili dall'editor)
         try {
-          for (const _d of (_sj.infopoints || [])) { const _ip = addInfopoint(_d.pos, _d.title, _d.text, _d.img || null, _d.radius, _d.id, false, _d); _ip._wp = !!_d.wp; }
+          // ri-upload dello zip: gli infopoint del bundle SOSTITUISCONO quelli con lo stesso id
+          // già nel progetto (senza questa pulizia si duplicavano a ogni caricamento)
+          if (_sj.infopoints && _sj.infopoints.length) {
+            const _ipIds = new Set(_sj.infopoints.map(d => String(d.id)));
+            for (const _old of infopoints.slice()) if (_ipIds.has(String(_old.id))) {
+              scene.remove(_old.group);
+              const _ix = infopoints.indexOf(_old); if (_ix !== -1) infopoints.splice(_ix, 1);
+            }
+          }
+          for (const _d of (_sj.infopoints || [])) { const _ip = addInfopoint(_d.pos, _d.title, _d.text, resolveCustomIpImg(_d.img || null), _d.radius, _d.id, false, _d); _ip._wp = !!_d.wp; }
           if (_sj.infopoints && _sj.infopoints.length && typeof saveInfopoints === 'function') saveInfopoints();
         } catch (e) {}
         for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
@@ -15569,7 +15598,7 @@ function applySceneConfig(cfg) {
     if (ia) { ia._wp = !!sd.wp; if (sd.enabled === false) ia.enabled = false; if (Array.isArray(sd.actions)) ia.actions = sd.actions; if (sd.uiName) ia.uiName = sd.uiName; ia.on = ia.enabled !== false; if (typeof applyIaRuntimeVisibility === 'function') applyIaRuntimeVisibility(ia); }
   }
   // 10-bis) infopoint (etichette descrittive): prima l'import li ignorava e al Salva andavano persi
-  for (const d of (cfg.infopoints || [])) { const ip = addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d); ip._wp = !!d.wp; }
+  for (const d of (cfg.infopoints || [])) { const ip = addInfopoint(d.pos, d.title, d.text, resolveCustomIpImg(d.img || null), d.radius, d.id, false, d); ip._wp = !!d.wp; }
   if (cfg.infopoints && cfg.infopoints.length && typeof saveInfopoints === 'function') saveInfopoints();
   // 11) settings (floor/grid esistono solo nella scena vuota)
   const s = cfg.settings || {};
