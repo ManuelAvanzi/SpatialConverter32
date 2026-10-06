@@ -14,7 +14,7 @@ git pull --ff-only
 echo "▶ Spazio su disco:"
 df -h / | tail -1
 USO=$(df --output=pcent / | tail -1 | tr -dc '0-9')
-if [ "${USO:-0}" -ge 85 ]; then
+if [ "${USO:-0}" -ge 75 ]; then
   echo "▶ Disco al ${USO}%: pulizia Docker (immagini inutilizzate + cache di build)..."
   docker system prune -af || true
   docker builder prune -af || true

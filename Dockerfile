@@ -4,13 +4,14 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+# --chown direttamente nelle COPY: il vecchio "RUN chown -R" dopo la COPY creava un
+# layer che DUPLICAVA l'intera app (node_modules compresi) — su un disco da 20 GB
+# era la causa dei deploy falliti per "No space left on device" (06/10/2026).
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && chown -R node:node /app/node_modules
 
+COPY --chown=node:node . .
 
-COPY . .
-
-RUN chown -R node:node /app
 USER node
 
 EXPOSE 3003
