@@ -6,6 +6,7 @@
 // condivisa: il file cresce di poco) e rimuove l'estensione.
 const { NodeIO } = require('@gltf-transform/core');
 const { ALL_EXTENSIONS } = require('@gltf-transform/extensions');
+const { dequantize } = require('@gltf-transform/functions');
 
 const _io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 
@@ -31,8 +32,14 @@ async function blenderFriendlyGlb(buf) {
     node.setExtension('EXT_mesh_gpu_instancing', null);
     espanse += count;
   }
-  if (!espanse) return null;   // niente istanze: meglio il file originale, byte per byte
-  for (const ext of doc.getRoot().listExtensionsUsed()) if (ext.extensionName === 'EXT_mesh_gpu_instancing') ext.dispose();
+  // KHR_mesh_quantization e' un'estensione OBBLIGATORIA del file (vertici compressi per il
+  // web): un importer che non la conosce rifiuta il GLB in blocco. Per il download si
+  // dequantizza: il file esce come glTF standard puro, senza estensioni richieste.
+  const eraQuantizzato = doc.getRoot().listExtensionsUsed().some(e => e.extensionName === 'KHR_mesh_quantization');
+  if (!espanse && !eraQuantizzato) return null;   // gia' pulito: meglio l'originale, byte per byte
+  if (eraQuantizzato) await doc.transform(dequantize());
+  for (const ext of doc.getRoot().listExtensionsUsed())
+    if (ext.extensionName === 'EXT_mesh_gpu_instancing' || ext.extensionName === 'KHR_mesh_quantization') ext.dispose();
   const out = await _io.writeBinary(doc);
   return { buf: Buffer.from(out), espanse };
 }
