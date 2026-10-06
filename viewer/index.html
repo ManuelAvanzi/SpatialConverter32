@@ -2191,6 +2191,16 @@
     <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio (oppure <b>sempre</b>, se attivi l'opzione); la <b>lente</b> la apre a schermo intero — a scheda aperta l'avatar resta fermo finché non la chiudi. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
   </div>
   <!-- Componente Audiopoint — punto audio: carica/registra, al passaggio o al clic, volume -->
+  <div id="label-comp" style="display:none">
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>Etichetta</div>
+    <button class="ce-prop" id="lbc-place" title="Clicca un punto della scena con collider: l'etichetta si sposta lì" style="width:100%;margin-bottom:7px;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px;height:13px"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Riposiziona (clic sulla scena)</button>
+    <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo</span></div>
+    <input type="text" id="lbc-title" maxlength="60" placeholder="Es. Area Intermodale" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
+    <div class="lp-row"><label>Colore</label><input type="color" id="lbc-color" value="#3aa0ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <div class="lp-row"><label>Altezza (m)</label><input type="number" id="lbc-height" min="0" step="0.5" value="6" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
+    <div class="lp-row"><label>Grandezza</label><input type="range" id="lbc-size" class="lp-slider" min="2" max="40" step="0.5" value="8" style="min-width:0" title="Larghezza della pillola in metri"><span id="lbc-size-val" style="font-size:.72rem;color:#9fb0c8;width:26px;text-align:right">8</span></div>
+    <div style="font-size:.7rem;color:#7d8aa0;line-height:1.35;margin-top:6px">Un titolo che fluttua nella scena, sempre rivolto al visitatore: utile per dare il nome a un'area o a una zona. Niente scheda: per i contenuti usa l'Infopoint.</div>
+  </div>
   <div id="audiopoint-comp" style="display:none">
     <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>Audiopoint</div>
     <button class="ce-prop" id="apc-place" title="Clicca un punto della scena con collider: l'audiopoint si sposta lì" style="width:100%;margin-bottom:7px;display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px;height:13px"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Riposiziona (clic sulla scena)</button>
@@ -3461,7 +3471,7 @@ function addTeleportRow(tp) {
 
 // Palette Spatial Features (draggabile)
 // Colore d'accento per feature (bordo del chip di drag, coerente con le icone dell'outliner)
-const SF_COLORS = { teleport: '#b48bff', interactable: '#ffb74d', trigger: '#ffe24a', infopoint: '#8ab8ff', audiopoint: '#7fd4a0', menu: '#7fd4a8', portal: '#4fc3f7', quiz: '#4a9eff' };
+const SF_COLORS = { teleport: '#b48bff', interactable: '#ffb74d', trigger: '#ffe24a', infopoint: '#8ab8ff', audiopoint: '#7fd4a0', label: '#ffd166', menu: '#7fd4a8', portal: '#4fc3f7', quiz: '#4a9eff' };
 // Immagine di drag personalizzata: chip icona+nome (il default del browser è uno screenshot ritagliato della card)
 function _setFeatureDragImage(e, card) {
   try {
@@ -3492,6 +3502,7 @@ function buildSpatialPalette() {
     + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
     + featureCardHTML('trigger',      '⚡', 'Trigger', 'Entra nella zona → fa accadere qualcosa')
     + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
+    + featureCardHTML('label',        '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd166" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>', 'Etichetta', 'Titolo flottante nella scena: colore, altezza e grandezza a scelta')
     + featureCardHTML('audiopoint',   '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>', 'Audiopoint', 'Audio da file o registrato: parte al passaggio o al clic')
     + featureCardHTML('portal',       '<svg viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>', 'Portal', 'Bolla col link: avvicinati e clicca → si apre la pagina')
     + featureCardHTML('quiz',         '<svg viewBox="0 0 24 24" fill="none" stroke="#4a9eff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>', 'Quiz conoscenze', 'Domande a risposta multipla, ognuna un marker nella scena')
@@ -3515,6 +3526,7 @@ function buildSpatialPalette() {
       else if (kind === 'entrance') addEntranceAtMe();
       else if (kind === 'trigger') addTriggerInFront();
       else if (kind === 'infopoint') addInfopointInFront();
+      else if (kind === 'label') addLabelInFront();
       else if (kind === 'audiopoint') addAudiopointInFront();
       else if (kind === 'quest') addQuestFromEditor();
       else if (kind === 'quiz') addQuizKnowledgeInFront();
@@ -4411,6 +4423,87 @@ function loadSavedInfopoints() {
   return base.map(d => (d.editable && ov[d.id])
     ? { ...d, ...ov[d.id], orig: { title: d.title || '', text: d.text || '', img: d.img || null } }
     : d);
+}
+// ─── ETICHETTE (textLabels): titolo flottante — pillola + astina, colore/altezza/grandezza ──
+const textLabels = [];
+let _tlSeq = 0, _selLabel = null;
+function nextLabelId() { return Math.max(_tlSeq, textLabels.reduce((a, l) => Math.max(a, l.id || 0), 0)) + 1; }
+function _tlRoundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function _tlTexture(title, colorHex) {
+  const W = 760, H = 140, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  _tlRoundRect(g, 8, 8, W - 16, H - 16, 32); g.fillStyle = 'rgba(14,19,27,0.88)'; g.fill();
+  g.lineWidth = 6; g.strokeStyle = colorHex; g.stroke();
+  g.beginPath(); g.arc(66, H / 2, 22, 0, Math.PI * 2); g.fillStyle = colorHex; g.fill();
+  g.fillStyle = '#f1f4f8'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  let fs = 52; g.font = `600 ${fs}px system-ui,"Segoe UI",Arial`;
+  const t = String(title || 'Etichetta');
+  while (g.measureText(t).width > W - 170 && fs > 24) { fs -= 2; g.font = `600 ${fs}px system-ui,"Segoe UI",Arial`; }
+  g.fillText(t, 108, H / 2 + 3);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+function _tlRefresh(lb) {
+  const tex = _tlTexture(lb.title, lb.color || '#3aa0ff');
+  const old = lb.sprite.material.map;
+  lb.sprite.material.map = tex; lb.sprite.material.needsUpdate = true;
+  if (old) { try { old.dispose(); } catch (e) {} }
+  lb.sprite.scale.set(lb.size, lb.size * 140 / 760, 1);
+  lb.sprite.position.y = lb.height;
+  lb.pole.scale.y = Math.max(0.01, lb.height);
+  lb.pole.position.y = lb.height / 2;
+  try { lb.pole.material.color.set(lb.color || '#3aa0ff'); } catch (e) {}
+}
+function addTextLabel(posArr, title, color, height, size, id, save) {
+  if (id == null) id = nextLabelId();
+  _tlSeq = Math.max(_tlSeq, id);
+  const group = new THREE.Group();
+  group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 8),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false }));
+  group.add(pole);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: true }));
+  sprite.renderOrder = 930;
+  group.add(sprite);
+  // dischetto alla base: solo in editor, per vedere e cliccare il punto a terra
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; disc.visible = !inPlay();
+  group.add(disc); group.userData.baseDisc = disc;
+  group.userData.gizmoName = `Etichetta ${id}`;
+  scene.add(group);
+  const lb = { id, group, sprite, pole,
+    title: (title || 'Etichetta').slice(0, 60), color: color || '#3aa0ff',
+    height: (height != null && isFinite(+height)) ? Math.max(0, +height) : 6,
+    size: (size != null && isFinite(+size)) ? Math.min(40, Math.max(2, +size)) : 8 };
+  _tlRefresh(lb);
+  textLabels.push(lb);
+  if (save) { if (typeof markDirty === 'function') markDirty(); }
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+  return lb;
+}
+function removeTextLabel(lb) {
+  if (gizmoTarget === lb.group) { transformControls.detach(); gizmoTarget = null; hideCoordEditor(); }
+  scene.remove(lb.group);
+  const i = textLabels.indexOf(lb); if (i !== -1) textLabels.splice(i, 1);
+  try { lb.sprite.material.map && lb.sprite.material.map.dispose(); } catch (e) {}
+  if (typeof markDirty === 'function') markDirty();
+  if (typeof scheduleExtras === 'function') scheduleExtras();
+}
+function addLabelInFront() {
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  const p = camera.position.clone().addScaledVector(fwd, 5);
+  const lb = addTextLabel([p.x, Math.max(0, camera.position.y - PLAYER_HEIGHT), p.z], 'Etichetta', '#3aa0ff', 6, 8, null, true);
+  switchMenuTab('models');
+  selectGeneric(lb.group, lb.group.userData.gizmoName);
+  return lb;
+}
+function syncLabelUI(lb) {
+  const t = document.getElementById('lbc-title'); if (t && document.activeElement !== t) t.value = lb.title;
+  const c = document.getElementById('lbc-color'); if (c) c.value = lb.color || '#3aa0ff';
+  const h = document.getElementById('lbc-height'); if (h && document.activeElement !== h) h.value = lb.height;
+  const s = document.getElementById('lbc-size'); if (s) s.value = lb.size;
+  const sv = document.getElementById('lbc-size-val'); if (sv) sv.textContent = lb.size;
 }
 let _selInfopoint = null;
 function syncInfopointUI(ip) {
@@ -12392,6 +12485,11 @@ async function loadCustomZip(file) {
             }
           }
           for (const _d of (_sj.infopoints || [])) { const _ip = addInfopoint(_d.pos, _d.title, _d.text, resolveCustomIpImg(_d.img || null), _d.radius, _d.id, false, _d); _ip._wp = !!_d.wp; }
+          if (_sj.textLabels && _sj.textLabels.length) {
+            const _tlIds = new Set(_sj.textLabels.map(d => String(d.id)));
+            for (const _old of textLabels.slice()) if (_tlIds.has(String(_old.id))) removeTextLabel(_old);
+            for (const _d of _sj.textLabels) if (Array.isArray(_d.pos)) addTextLabel(_d.pos, _d.title, _d.color, _d.height, _d.size, _d.id, false);
+          }
           if (_sj.infopoints && _sj.infopoints.length && typeof saveInfopoints === 'function') saveInfopoints();
         } catch (e) {}
         for (const _d of (_sj.userObjects || [])) { try { await addUserObject(_d, { own: false, fresh: false }); } catch (e) {} }   // oggetti dal scene.json (non da localStorage del progetto precedente)
@@ -13150,6 +13248,7 @@ function spatialPickEntries() {
   for (const ia of interactables) entries.push({ group: ia.group,       row: ia.row });
   for (const tr of questTriggers)  entries.push({ group: tr.group,       row: tr.row });
   for (const ap of audiopoints)   entries.push({ group: ap.group,       row: null });
+  for (const lb of textLabels)    entries.push({ group: lb.group,       row: null });
   for (const tp of teleports) {
     entries.push({ group: tp.padGroup,    row: tp.row });
     entries.push({ group: tp.targetGroup, row: tp.row });
@@ -13471,6 +13570,13 @@ function refreshInspectorProps() {
     _selInfopoint = gizmoTarget ? (infopoints.find(i => i.group === gizmoTarget) || null) : null;
     ipComp.style.display = _selInfopoint ? 'block' : 'none';
     if (_selInfopoint) syncInfopointUI(_selInfopoint);
+  }
+  // Pannello "Etichetta": visibile quando è selezionata un'etichetta
+  const lbComp = document.getElementById('label-comp');
+  if (lbComp) {
+    _selLabel = gizmoTarget ? (textLabels.find(l => l.group === gizmoTarget) || null) : null;
+    lbComp.style.display = _selLabel ? 'block' : 'none';
+    if (_selLabel) syncLabelUI(_selLabel);
   }
   // Pannello "Quiz": visibile quando è selezionato un quiz-point
   const qzComp = document.getElementById('quiz-comp');
@@ -14819,6 +14925,28 @@ function setupCoordEditor() {
     });
     ipcAccent.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
   }
+  const lbcTitle = document.getElementById('lbc-title');
+  if (lbcTitle) {
+    lbcTitle.addEventListener('input', () => { if (!_selLabel) return; _selLabel.title = lbcTitle.value.slice(0, 60); _tlRefresh(_selLabel); });
+    lbcTitle.addEventListener('change', () => { if (_selLabel) { if (typeof markDirty === 'function') markDirty(); if (typeof scheduleExtras === 'function') scheduleExtras(); } });
+  }
+  const lbcColor = document.getElementById('lbc-color');
+  if (lbcColor) {
+    lbcColor.addEventListener('input', () => { if (!_selLabel) return; _selLabel.color = lbcColor.value; _tlRefresh(_selLabel); });
+    lbcColor.addEventListener('change', () => { if (_selLabel && typeof markDirty === 'function') markDirty(); });
+  }
+  const lbcHeight = document.getElementById('lbc-height');
+  if (lbcHeight) {
+    lbcHeight.addEventListener('input', () => { if (!_selLabel) return; const v = parseFloat(lbcHeight.value); if (isFinite(v)) { _selLabel.height = Math.max(0, v); _tlRefresh(_selLabel); } });
+    lbcHeight.addEventListener('change', () => { if (_selLabel && typeof markDirty === 'function') markDirty(); });
+  }
+  const lbcSize = document.getElementById('lbc-size');
+  if (lbcSize) {
+    lbcSize.addEventListener('input', () => { if (!_selLabel) return; _selLabel.size = +lbcSize.value; const sv = document.getElementById('lbc-size-val'); if (sv) sv.textContent = lbcSize.value; _tlRefresh(_selLabel); });
+    lbcSize.addEventListener('change', () => { if (_selLabel && typeof markDirty === 'function') markDirty(); });
+  }
+  const lbcPlace = document.getElementById('lbc-place');
+  if (lbcPlace) lbcPlace.addEventListener('click', () => { if (_selLabel) enterPointPlaceMode({ group: _selLabel.group, label: 'Etichetta · ' + _selLabel.title, save: () => { if (typeof markDirty === 'function') markDirty(); } }); });
   const ipcFs = document.getElementById('ipc-fs');
   if (ipcFs) {
     ipcFs.addEventListener('input', () => {
@@ -15530,6 +15658,7 @@ function buildSceneConfigObject() {
     quizzes:       (syncQuizPointPositions(), uiQuizzes),
     levelSpawns:   levelSpawns,
     infopoints:    loadSavedInfopoints(),   // schede informative (marker + titolo/testo/foto)
+    textLabels:    textLabels.map(lb => ({ id: lb.id, pos: [lb.group.position.x, lb.group.position.y, lb.group.position.z], title: lb.title, color: lb.color, height: lb.height, size: lb.size })),   // etichette flottanti
     audiopoints:   loadSavedAudiopoints(),  // punti audio (al passaggio o al clic, volume/loop)
     sceneMenu:     sceneMenuData(),         // menu di scena (pulsanti inquadratura/teletrasporto)
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
@@ -15615,6 +15744,11 @@ function applySceneConfig(cfg) {
   }
   // 10-bis) infopoint (etichette descrittive): prima l'import li ignorava e al Salva andavano persi
   for (const d of (cfg.infopoints || [])) { const ip = addInfopoint(d.pos, d.title, d.text, resolveCustomIpImg(d.img || null), d.radius, d.id, false, d); ip._wp = !!d.wp; }
+  if (cfg.textLabels && cfg.textLabels.length) {
+    const _tlIds = new Set(cfg.textLabels.map(d => String(d.id)));
+    for (const _old of textLabels.slice()) if (_tlIds.has(String(_old.id))) removeTextLabel(_old);
+    for (const d of cfg.textLabels) if (Array.isArray(d.pos)) addTextLabel(d.pos, d.title, d.color, d.height, d.size, d.id, false);
+  }
   if (cfg.infopoints && cfg.infopoints.length && typeof saveInfopoints === 'function') saveInfopoints();
   // 11) settings (floor/grid esistono solo nella scena vuota)
   const s = cfg.settings || {};
@@ -17234,6 +17368,7 @@ function rebuildModelsList() {
     for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; sfEntries.push({ key: 'sf:ia:' + ia.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } }) }); }
     for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
     for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); sfEntries.push({ key: 'sf:ip:' + ip.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } }) }); }
+  for (const lb of textLabels) { const nm = 'Etichetta · ' + (lb.title || lb.id); sfEntries.push({ key: 'sf:tl:' + lb.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#ffd166', obj: lb.group, onSelect: () => selectGeneric(lb.group, nm), onDelete: () => removeTextLabel(lb) }) }); }
     for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
     emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
   }
@@ -18128,7 +18263,8 @@ function animate(timestamp, frame) {
   checkActionZones();     // zone-azione (es. siediti alla poltrona → compare il menù)
   checkInfopoints();      // schede informative: si accendono avvicinandosi al marker
   checkAudiopoints();     // punti audio: partono al passaggio o si armano per il clic
-  if (!inPlay()) refreshSelectionRings();   // anelli raggio solo sull'oggetto selezionato (non in anteprima)
+  if (!inPlay()) refreshSelectionRings();
+  for (const lb of textLabels) { const d = lb.group.userData.baseDisc; if (d && d.visible !== !inPlay()) d.visible = !inPlay(); }   // anelli raggio solo sull'oggetto selezionato (non in anteprima)
   if (_questVrPanel) _questVrPanel.visible = renderer.xr.isPresenting && quests.some(q => q.tasks.length);
 
 
