@@ -2186,6 +2186,7 @@
     <div class="lp-row"><label>Grandezza testo</label><input type="range" id="ipc-fs" class="lp-slider" min="18" max="60" step="1" value="29" style="min-width:0" title="Dimensione del testo della scheda"><span id="ipc-fs-val" style="font-size:.72rem;color:#9fb0c8;width:22px;text-align:right">29</span></div>
     <div class="lp-row"><label>Colore testo</label><input type="color" id="ipc-fg" value="#f2f7ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <div class="lp-row"><label>Colore sfondo</label><input type="color" id="ipc-bg" value="#0c101a" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
+    <div class="lp-row"><label title="Tinta del marcatore nella scena (anello del raggio in editor). I progetti custom la usano per pallini, etichette e menu delle aree.">Colore marcatore</label><input type="color" id="ipc-accent" value="#3aa0ff" style="flex:0 0 44px;height:26px;padding:0;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:none;cursor:pointer"></div>
     <label class="lp-row" style="cursor:pointer;margin-top:2px"><span style="flex:1">Modificabile dai visitatori</span><input type="checkbox" id="ipc-editable"></label>
     <div class="sf-hint" style="margin-top:6px">In play la scheda compare quando il visitatore entra nel raggio (oppure <b>sempre</b>, se attivi l'opzione); la <b>lente</b> la apre a schermo intero — a scheda aperta l'avatar resta fermo finché non la chiudi. Se "modificabile", il visitatore può riscrivere testo e immagine (solo sul proprio dispositivo: l'originale resta per gli altri).</div>
   </div>
@@ -4351,7 +4352,9 @@ function addInfopoint(posArr, title, text, img, radius, id, save, extra) {
   scene.add(group);
   const ip = { id, group, title: title || '', text: (text || '').slice(0, IP_TEXT_MAX), img: img || null, radius,
     fg: (extra && extra.fg) || null, bg: (extra && extra.bg) || null, fs: (extra && +extra.fs) || null,
+    accent: (extra && extra.accent) || null,
     editable: !!(extra && extra.editable), alwaysOpen: !!(extra && extra.alwaysOpen), still: !!(extra && extra.still), uiName: (extra && extra.uiName) || '', orig: (extra && extra.orig) || null };
+  if (ip.accent && group.userData.ring) { try { group.userData.ring.material.color.set(ip.accent); } catch (e) {} }
   infopoints.push(ip);
   buildInfopointCard(ip);
   if (save) saveInfopoints();
@@ -4382,6 +4385,7 @@ function saveInfopoints() {
     ...(ip.img ? { img: ip.img } : {}),
     ...(ip.fg ? { fg: ip.fg } : {}),
     ...(ip.bg ? { bg: ip.bg } : {}),
+    ...(ip.accent ? { accent: ip.accent } : {}),
     ...(ip.fs && +ip.fs !== 29 ? { fs: +ip.fs } : {}),
     ...(ip.editable ? { editable: true } : {}),
     ...(ip.alwaysOpen ? { alwaysOpen: true } : {}),
@@ -4419,6 +4423,7 @@ function syncInfopointUI(ip) {
   const cl = document.getElementById('ipc-img-clear'); if (cl) cl.style.display = ip.img ? '' : 'none';
   const fg = document.getElementById('ipc-fg'); if (fg) fg.value = ip.fg || '#f2f7ff';
   const bg = document.getElementById('ipc-bg'); if (bg) bg.value = ip.bg || '#0c101a';
+  const ac = document.getElementById('ipc-accent'); if (ac) ac.value = ip.accent || '#3aa0ff';
   const fs = document.getElementById('ipc-fs'); if (fs) fs.value = +ip.fs || 29;
   const fv = document.getElementById('ipc-fs-val'); if (fv) fv.textContent = +ip.fs || 29;
   const ed = document.getElementById('ipc-editable'); if (ed) ed.checked = !!ip.editable;
@@ -11904,7 +11909,8 @@ function makeCustomCtx(resolve, base, manifest) {
         img: resolveCustomIpImg(ip.img || null),
         pos: [ip.group.position.x, ip.group.position.y, ip.group.position.z],
         radius: ip.radius || 3,
-        fg: ip.fg || null, bg: ip.bg || null,   // colori della scheda: i bundle possono tingerci etichette/menu
+        fg: ip.fg || null, bg: ip.bg || null,   // colori della scheda
+        accent: ip.accent || null,              // Colore marcatore: la tinta per pallini/etichette/menu dei bundle
       })),
     },
     avatar: {
@@ -14803,6 +14809,15 @@ function setupCoordEditor() {
   if (ipcBg) {
     ipcBg.addEventListener('input', () => { if (!_selInfopoint) return; _selInfopoint.bg = ipcBg.value; scheduleInfopointCard(_selInfopoint); });
     ipcBg.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
+  }
+  const ipcAccent = document.getElementById('ipc-accent');
+  if (ipcAccent) {
+    ipcAccent.addEventListener('input', () => {
+      if (!_selInfopoint) return;
+      _selInfopoint.accent = ipcAccent.value;
+      const r = _selInfopoint.group.userData.ring; if (r) { try { r.material.color.set(ipcAccent.value); } catch (e) {} }
+    });
+    ipcAccent.addEventListener('change', () => { if (_selInfopoint) { saveInfopoints(); markDirty(); } });
   }
   const ipcFs = document.getElementById('ipc-fs');
   if (ipcFs) {
