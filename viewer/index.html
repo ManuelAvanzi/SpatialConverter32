@@ -12366,7 +12366,7 @@ async function loadCustomZip(file) {
             updateTeleportLabel(_tp);
           } catch (e) {}
         }
-        try { const _zep = (_sj.entrances || [])[0]; if (_zep && Array.isArray(_zep.pos)) addEntrance(_zep.pos, _zep.yaw, _zep.radius, _zep.id, false); } catch (e) {}   // un solo entrance
+        try { const _zep = (_sj.entrances || [])[0]; if (_zep && Array.isArray(_zep.pos)) { if (entrances.length) clearAllEntrances(); addEntrance(_zep.pos, _zep.yaw, _zep.radius, _zep.id, false); } } catch (e) {}   // un solo entrance: il ri-upload SOSTITUISCE
         // allinea il localStorage per-progetto (in EDIT_MODE ha precedenza): senza, un salvataggio
         // dopo l'upload persisterebbe l'eventuale lista stantia invece dei pad appena arrivati
         try { saveTeleports(); saveEntrances(); } catch (e) {}
