@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
 const archiver = require('archiver');
+const { blenderFriendlyGlb } = require('./glbtools');
 const { makeToken, checkPassword, isAuthed, requireAuth, COOKIE } = require('./auth');
 const store = require('./store');
 
@@ -227,8 +228,17 @@ app.get('/api/projects/:slug/download', requireAuth, async (req, res) => {
     const keys = (await store.listAssetFiles(`${prefix}/`)).filter(k => !k.endsWith('/'));
     for (const key of keys) {
       const rel = key.slice(prefix.length + 1);     // es. environment.glb, gltfModels/x.glb
-      const buf = await store.getAssetBuffer(key);
-      if (buf) zip.append(buf, { name: 'models/' + rel });
+      let buf = await store.getAssetBuffer(key);
+      if (!buf) continue;
+      // GLB con istanze GPU (ottimizzazione per il viewer): per il download si ESPANDONO,
+      // sennò Blender & co. mostrano il modello spoglio con soli segnaposto vuoti
+      if (/\.glb$/i.test(rel)) {
+        try {
+          const conv = await blenderFriendlyGlb(buf);
+          if (conv) { buf = conv.buf; console.log(`download ${slug}: ${rel} — ${conv.espanse} istanze espanse`); }
+        } catch (e) { console.warn(`download ${slug}: ${rel} non convertibile (${e.message}) — incluso com'è`); }
+      }
+      zip.append(buf, { name: 'models/' + rel });
     }
 
     // File statici del 32 (manifest, scene.json, Audio, copertina)
@@ -251,6 +261,8 @@ function README(slug, name) {
     `${name} — esperienza SpatialConverter (bundle locale)`,
     ``,
     `Contenuto: index.html (engine) + scene-config.json + models/ (+ Audio/copertina per il 32).`,
+    `I modelli .glb sono pronti per Blender e gli altri software 3D: le istanze ottimizzate`,
+    `per il web (container, alberi ripetuti...) sono gia' espanse in oggetti veri.`,
     ``,
     `COME APRIRLO:`,
     `Serve un piccolo server web statico (aprire index.html da doppio click NON basta).`,
