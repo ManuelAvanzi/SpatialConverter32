@@ -11904,6 +11904,7 @@ function makeCustomCtx(resolve, base, manifest) {
         img: resolveCustomIpImg(ip.img || null),
         pos: [ip.group.position.x, ip.group.position.y, ip.group.position.z],
         radius: ip.radius || 3,
+        fg: ip.fg || null, bg: ip.bg || null,   // colori della scheda: i bundle possono tingerci etichette/menu
       })),
     },
     avatar: {
