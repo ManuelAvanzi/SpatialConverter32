@@ -14208,6 +14208,8 @@ function duplicableRefOf(g, uoHint) {
     if (ip) return { kind: 'infopoint', ip, name: ip.title || ('Infopoint ' + ip.id) };
     const ap = audiopoints.find(a => a.group === n);
     if (ap) return { kind: 'audiopoint', ap, name: ap.title || ('Audiopoint ' + ap.id) };
+    const tl = textLabels.find(l => l.group === n);
+    if (tl) return { kind: 'textlabel', lb: tl, name: 'Etichetta · ' + (tl.title || tl.id) };
   }
   return null;
 }
@@ -14323,6 +14325,17 @@ function duplicateRef(ref) {
     _undoRemove(() => removeAudiopoint(copy));
     selectExclusive(() => selectGeneric(copy.group, 'Audiopoint ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
+  }
+  if (ref.kind === 'textlabel') {
+    const l = ref.lb; if (!textLabels.includes(l)) return false;
+    const p = _wpos(l.group);
+    const copy = addTextLabel([p.x + 1, p.y, p.z],
+      copyNumberName(l.title || 'Etichetta', nm => textLabels.some(x => x.title === nm)),
+      l.color, l.height, l.size, null, true);
+    _sfInheritFolder('tl', l.id, copy.id, copy.group);
+    _undoRemove(() => removeTextLabel(copy));
+    selectExclusive(() => selectGeneric(copy.group, 'Etichetta · ' + copy.title));
+    showNotification('⧉ ' + ref.name + ' duplicata'); return true;
   }
   return false;
 }
@@ -15658,7 +15671,7 @@ function buildSceneConfigObject() {
     quizzes:       (syncQuizPointPositions(), uiQuizzes),
     levelSpawns:   levelSpawns,
     infopoints:    loadSavedInfopoints(),   // schede informative (marker + titolo/testo/foto)
-    textLabels:    textLabels.map(lb => ({ id: lb.id, pos: [lb.group.position.x, lb.group.position.y, lb.group.position.z], title: lb.title, color: lb.color, height: lb.height, size: lb.size })),   // etichette flottanti
+    textLabels:    textLabels.map(lb => ({ id: lb.id, pos: _swp(lb.group), title: lb.title, color: lb.color, height: lb.height, size: lb.size })),   // etichette flottanti (posa world: vale anche in cartella)
     audiopoints:   loadSavedAudiopoints(),  // punti audio (al passaggio o al clic, volume/loop)
     sceneMenu:     sceneMenuData(),         // menu di scena (pulsanti inquadratura/teletrasporto)
     colliders:     [...colliderRoots].filter(r => !(r.userData && r.userData.editId)).map(r => r.userData.gizmoName).filter(Boolean),
@@ -17130,6 +17143,7 @@ function _resolveHierKey(key) {
     if (kind === 'tr') { const t = questTriggers.find(x => String(x.id) === id); return t ? t.group : null; }
     if (kind === 'ip') { const i = infopoints.find(x => String(x.id) === id); return i ? i.group : null; }
     if (kind === 'ap') { const a = audiopoints.find(x => String(x.id) === id); return a ? a.group : null; }
+    if (kind === 'tl') { const l = textLabels.find(x => String(x.id) === id); return l ? l.group : null; }
     return null;
   }
   return null;
@@ -17144,6 +17158,7 @@ function _persistAfterReparent(childKey, obj) {
     else if (kind === 'tr') saveQuestTriggers();
     else if (kind === 'ip') saveInfopoints();
     else if (kind === 'ap') saveAudiopoints();
+    else if (kind === 'tl') { if (typeof markDirty === 'function') markDirty(); }
     return;
   }
   saveUserObjects();
@@ -17157,6 +17172,7 @@ function _hierKeyOf(obj) {
   const tr = questTriggers.find(t => t.group === obj); if (tr) return 'sf:tr:' + tr.id;
   const ip = infopoints.find(i => i.group === obj); if (ip) return 'sf:ip:' + ip.id;
   const ap = audiopoints.find(a => a.group === obj); if (ap) return 'sf:ap:' + ap.id;
+  const tl = textLabels.find(l => l.group === obj); if (tl) return 'sf:tl:' + tl.id;
   return null;
 }
 // Se la riga trascinata fa parte della multi-selezione, il drag vale per TUTTE le chiavi selezionate.
@@ -17368,7 +17384,7 @@ function rebuildModelsList() {
     for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; sfEntries.push({ key: 'sf:ia:' + ia.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } }) }); }
     for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
     for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); sfEntries.push({ key: 'sf:ip:' + ip.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } }) }); }
-  for (const lb of textLabels) { const nm = 'Etichetta · ' + (lb.title || lb.id); sfEntries.push({ key: 'sf:tl:' + lb.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#ffd166', obj: lb.group, onSelect: () => selectGeneric(lb.group, nm), onDelete: () => removeTextLabel(lb) }) }); }
+  for (const lb of textLabels) { const nm = 'Etichetta · ' + (lb.title || lb.id); sfEntries.push({ key: 'sf:tl:' + lb.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#ffd166', obj: lb.group, onSelect: () => selectGeneric(lb.group, nm), onDelete: () => removeTextLabel(lb), onRename: nv => { lb.title = String(nv || '').replace(/^Etichetta · /, '').slice(0, 60) || lb.title; _tlRefresh(lb); lb.group.userData.gizmoName = 'Etichetta · ' + lb.title; if (typeof markDirty === 'function') markDirty(); scheduleExtras(); } }) }); }
     for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
     emitOutlinerTree(sfEntries, SCENE_CONFIG.parenting || {}, after);
   }
