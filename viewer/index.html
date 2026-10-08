@@ -1407,7 +1407,7 @@
   <div id="ask-q" style="font-size:.86rem;color:#cdd8e6;line-height:1.5;white-space:pre-line;margin-bottom:10px"></div>
   <label>La tua risposta <span id="ask-count" style="float:right;color:#8ea0b8">0/1000</span></label>
   <textarea id="ask-text" rows="5" maxlength="1000" placeholder="Scrivi qui la tua risposta"></textarea>
-  <div class="uo-actions"><button class="pri" id="ask-ok">Salva risposta</button><button id="ask-cancel">Annulla</button></div>
+  <div class="uo-actions"><button class="pri" id="ask-ok">Salva risposta</button><button id="ask-clear" style="display:none" title="Cancella la risposta salvata: la scheda torna blu">Svuota risposta</button><button id="ask-cancel">Annulla</button></div>
   <div style="font-size:.7rem;color:#7f8ea3;margin-top:10px;line-height:1.45">La risposta resta sul tuo dispositivo e compare nel report di fine prova.</div>
 </div></div>
 
@@ -4660,6 +4660,7 @@ function openAskModal(o) {
   const ta = document.getElementById('ask-text');
   ta.value = askAnswer(o);
   document.getElementById('ask-count').textContent = ta.value.length + '/1000';
+  const _ac = document.getElementById('ask-clear'); if (_ac) _ac.style.display = askDone(o) ? '' : 'none';   // "Svuota" solo se c'e' una risposta salvata
   m.classList.add('open');
   setTimeout(() => ta.focus(), 40);
   // l'avatar si ferma, come per la scheda a schermo intero
@@ -5087,8 +5088,9 @@ function renderQuizChecklist() {
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
            // "Permetti di rifare la prova": a quiz completato il reset dev'essere A PORTATA DI MANO
            // qui nel pannello, non solo sepolto nel report di fine prova (segnalazione 31/08).
-           // In ANTEPRIMA (autore che collauda) il reset c'e' SEMPRE appena c'e' qualcosa da azzerare.
-           + (((complete && sq && sq.retry) || (document.body.classList.contains('preview-mode') && doneN > 0)) ? `<button class="quest-restart" title="Rifai la prova da capo (cancella le risposte date)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
+           // Per la redazione (editor, anteprima o play da LOGGATI: IS_STAFF) il reset c'e' SEMPRE
+           // appena c'e' qualcosa da azzerare: cosi' si ripulisce il quiz prima di una demo (richiesta 08/10).
+           + (((complete && sq && sq.retry) || ((IS_STAFF || document.body.classList.contains('preview-mode')) && doneN > 0)) ? `<button class="quest-restart" title="Rifai la prova da capo (cancella le risposte date, comprese quelle aperte)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_quizCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body"><div class="quest-tasks">`;
@@ -6441,8 +6443,9 @@ function renderQuestPanel() {
            +   `<div class="quest-title">${escHtml(q.name)}</div>`
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
-           // il "Ricomincia" appare a missione completata — e in ANTEPRIMA anche a meta' strada (collaudo)
-           + ((complete || (document.body.classList.contains('preview-mode') && doneN > 0)) ? `<button class="quest-restart" title="Ricomincia la quest da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
+           // il "Ricomincia" appare a missione completata — e per la redazione (anteprima o play
+           // da loggati: IS_STAFF) anche a meta' strada: collaudo e pulizia prima di una demo
+           + ((complete || ((IS_STAFF || document.body.classList.contains('preview-mode')) && doneN > 0)) ? `<button class="quest-restart" title="Ricomincia la quest da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_questCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body">`;
@@ -8260,6 +8263,7 @@ async function initUserObjects() {
   if (EDIT_MODE) IS_STAFF = true;
   else { try { IS_STAFF = (await (await fetch('/api/me', { cache: 'no-store' })).json()).authed === true; } catch {} }
   GUEST_EDIT = !EDIT_MODE && !IS_STAFF && !!(CURRENT_PROJECT && CURRENT_PROJECT.guestEdit);
+  if (IS_STAFF && !EDIT_MODE) { try { renderQuizChecklist(); renderQuestPanel(); } catch {} }   // il Ricomincia di redazione compare anche se /api/me risponde dopo il primo render dei pannelli
   let published = null, _fromServer = 0;
   if (EDIT_MODE) { try { published = JSON.parse(localStorage.getItem(UO_KEY)); } catch {} }
   // copia-lavoro locale vuota → usa quella pubblicata sul server (evita di mascherarla)
@@ -11236,6 +11240,7 @@ async function init() {
   document.getElementById('pdf-ov-dl').addEventListener('click', () => { if (_pdfOvO) downloadUoPdf(_pdfOvO); });
   document.getElementById('ask-cancel').addEventListener('click', closeAskModal);
   document.getElementById('ask-ok').addEventListener('click', saveAskAnswer);
+  document.getElementById('ask-clear').addEventListener('click', () => { const ta = document.getElementById('ask-text'); if (ta) ta.value = ''; saveAskAnswer(); });   // svuotare = salvare testo vuoto (stesso percorso, scheda torna blu)
   {
     const ta = document.getElementById('ask-text');
     ta.addEventListener('input', () => { document.getElementById('ask-count').textContent = ta.value.length + '/1000'; });
