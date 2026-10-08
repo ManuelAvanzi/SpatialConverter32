@@ -12570,7 +12570,7 @@ async function loadScene() {
         }
       }
     } catch (e) { console.warn('far/fog (custom)', e); }
-    initUserObjects().then(scheduleExtras).catch(e => console.warn('initUserObjects (custom)', e));   // oggetti utente + outliner
+    initUserObjects().then(() => { applyParenting(); scheduleExtras(); }).catch(e => console.warn('initUserObjects (custom)', e));   // oggetti utente + outliner + gerarchia (le cartelle valgono anche qui)
     // Spatial features SALVATE (teleport/infopoint/entrance/interagibili): prima il ramo custom usciva
     // senza ricrearle → sopravvivevano nei dati (sceneConfig) ma sparivano dalla scena a ogni riapertura.
     // Stessi loop del ramo standard (sotto); niente entrance di default: lo spawn resta del bundle.
@@ -12584,6 +12584,7 @@ async function loadScene() {
       }
       for (const d of loadSavedInfopoints()) { const ip = addInfopoint(d.pos, d.title, d.text, d.img || null, d.radius, d.id, false, d); ip._wp = !!d.wp; }
       for (const d of loadSavedAudiopoints()) { const ap = addAudiopoint(d.pos, d, d.id, false); ap._wp = !!d.wp; }
+      for (const d of (SCENE_CONFIG.textLabels || [])) if (Array.isArray(d.pos)) addTextLabel(d.pos, d.title, d.color, d.height, d.size, d.id, false);   // etichette flottanti (il load le saltava: v. ramo standard)
       { const _eps = loadSavedEntrances(); if (_eps[0] && Array.isArray(_eps[0].pos)) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
       for (const sd of loadSavedInteractables()) {
         const ia = addInteractable(sd.pos, sd.text, sd.radius, sd.anim, sd.showRing !== false, sd.id, false, sd.uid, sd.taskLink, sd.vis);
@@ -12666,6 +12667,10 @@ async function loadScene() {
 
   // Ricrea gli audiopoint salvati (marker altoparlante + audio al passaggio/al clic)
   for (const d of loadSavedAudiopoints()) { const ap = addAudiopoint(d.pos, d, d.id, false); ap._wp = !!d.wp; }
+
+  // Ricrea le etichette salvate (pillola flottante). Il load le IGNORAVA: a ogni riapertura
+  // sparivano dalla scena e il Salva successivo (textLabels: []) le cancellava pure dal server.
+  for (const d of (SCENE_CONFIG.textLabels || [])) if (Array.isArray(d.pos)) addTextLabel(d.pos, d.title, d.color, d.height, d.size, d.id, false);
 
   // Ricrea gli entrance point salvati
   { const _eps = loadSavedEntrances(); if (_eps[0]) { const e = _eps[0]; addEntrance(e.pos, e.yaw, e.radius, e.id, false); } }   // un solo entrance
@@ -17254,6 +17259,7 @@ function _sfWorldSaved(ck) {
   if (kind === 'tr') return by(questTriggers);
   if (kind === 'ip') return by(infopoints);
   if (kind === 'ap') return by(audiopoints);
+  if (kind === 'tl') return textLabels.some(l => String(l.id) === id);   // le etichette salvano sempre la posa nel mondo
   return false;
 }
 // Prima di eliminare un genitore: i figli tornano alla radice (mantenendo la posa nel mondo).

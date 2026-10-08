@@ -231,7 +231,14 @@ async function saveProject(slug, patch) {
   if (patch.tags != null) p.tags = Array.isArray(patch.tags) ? patch.tags : p.tags;
   if (patch.description != null) p.description = patch.description;
   if (patch.cover != null) p.cover = patch.cover;
-  if (patch.sceneConfig != null) p.sceneConfig = patch.sceneConfig;
+  if (patch.sceneConfig != null) {
+    // Un client con l'HTML VECCHIO in cache serializza la scena senza i campi delle feature
+    // nate dopo: sovrascrivendo cancellerebbe dati che non ha mai conosciuto. Chiave assente
+    // nel body = client che la ignora → si preserva; presente (anche []) = scelta esplicita.
+    const prev = p.sceneConfig || {};
+    for (const k of ['textLabels']) if (!(k in patch.sceneConfig) && Array.isArray(prev[k]) && prev[k].length) patch.sceneConfig[k] = prev[k];
+    p.sceneConfig = patch.sceneConfig;
+  }
   if (patch.guestEdit != null) p.guestEdit = !!patch.guestEdit;   // ospiti col link possono modificare gli oggetti del +
   p.updatedAt = new Date().toISOString();
   return putProject(p);
