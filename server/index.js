@@ -398,7 +398,8 @@ const CUSTOM_CT = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json'
   '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.bin': 'application/octet-stream', '.ktx2': 'image/ktx2', '.hdr': 'application/octet-stream',
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',     // audio ambient nei bundle (es. cantiere 32)
-  '.mp4': 'video/mp4', '.webm': 'video/webm' };                       // video in scena (es. schermo DPI sicurezza-costruzioni)
+  '.mp4': 'video/mp4', '.webm': 'video/webm',                         // video in scena (es. schermo DPI sicurezza-costruzioni)
+  '.pdf': 'application/pdf' };                                        // PDF sfogliabili dei contenuti + consegnati nel bundle (es. enginelab)
 app.post('/api/projects/:slug/custom-file', requireAuth, upload.single('file'), async (req, res) => {
   try {
     const slug = req.params.slug;
