@@ -137,10 +137,6 @@
       color: #9cffc0; border-radius: 6px; padding: 8px; cursor: pointer; font-size: .78rem;
       font-weight: 600; margin-bottom: 12px; transition: background .15s; }
     .export-cfg-btn:hover { background: rgba(74,255,138,.32); }
-    .import-unity-btn { width: 100%; background: rgba(180,120,255,.18); border: 1px solid rgba(180,120,255,.45);
-      color: #d7c4ff; border-radius: 6px; padding: 8px; cursor: pointer; font-size: .78rem;
-      font-weight: 600; margin-bottom: 8px; transition: background .15s; }
-    .import-unity-btn:hover { background: rgba(180,120,255,.32); }
     /* Sezioni a scomparsa (tab Spatial + tab Scena) */
     #tab-spatial .sec, #tab-light .sec { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.07); padding-top: 8px; }
     #tab-spatial .sec:first-of-type, #tab-light .sec:first-of-type { border-top: none; padding-top: 0; }
@@ -1276,7 +1272,7 @@
     .menu-tab svg { width:18px; height:18px; }
     .menu-tab:hover { background:rgba(255,255,255,.14); }
     /* Pulsanti "in lavorazione": visibili ma non cliccabili */
-    .export-cfg-btn:disabled, .import-unity-btn:disabled { opacity:.4; cursor:not-allowed; pointer-events:none; filter:grayscale(.4); }
+    .export-cfg-btn:disabled { opacity:.4; cursor:not-allowed; pointer-events:none; filter:grayscale(.4); }
     .menu-tab.active { background:rgba(74,158,255,.25); border-color:rgba(74,158,255,.5); color:#cfe6ff; }
     .menu-tab-content { display:none; }
     .menu-tab-content.active { display:block; }
@@ -1713,16 +1709,16 @@
         <div id="custom-project-controls"></div>
       </div>
     </div>
-    <!-- Import/export tecnici: stavano in cima al tab Interazioni, dove confondevano la
-         redazione. Servono SOLO a chi porta scene da Unity col kit (Tools ▸ Esporta per
-         MetaReality): qui in fondo, chiusi di default, restano per quel flusso. -->
-    <div class="set-group collapsed" id="lg-unity">
-      <div class="set-group-head" id="lg-unity-head">Scambio con Unity<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
+    <!-- Scambio della SCENA via file: esporta/importa lo scene-config.json (kit
+         self-service, copia del layout tra progetti). L'import da Unity e' stato
+         RITIRATO (ottobre 2026): quel flusso non si usa piu'. -->
+    <div class="set-group collapsed" id="lg-scenefile">
+      <div class="set-group-head" id="lg-scenefile-head">Scambio scena (file)<svg class="set-group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>
       <div class="set-group-body">
-        <button id="btn-import-unity-all" class="export-cfg-btn" title="Il file esportato da Unity (Tools ▸ Esporta per MetaReality): modelli e funzioni in un colpo solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Importa da Unity</button>
-        <input id="import-unity-all-input" type="file" accept=".zip,application/zip,.json,application/json" style="display:none">
-        <div class="sf-hint">Per i kit preparati con l'export Unity di MetaReality: modelli e funzioni in un colpo solo. Se non lavori coi kit Unity, non ti serve.</div>
         <button id="btn-export-config" class="export-cfg-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Esporta scene-config.json</button>
+        <button id="btn-import-scene" class="export-cfg-btn" title="Applica un file scene-config.json esportato da MetaReality (kit o altro progetto)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Importa scena (scene-config.json)</button>
+        <input id="import-scene-input" type="file" accept=".json,application/json" style="display:none">
+        <div class="sf-hint">Il file scene-config.json descrive la scena (layout, interazioni, impostazioni): esportalo da qui e importalo in un altro progetto o da un kit.</div>
       </div>
     </div>
   </div>
@@ -1733,7 +1729,7 @@
     <div id="scene-extras"></div>
   </div>
   <div id="tab-spatial" class="menu-tab-content">
-    <!-- (Esporta scene-config / Importa da Unity spostati nelle Impostazioni ▸ "Scambio con Unity":
+    <!-- (Esporta/Importa scena spostati nelle Impostazioni ▸ "Scambio scena (file)":
          qui confondevano — questo tab e' la palette delle interazioni, non un'area tecnica) -->
     <div class="sec" data-sec="palette">
       <h3 class="sec-head">Interazioni <span class="sec-arrow">▾</span></h3>
@@ -1744,8 +1740,7 @@
     </div>
     <!-- (Sezioni "Oggetti" ed "Entrance Points" RIMOSSE dalla colonna Tools:
          gli oggetti si gestiscono dalla gerarchia principale, l'entrance point
-         è un oggetto fisso della gerarchia. Niente doppioni.
-         I vecchi TRE pulsanti di import sono diventati UNO: "Importa da Unity".) -->
+         è un oggetto fisso della gerarchia. Niente doppioni.) -->
   </div>
 </div>
 
@@ -5950,106 +5945,6 @@ function loadSavedInteractables() {
   return SCENE_CONFIG.interactables || [];
 }
 
-// ─── Importa interactable esportati da Unity (file JSON) ─────────────────────
-// Formato atteso: { interactables: [{ uid, name?, pos:[x,y,z], text, radius, anim? }] }
-// Merge per `uid`: se esiste già lo aggiorna (mantenendo l'anim assegnata a mano),
-// altrimenti lo crea. Prova ad auto-assegnare l'anim per nome se vuota.
-function findAnimByName(hint) {
-  if (!hint) return '';
-  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
-  const h = norm(hint);
-  let best = '';
-  for (const ch of gltfCharacters) {
-    const n = norm(ch.name);
-    if (n === h) return ch.name;                          // match esatto
-    if (!best && (n.includes(h) || h.includes(n))) best = ch.name;  // match parziale
-  }
-  return best;
-}
-function importInteractablesFromUnity(list) {
-  if (!Array.isArray(list) || !list.length) return null;
-  let added = 0, updated = 0, skipped = 0;
-  for (const it of list) {
-    if (!it || !Array.isArray(it.pos)) { skipped++; continue; }
-    const uid  = it.uid || it.name || null;
-    const text = it.text || '';
-    const radius = it.radius || 3;
-    // anim: alias esplicito → auto-match per nome → vuota (assegni a mano nel menu)
-    const animHint = it.anim || it.name || it.uid || text;
-    const existing = uid && interactables.find(x => x.uid === uid);
-    if (existing) {
-      existing.group.position.set(it.pos[0], it.pos[1] || 0, it.pos[2]);
-      existing.text = text; existing.radius = radius;
-      existing.group.userData.ring.scale.setScalar(radius);
-      if (!existing.anim) existing.anim = it.anim || findAnimByName(animHint);
-      if (it.taskLink) existing.taskLink = it.taskLink;
-      if (it.visibilityRadius) existing.vis = it.visibilityRadius;
-      updated++;
-    } else {
-      const anim = it.anim || findAnimByName(animHint);
-      addInteractable(it.pos, text, radius, anim, it.showRing !== false, null, false, uid, it.taskLink, it.visibilityRadius);
-      added++;
-    }
-  }
-  rebuildInteractableList();
-  saveInteractables();
-  return { added, updated, skipped };
-}
-// Applica i link interactable→task. Match per uid esatto, oppure per ultimo
-// segmento del path (nome del GameObject), così è robusto a path diversi.
-function applyTaskLinks(links) {
-  if (!Array.isArray(links) || !links.length) return 0;
-  const leaf = s => String(s || '').split('/').pop();
-  let n = 0;
-  for (const l of links) {
-    const ia = interactables.find(x => x.uid === l.uid)
-            || interactables.find(x => x.uid && leaf(x.uid) === leaf(l.uid));
-    if (ia) { ia.taskLink = { questId: l.questId, taskId: l.taskId, type: l.type || 4 }; n++; }
-  }
-  if (n) saveInteractables();
-  return n;
-}
-// Importa le zone-trigger della quest (camminandoci dentro si completa la task).
-// Le posizioni sono già in coordinate Three. Default radius comodo da camminata.
-function applyTaskTriggers(list) {
-  if (!Array.isArray(list) || !list.length) return 0;
-  clearQuestTriggers();
-  for (const tr of list) {
-    if (!Array.isArray(tr.pos)) continue;
-    addQuestTrigger([tr.pos[0], tr.pos[1] || 0, tr.pos[2]], tr.questId, tr.taskId, tr.radius || QUEST_TRIGGER_R, null, false, tr.name);
-  }
-  saveQuestTriggers();
-  return questTriggers.length;
-}
-// Orchestratore: il file può contenere interactables e/o quests e/o links/triggers
-function importFromUnity(payload) {
-  const ia = importInteractablesFromUnity(Array.isArray(payload) ? payload : payload.interactables);
-  const nQ = importQuestsFromUnity(payload.quests);
-  const nL = applyTaskLinks(payload.links) + applyTaskTriggers(payload.taskTriggers);
-  const nS = applyActionStates(payload.interactableStates);
-  const nZ2 = applyActionTriggers(payload.actionTriggers);
-  const nQz = applyQuizImport(payload.quizzes, payload.levelSpawns);
-  if (nS || nZ2 || nQz) deriveLevels();
-  renderQuestEditorList();
-  const parts = [];
-  if (ia) { parts.push(`interactable: ${ia.added} nuovi, ${ia.updated} agg.`); expandSection('interactable'); }
-  if (nQ) { parts.push(`${nQ} quest`); expandSection('quest'); }
-  if (nL) { parts.push(`${nL} zone task`); expandSection('trigger'); }
-  if (nS) { parts.push(`stati/azioni su ${nS}`); expandSection('interactable'); }
-  if (nQz) parts.push(`${nQz} quiz`);
-  if (nZ2) parts.push(`${nZ2} zone-azione`);
-  showNotification(parts.length ? `🎮 Import Unity — ${parts.join(' · ')}` : '⚠️ Niente da importare nel file');
-}
-// Ricostruisce le righe del pannello dagli oggetti correnti (dopo un import)
-function rebuildInteractableList() {
-  const list = document.getElementById('interactable-list');
-  if (list) list.innerHTML = '';
-  for (const ia of interactables) { ia.row = null; addInteractableRow(ia); }
-  if (_selIA && typeof syncIaUI === 'function') syncIaUI(_selIA);   // aggiorna l'Inspector dopo import
-  scheduleExtras();   // le feature importate compaiono nella gerarchia
-}
-// (l'import di JSON e ZIP passa dal pulsante unico "Importa da Unity" nella colonna Tools)
-
 // ─── Quest (Spatial Quest): stato, persistenza, runtime, UI ─────────────────
 function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function makeQuestObj(def) {
@@ -6394,20 +6289,6 @@ function checkQuestTriggers() {
     else if (!inside) tr.entered = false;
   }
 }
-function importQuestsFromUnity(list) {
-  if (!Array.isArray(list) || !list.length) return 0;
-  for (const def of list) {
-    const obj = makeQuestObj(def);
-    const i = quests.findIndex(q => q.id === obj.id);
-    if (i !== -1) { obj.started = quests[i].started; obj.done = quests[i].done; quests[i] = obj; }  // preserva progresso
-    else quests.push(obj);
-  }
-  saveQuestDefs();
-  renderQuestPanel();
-  renderQuestVrPanel();
-  renderQuestEditorList();
-  return list.length;
-}
 function questById(id) { return quests.find(q => q.id === id); }
 function startQuest(q) { if (q && !q.started) { q.started = true; renderQuestPanel(); } }
 function completeTask(questId, taskId) {
@@ -6560,7 +6441,7 @@ function renderQuestEditorList() {
   const list = document.getElementById('quest-list');
   if (list) {
     list.innerHTML = '';
-    if (!quests.length) list.innerHTML = `<div class="sf-hint">Nessuna quest. Creane una dalla palette (🧭 Quest) o importa da Unity.</div>`;
+    if (!quests.length) list.innerHTML = `<div class="sf-hint">Nessuna quest. Creane una dalla palette (🧭 Quest).</div>`;
     else for (const q of quests) list.appendChild(buildQuestCard(q));
   }
   if (typeof renderQuestComp === 'function') renderQuestComp();   // sincronizza la card nell'Inspector
@@ -6880,22 +6761,6 @@ function execActions(actions) {
   }
 }
 function execInteractableActions(ia) { execActions(ia.actions); }
-// Import degli stati/azioni (file unity-actions.json): merge per uid
-function applyActionStates(list) {
-  if (!Array.isArray(list) || !list.length) return 0;
-  let n = 0;
-  for (const st of list) {
-    const ia = findIaByUid(st.uid) || (st.name ? findIaByUid(st.name) : null);
-    if (!ia) continue;
-    ia.enabled = st.active !== false;
-    ia.actions = Array.isArray(st.actions) ? st.actions : null;
-    ia.on = ia.enabled;
-    applyIaRuntimeVisibility(ia);
-    n++;
-  }
-  if (n) { saveInteractables(); rebuildInteractableList(); }
-  return n;
-}
 // Zone-azione: persistenza + import + prossimità
 function actionZoneDefArray() {
   return actionZones.map(z => ({ uid: z.uid, name: z.name, pos: z.pos, radius: z.radius, active: z.active !== false, actions: z.actions }));
@@ -6909,16 +6774,6 @@ function loadActionZones() {
   actionZones.length = 0;
   for (const d of loadActionZoneDefs())
     actionZones.push({ uid: d.uid, name: d.name || '', pos: d.pos, radius: d.radius || 2.2, active: d.active !== false, on: d.active !== false, actions: d.actions || [], entered: false });
-}
-function applyActionTriggers(list) {
-  if (!Array.isArray(list) || !list.length) return 0;
-  actionZones.length = 0;
-  for (const tr of list) {
-    if (!Array.isArray(tr.pos)) continue;
-    actionZones.push({ uid: tr.uid, name: tr.name || '', pos: tr.pos, radius: tr.radius || 2.2, active: tr.active !== false, on: tr.active !== false, actions: tr.actions || [], entered: false });
-  }
-  saveActionZones();
-  return actionZones.length;
 }
 function checkActionZones() {
   if (!inPlay() || !actionZones.length) return;
@@ -11287,25 +11142,23 @@ async function init() {
   const _exportBtn = document.getElementById('btn-export-config');
   _exportBtn.addEventListener('click', exportSceneConfig);
 
-  // Importa interactable da Unity (file JSON)
-  // "Importa da Unity" — UN SOLO pulsante: .zip del kit (GLB + JSON in un colpo)
-  // oppure un singolo .json, riconosciuto dal contenuto (scene-config o export Unity)
-  const _impAllBtn = document.getElementById('btn-import-unity-all');
-  const _impAllInput = document.getElementById('import-unity-all-input');
-  if (_impAllBtn && _impAllInput) {
-    _impAllBtn.addEventListener('click', () => _impAllInput.click());
-    _impAllInput.addEventListener('change', e => {
+  // "Importa scena": applica uno scene-config.json esportato (kit self-service,
+  // copia del layout tra progetti). L'import da Unity e' stato ritirato (10/2026).
+  const _impScBtn = document.getElementById('btn-import-scene');
+  const _impScInput = document.getElementById('import-scene-input');
+  if (_impScBtn && _impScInput) {
+    _impScBtn.addEventListener('click', () => _impScInput.click());
+    _impScInput.addEventListener('change', e => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
       if (!f) return;
-      if (/\.zip$/i.test(f.name)) { importProjectZip(f); return; }
       const reader = new FileReader();
       reader.onload = () => {
         try {
           const o = JSON.parse(reader.result);
-          if (o && o.positions) { applySceneConfig(o); }        // scene-config → layout
-          else importFromUnity(o);                              // export Unity → feature
-        } catch (err) { console.error(err); showNotification('❌ File non riconosciuto: serve lo zip del kit o un JSON di Unity'); }
+          if (o && o.positions) applySceneConfig(o);
+          else showNotification('❌ Questo non è uno scene-config.json di MetaReality');
+        } catch (err) { console.error(err); showNotification('❌ File non leggibile: serve uno scene-config.json esportato da MetaReality'); }
       };
       reader.readAsText(f);
     });
@@ -11531,7 +11384,7 @@ async function init() {
   {
     const head = document.getElementById('lg-custom-head'), grp = document.getElementById('lg-custom');
     if (head && grp) head.addEventListener('click', () => grp.classList.toggle('collapsed'));
-    { const h2 = document.getElementById('lg-unity-head'), g2 = document.getElementById('lg-unity');
+    { const h2 = document.getElementById('lg-scenefile-head'), g2 = document.getElementById('lg-scenefile');
       if (h2 && g2) h2.addEventListener('click', () => g2.classList.toggle('collapsed')); }
     const cBtn = document.getElementById('set-custom-btn'), cInput = document.getElementById('set-custom-input');
     if (cBtn && cInput) {
@@ -15892,81 +15745,6 @@ function uploadModelBlob(name, blob, onProgress) {
     xhr.send(fd);
   });
 }
-// Carica un intero progetto da un .zip in un colpo: scompatta i GLB (ovunque nello zip), li
-// carica sul progetto riusando l'upload + li monta in scena, poi applica la scene-config (posizioni,
-// duplicati, collider, ambiente, spawn) e salva. Compatibile sia con lo zip di /download
-// (index.html + scene-config.json + models/gltfModels/*.glb) sia con un bundle gltfModels/+config.
-async function importProjectZip(file) {
-  if (!PROJECT_SLUG || !EDIT_MODE) { showNotification('Apri un progetto in modalità editor per importare'); return; }
-  if (typeof JSZip === 'undefined') { showNotification('❌ JSZip non disponibile (controlla la connessione)'); return; }
-  let zip;
-  try { zip = await JSZip.loadAsync(file); } catch { showNotification('❌ ZIP non valido'); return; }
-  // raccogli i GLB (ovunque) e la scene-config (per nome, o il primo .json con "positions")
-  const glbs = []; const jsons = []; let cfgEntry = null;
-  zip.forEach((path, entry) => {
-    if (entry.dir) return;
-    const base = path.split('/').pop() || '';
-    if (/\.(glb|gltf)$/i.test(base)) glbs.push({ entry, name: base });
-    else if (/\.json$/i.test(base) && !/models\.json$/i.test(base)) { jsons.push(entry); if (/scene-config/i.test(base)) cfgEntry = cfgEntry || entry; }
-  });
-  if (!cfgEntry) for (const j of jsons) { try { const o = JSON.parse(await j.async('string')); if (o && o.positions) { cfgEntry = j; break; } } catch {} }
-  // JSON degli exporter Unity (kit MetaReality): interactable, quest, azioni, quiz —
-  // riconosciuti dal contenuto. Uno zip può anche contenerne SOLO questi (re-export).
-  const unityJsons = [];
-  for (const j of jsons) {
-    if (j === cfgEntry) continue;
-    try {
-      const o = JSON.parse(await j.async('string'));
-      if (o && (o.interactables || o.quests || o.taskTriggers || o.interactableStates || o.actionTriggers || o.quizzes)) unityJsons.push(o);
-    } catch {}
-  }
-  if (!glbs.length && !cfgEntry && !unityJsons.length) { showNotification('❌ Nello ZIP non c\'è nulla da importare (né .glb né JSON di Unity)'); return; }
-  const pezzi = [
-    glbs.length ? `${glbs.length} modelli` : '',
-    cfgEntry ? 'layout scena' : '',
-    unityJsons.length ? 'funzioni Spatial' : '',
-  ].filter(Boolean).join(' + ');
-  if (!confirm(`Importo ${pezzi} nel progetto «${PROJECT_SLUG}»?`)) return;
-
-  showUploadOverlay(glbs.length ? `Importo progetto · 0/${glbs.length} modelli` : 'Importo…');
-  const errori = [];
-  for (let i = 0; i < glbs.length; i++) {
-    const g = glbs[i];
-    setUploadLabel(`Carico ${g.name} · ${i + 1}/${glbs.length}`);
-    try {
-      const blob = await g.entry.async('blob');
-      const saved = await uploadModelBlob(g.name, blob, frac => setUploadProgress((i + frac) / glbs.length));
-      await loadOneProjectModel(saved).catch(() => {});   // monta in scena (il file resta comunque sul server)
-    } catch (err) { console.error('[import]', g.name, err); errori.push(g.name); }
-    setUploadProgress((i + 1) / glbs.length);
-  }
-  if (cfgEntry) {
-    setUploadLabel('Applico il layout della scena…');
-    try { applySceneConfig(JSON.parse(await cfgEntry.async('string'))); }
-    catch (e) { console.error('[import] scene-config', e); showNotification('⚠ Layout non applicato (scene-config non valida)'); }
-  }
-  // Le funzioni Spatial DOPO i modelli, così trovano la scena montata
-  for (const o of unityJsons) {
-    setUploadLabel('Importo le interazioni della scena…');
-    try { importFromUnity(o); } catch (e) { console.error('[import] JSON Unity', e); }
-  }
-  setUploadLabel('Salvo il progetto…');
-  await saveSceneToServer();
-  const ok = glbs.length - errori.length;
-  if (glbs.length && ok === 0 && !cfgEntry && !unityJsons.length) {
-    hideUploadOverlay(); showNotification('❌ Nessun modello caricato' + (errori.length ? ': ' + errori.join(', ') : '')); return;
-  }
-  // il reload rimonta tutto in modo affidabile (come riaprendo il progetto):
-  // evita il caso "non compare nulla finché non esci e rientri".
-  const esito = [
-    glbs.length ? `${ok}/${glbs.length} modelli` : '',
-    cfgEntry ? 'layout' : '',
-    unityJsons.length ? 'funzioni Spatial' : '',
-  ].filter(Boolean).join(' + ');
-  setUploadLabel(`Importati ${esito} — ricarico la scena…`);
-  setTimeout(() => location.reload(), 900);
-}
-
 // Carica UN modello del progetto appena uploadato, senza ricaricare la pagina
 async function loadOneProjectModel(file) {
   const url = `${ASSET_BASE}/gltfModels/${file}`;
