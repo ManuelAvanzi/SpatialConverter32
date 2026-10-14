@@ -7135,9 +7135,15 @@ function toggleThirdPerson() {
     if (avatar.root) avatar.root.rotation.y = _tpYaw;
   }
   if (avatar.root) avatar.root.visible = thirdPerson;
-  // etichetta fissa "Terza persona": resta accesa (.active) finché la modalità è attiva
+  // Il bottone dice DOVE TI PORTA il prossimo clic (segnalazione 14/10): in prima persona
+  // recita "Terza persona", in terza "Prima persona"; resta acceso (.active) finché sei in terza.
+  // Unico punto che cambia thirdPerson → la scritta è coerente da ogni percorso (V, vista aerea, default).
   const b = document.getElementById('btn-camera');
-  if (b) b.classList.toggle('active', thirdPerson);
+  if (b) {
+    b.classList.toggle('active', thirdPerson);
+    const sp = b.querySelector('span'); if (sp) sp.textContent = thirdPerson ? 'Prima persona' : 'Terza persona';
+    b.title = thirdPerson ? 'Torna in prima persona (V)' : 'Passa alla terza persona (V)';
+  }
 }
 
 // Scelta avatar uomo/donna: ora è nel pannello Impostazioni (rotella), non più in una modale.
