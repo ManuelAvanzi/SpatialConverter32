@@ -2149,11 +2149,11 @@
     <div id="qzc-root" style="display:none">
       <div class="sf-hint" id="qzc-root-hint" style="margin-bottom:9px"></div>
       <div class="set-row" style="cursor:default;margin-top:2px"><span style="flex:1">Fine prova</span></div>
-      <label class="set-row" title="Compare solo nelle scene che hanno un quiz o una quest"><input type="checkbox" id="qzc-exam" checked> Pulsante &#8220;Termina prova&#8221;</label>
+      <label class="set-row" title="Compare solo nelle scene che hanno un quiz o una missione"><input type="checkbox" id="qzc-exam" checked> Pulsante &#8220;Termina prova&#8221;</label>
       <label class="set-row" title="Nel report compare &#8220;Rifai la prova&#8221;: azzera le risposte e si riparte da capo"><input type="checkbox" id="qzc-retry"> Permetti di rifare la prova</label>
       <div class="set-row" style="margin-top:2px;cursor:default"><span style="flex:1">Dati da chiedere</span></div>
       <textarea id="qzc-exam-fields" rows="3" placeholder="Un campo per riga — es. Nome e cognome" style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:7px 9px;font-family:inherit;font-size:.82rem;margin-top:2px"></textarea>
-      <div class="sf-hint">Chi visita preme &#8220;Termina prova&#8221;, compila questi campi e ottiene un report da salvare in PDF: risposte date coi tentativi e quella corretta, quest completate, testi degli infopoint e contenuti aggiunti. Nessun dato lascia il dispositivo: il file lo consegna lo studente. Vuoto = &#8220;Nome e cognome&#8221; e &#8220;Classe&#8221;.</div>
+      <div class="sf-hint">Chi visita preme &#8220;Termina prova&#8221;, compila questi campi e ottiene un report da salvare in PDF: risposte date coi tentativi e quella corretta, missioni completate, testi degli infopoint e contenuti aggiunti. Nessun dato lascia il dispositivo: il file lo consegna lo studente. Vuoto = &#8220;Nome e cognome&#8221; e &#8220;Classe&#8221;.</div>
     </div>
     <!-- Faccia DOMANDA: si vede selezionando il marker di una domanda -->
     <div id="qzc-list"></div>
@@ -2231,7 +2231,7 @@
     <label class="set-row"><input type="checkbox" id="uoa-auto" checked> Parte da solo (avvicinandosi)</label>
     <label class="set-row"><input type="checkbox" id="uoa-loop" checked> Riproduci in loop</label>
     <div class="lp-row"><label>Portata (m)</label><input type="range" id="uoa-range" min="3" max="60" step="1" class="lp-slider" style="flex:1"><span id="uoa-range-val" style="flex:0 0 40px;text-align:right;font-size:.75rem;opacity:.75">12 m</span></div>
-    <div class="sf-hint" style="margin-top:6px">Con "parte da solo" spento l'audio resta muto finché un'azione <b>Avvia audio</b> (di un interagibile o di un trigger) non lo avvia. Senza loop suona una volta e si ferma.</div>
+    <div class="sf-hint" style="margin-top:6px">Con "parte da solo" spento l'audio resta muto finché un'azione <b>Avvia audio</b> (di un'interazione o di un sensore) non lo avvia. Senza loop suona una volta e si ferma.</div>
   </div>
   <!-- Componente Portal — bolla/link del menu +: parametri modificabili dopo la creazione -->
   <div id="portal-comp" style="display:none">
@@ -2246,14 +2246,14 @@
   </div>
   <!-- Componente Interagibile — visibile quando è selezionato un interagibile -->
   <div id="ia-comp" style="display:none">
-    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interactable</div>
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0-2-2 2 2 0 0 0-2 2v9"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>Interazione</div>
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Titolo (pill di interazione)</span></div>
     <input type="text" id="iac-text" placeholder="Es. Applica le misure preventive" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.82rem;margin-bottom:7px">
     <div class="set-row" style="cursor:default;padding-bottom:2px"><span style="flex:1">Testo (sotto il titolo, opzionale)</span></div>
     <textarea id="iac-desc" rows="3" placeholder="Spiega perché interagire: compare insieme al pulsante quando il visitatore si avvicina" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#e8edf5;padding:6px 9px;font-size:.8rem;margin-bottom:7px;resize:vertical;font-family:inherit"></textarea>
     <div class="lp-row"><label>Raggio (m)</label><input type="number" id="iac-radius" min="0.5" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="lp-row"><label>Animazione</label><select id="iac-anim" class="ia-anim" style="flex:1;min-width:0"></select></div>
-    <div class="lp-row"><label>Quest</label><select id="iac-quest" style="flex:1;min-width:0" title="Opzionale: interagendo si completa una task della quest"></select></div>
+    <div class="lp-row"><label>Missione</label><select id="iac-quest" style="flex:1;min-width:0" title="Opzionale: interagendo si completa una task della missione"></select></div>
     <div class="lp-row"><label>Task</label><select id="iac-task" style="flex:1;min-width:0" title="La task che viene spuntata all'interazione"></select></div>
     <button class="ce-prop" id="iac-state" style="margin-top:6px" title="Stato all'avvio: se SPENTO, lo accende un'azione">Acceso all'avvio</button>
     <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Azioni all'interazione</span></div>
@@ -2262,19 +2262,19 @@
   </div>
   <!-- Componente Trigger — zona: quando l'avatar ci entra, fa accadere qualcosa -->
   <div id="trigger-comp" style="display:none">
-    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Trigger</div>
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Sensore</div>
     <div class="lp-row"><label>Raggio (m)</label><input type="number" id="trc-radius" min="0.5" step="0.5" style="flex:0 0 64px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#e8edf5;padding:4px 6px;font-size:.8rem"></div>
     <div class="set-row" style="cursor:default;margin-top:8px;padding-bottom:2px"><span style="flex:1">Azioni all'ingresso</span></div>
     <div id="trc-act-list"></div>
     <button class="ce-prop" id="trc-act-add" style="margin-top:4px" title="Aggiungi un'azione: mostra/nascondi un oggetto, avvia un audio…">＋ Aggiungi azione</button>
-    <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Quest (opzionale)</span></div>
-    <div class="lp-row"><label>Quest</label><select id="trc-quest" style="flex:1;min-width:0"></select></div>
+    <div class="set-row" style="cursor:default;margin-top:9px;padding-bottom:2px"><span style="flex:1">Missione (opzionale)</span></div>
+    <div class="lp-row"><label>Missione</label><select id="trc-quest" style="flex:1;min-width:0"></select></div>
     <div class="lp-row"><label>Task</label><select id="trc-task" style="flex:1;min-width:0"></select></div>
-    <div class="sf-hint" style="margin-top:6px">Quando l'avatar entra nella zona, partono le azioni (a ogni ingresso) e si completa l'eventuale task della quest. La zona vale sul suo piano: da un piano sopra o sotto non si attiva.</div>
+    <div class="sf-hint" style="margin-top:6px">Quando l'avatar entra nella zona, partono le azioni (a ogni ingresso) e si completa l'eventuale task della missione. La zona vale sul suo piano: da un piano sopra o sotto non si attiva.</div>
   </div>
   <!-- Componente Quest — visibile quando è selezionata una quest (no Transform: la quest non ha posizione 3D) -->
   <div id="quest-comp" style="display:none">
-    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>Quest</div>
+    <div class="insp-comp-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>Missione</div>
     <div id="quest-comp-body"></div>
   </div>
   </div>
@@ -3494,14 +3494,14 @@ function buildSpatialPalette() {
   pal.innerHTML =
       featureCardHTML('teleport',     '🌀', 'Teleport', 'Sali sul cilindro → ti sposti')
     // (Entrance Point rimosso dalla palette: è un oggetto fisso in OGGETTI, sempre presente)
-    + featureCardHTML('interactable', '👆', 'Interactable', 'Avvicinati → testo + tasto, parte un\'animazione')
-    + featureCardHTML('trigger',      '⚡', 'Trigger', 'Entra nella zona → fa accadere qualcosa')
+    + featureCardHTML('interactable', '👆', 'Interazione', 'Avvicinati → testo + tasto, parte un\'animazione')
+    + featureCardHTML('trigger',      '⚡', 'Sensore', 'Entra nella zona → fa accadere qualcosa')
     + featureCardHTML('infopoint',    '<svg viewBox="0 0 24 24" fill="none" stroke="#8ab8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>', 'Infopoint', 'Avvicinati → scheda con titolo, testo e foto')
     + featureCardHTML('label',        '<svg viewBox="0 0 24 24" fill="none" stroke="#ffd166" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>', 'Etichetta', 'Titolo flottante nella scena: colore, altezza e grandezza a scelta')
     + featureCardHTML('audiopoint',   '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>', 'Audiopoint', 'Audio da file o registrato: parte al passaggio o al clic')
     + featureCardHTML('portal',       '<svg viewBox="0 0 24 24" fill="none" stroke="#4fc3f7" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>', 'Portal', 'Bolla col link: avvicinati e clicca → si apre la pagina')
     + featureCardHTML('quiz',         '<svg viewBox="0 0 24 24" fill="none" stroke="#4a9eff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;display:block"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V17c0 1.66 2.69 3 6 3s6-1.34 6-3v-4.5"/></svg>', 'Quiz conoscenze', 'Domande a risposta multipla, ognuna un marker nella scena')
-    + featureCardHTML('quest',        '🧭', 'Quest', 'Missione: lista di task da completare')
+    + featureCardHTML('quest',        '🧭', 'Missione', 'Lista di task da completare')
     + featureCardHTML('menu',         '<svg viewBox="0 0 24 24" fill="none" stroke="#7fd4a8" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;display:block"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', 'Menu di scena', 'Pannello a schermo: pulsanti che inquadrano o teletrasportano');
 
   pal.querySelectorAll('.spatial-feature').forEach(feat => {
@@ -3598,7 +3598,7 @@ function onCanvasDrop(e) {
     const tr = addQuestTrigger([pt.x, pt.y, pt.z], q0 ? q0.id : 0, 0, QUEST_TRIGGER_R, null, true);
     switchMenuTab('spatial');
     expandSection('trigger');
-    showNotification(`⚡ Trigger ${tr.id} piazzato — assegna quest e task nella card`);
+    showNotification(`⚡ Sensore ${tr.id} piazzato — assegna missione e task nella card`);
     return;
   }
   if (kind === 'teleport') {
@@ -3615,7 +3615,7 @@ function onCanvasDrop(e) {
     const ia = addInteractable([pt.x, pt.y, pt.z], '', 3, '', true, null, true);
     switchMenuTab('spatial');
     expandSection('interactable');
-    showNotification(`👆 Interagibile ${ia.id} piazzato — scrivi il testo e scegli l'animazione`);
+    showNotification(`👆 Interazione ${ia.id} piazzata — scrivi il testo e scegli l'animazione`);
   }
 }
 
@@ -5893,7 +5893,7 @@ function addInteractable(posArr, text, radius, anim, showRing, id, save, uid, ta
   if (showRing == null) showRing = true;
   const group = createInteractableVisual(radius);
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
-  group.userData.gizmoName = `Interactable ${id}`;
+  group.userData.gizmoName = `Interazione ${id}`;
   scene.add(group);   // l'anello del raggio resta nascosto finché non si seleziona
   const ia = { id, group, text: text || '', radius, anim: anim || '', showRing, uid: uid || null, taskLink: taskLink || null, vis: vis || 0, enabled: true, on: true, actions: null, row: null };
   interactables.push(ia);
@@ -5910,12 +5910,12 @@ function removeInteractable(ia) {
   if (idx !== -1) interactables.splice(idx, 1);
   if (ia.row) ia.row.remove();
   saveInteractables();
-  showNotification(`🗑 Interactable ${ia.id} rimosso — Ctrl+Z per annullare`);
+  showNotification(`🗑 Interazione ${ia.id} rimossa — Ctrl+Z per annullare`);
   undoStack.push(() => {
     scene.add(ia.group);
     if (interactables.indexOf(ia) === -1) interactables.splice(Math.min(idx < 0 ? interactables.length : idx, interactables.length), 0, ia);
     saveInteractables();
-    showNotification('↩️ Interactable ' + ia.id + ' ripristinato');
+    showNotification('↩️ Interazione ' + ia.id + ' ripristinato');
     return true;
   });
   if (undoStack.length > 60) undoStack.shift();
@@ -6033,7 +6033,7 @@ function addQuestTrigger(posArr, questId, taskId, radius, id, save, name) {
   radius = radius || QUEST_TRIGGER_R;
   const group = createQuestTriggerVisual(radius);
   group.position.set(posArr[0], posArr[1] || 0, posArr[2]);
-  group.userData.gizmoName = `Trigger ${id}`;
+  group.userData.gizmoName = `Sensore ${id}`;
   scene.add(group);
   const tr = { id, questId: questId || 0, taskId: taskId || 0, name: name || '', radius, group, entered: false, actions: [], row: null };
   group.userData.qtr = tr; group.userData.hit.userData.qtr = tr;
@@ -6051,13 +6051,13 @@ function removeQuestTrigger(tr) {
   if (tr.row) tr.row.remove();
   saveQuestTriggers();
   renderQuestEditorList();
-  showNotification('🗑 Trigger rimosso — Ctrl+Z per annullare');
+  showNotification('🗑 Sensore rimosso — Ctrl+Z per annullare');
   undoStack.push(() => {
     scene.add(tr.group);
     if (questTriggers.indexOf(tr) === -1) questTriggers.splice(Math.min(idx < 0 ? questTriggers.length : idx, questTriggers.length), 0, tr);
     saveQuestTriggers();
     renderQuestEditorList();
-    showNotification('↩️ Trigger ripristinato');
+    showNotification('↩️ Sensore ripristinato');
     return true;
   });
   if (undoStack.length > 60) undoStack.shift();
@@ -6088,13 +6088,13 @@ function addTriggerInFront() {
   const tr = addQuestTrigger([p.x, Math.max(0, p.y - PLAYER_HEIGHT), p.z], q0 ? q0.id : 0, 0, QUEST_TRIGGER_R, null, true);
   switchMenuTab('spatial');
   expandSection('trigger');
-  showNotification(`⚡ Trigger ${tr.id} — assegna quest e task nella card`);
+  showNotification(`⚡ Sensore ${tr.id} — assegna missione e task nella card`);
   return tr;
 }
 
 // Card del trigger nel pannello editor (tab Spatial)
 function questOptions(selId) {
-  let o = `<option value="">— quest —</option>`;
+  let o = `<option value="">— missione —</option>`;
   for (const q of quests) o += `<option value="${q.id}"${q.id === selId ? ' selected' : ''}>${escHtml(q.name)}</option>`;
   return o;
 }
@@ -6112,12 +6112,12 @@ function addQuestTriggerRow(tr) {
   card.innerHTML =
       `<div class="ia-head">`
     +   `<div class="model-dot" style="background:#4aff8a"></div>`
-    +   `<span class="model-name">⚡ Trigger ${tr.id}</span>`
+    +   `<span class="model-name">⚡ Sensore ${tr.id}</span>`
     +   `<button class="goto-btn"  title="Vai qui">🎯</button>`
     +   `<button class="gizmo-btn" title="Sposta">✥</button>`
     +   `<button class="delete-btn" title="Rimuovi">🗑</button>`
     + `</div>`
-    + `<div class="ia-controls"><label>Quest</label><select class="qt-quest">${questOptions(tr.questId)}</select></div>`
+    + `<div class="ia-controls"><label>Missione</label><select class="qt-quest">${questOptions(tr.questId)}</select></div>`
     + `<div class="ia-controls"><label>Task</label><select class="qt-task">${taskOptions(tr.questId, tr.taskId)}</select></div>`
     + `<div class="ia-controls"><label>Raggio</label><input class="qt-radius" type="number" min="0.5" step="0.5" value="${tr.radius}"></div>`;
   card.querySelector('.goto-btn').addEventListener('click', e => {
@@ -6126,7 +6126,7 @@ function addQuestTriggerRow(tr) {
     const p = tr.group.position;
     camera.position.set(p.x, p.y + 1.7, p.z + 4);
     cameraYaw = 0; cameraPitch = 0; camera.rotation.order = 'YXZ'; camera.rotation.y = 0; camera.rotation.x = 0;
-    showNotification(`⚡ Trigger ${tr.id}`);
+    showNotification(`⚡ Sensore ${tr.id}`);
   });
   const gb = card.querySelector('.gizmo-btn');
   gb.addEventListener('click', e => { e.stopPropagation(); toggleGizmo(tr.group, gb); });
@@ -6320,13 +6320,13 @@ function renderQuestPanel() {
   const complete = doneN >= totN;
   let html = `<div class="quest-head">`
            + `<div class="quest-titles">`
-           +   `<div class="quest-eyebrow">QUEST${complete ? ' · completata ✓' : ''}</div>`
+           +   `<div class="quest-eyebrow">MISSIONE${complete ? ' · completata ✓' : ''}</div>`
            +   `<div class="quest-title">${escHtml(q.name)}</div>`
            + `</div>`
            + `<span class="quest-count${complete ? ' done' : ''}">${doneN}/${totN}</span>`
            // il "Ricomincia" appare a missione completata — e per la redazione (anteprima o play
            // da loggati: IS_STAFF) anche a meta' strada: collaudo e pulizia prima di una demo
-           + ((complete || ((IS_STAFF || document.body.classList.contains('preview-mode')) && doneN > 0)) ? `<button class="quest-restart" title="Ricomincia la quest da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
+           + ((complete || ((IS_STAFF || document.body.classList.contains('preview-mode')) && doneN > 0)) ? `<button class="quest-restart" title="Ricomincia la missione da capo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>` : ``)
            + `<button class="quest-toggle" title="Comprimi / espandi">${_questCollapsed ? '▸' : '▾'}</button>`
            + `</div>`;
   html += `<div class="quest-body">`;
@@ -6350,7 +6350,7 @@ function renderQuestPanel() {
   if (restart) restart.onclick = e => {
     e.stopPropagation();
     resetQuest(q);
-    showNotification('↩️ Quest ricominciata: rifai il percorso da capo');
+    showNotification('↩️ Missione ricominciata: rifai il percorso da capo');
   };
   head.onclick = e => { if (e.target !== toggle && !(restart && restart.contains(e.target))) doToggle(e); };   // click sull'header = comprimi/espandi
   // In editor le task sono cliccabili (per testare); in PLAY no: si completano nel mondo
@@ -6441,7 +6441,7 @@ function renderQuestEditorList() {
   const list = document.getElementById('quest-list');
   if (list) {
     list.innerHTML = '';
-    if (!quests.length) list.innerHTML = `<div class="sf-hint">Nessuna quest. Creane una dalla palette (🧭 Quest).</div>`;
+    if (!quests.length) list.innerHTML = `<div class="sf-hint">Nessuna missione. Creane una dalla palette (🧭 Missione).</div>`;
     else for (const q of quests) list.appendChild(buildQuestCard(q));
   }
   if (typeof renderQuestComp === 'function') renderQuestComp();   // sincronizza la card nell'Inspector
@@ -6454,9 +6454,9 @@ function buildQuestCard(q) {
   card.innerHTML =
       `<div class="quest-card-head">`
     +   `<span>🧭</span>`
-    +   `<input class="q-name" type="text" value="${escHtml(q.name)}" placeholder="Nome quest">`
+    +   `<input class="q-name" type="text" value="${escHtml(q.name)}" placeholder="Nome missione">`
     +   `<button class="reset-quest-btn" title="Azzera progresso">↻</button>`
-    +   `<button class="reset-quest-btn q-del" title="Elimina quest">🗑</button>`
+    +   `<button class="reset-quest-btn q-del" title="Elimina missione">🗑</button>`
     + `</div>`
     + `<input class="q-desc" type="text" value="${escHtml(q.description)}" placeholder="Descrizione (opzionale)">`
     + `<div class="q-meta">${q.tasks.length} task · ${nZones} zone collegate</div>`
@@ -6475,7 +6475,7 @@ function buildQuestCard(q) {
   card.querySelector('.reset-quest-btn').addEventListener('click', e => { e.stopPropagation(); resetQuest(q); });
   card.querySelector('.q-del').addEventListener('click', e => {
     e.stopPropagation();
-    if (!confirm(`Eliminare la quest "${q.name}" e le sue task?`)) return;
+    if (!confirm(`Eliminare la missione "${q.name}" e le sue task?`)) return;
     const i = quests.indexOf(q); if (i !== -1) quests.splice(i, 1);
     for (const tr of questTriggers) if (tr.questId === q.id) { tr.questId = 0; tr.taskId = 0; }  // sgancia le zone
     saveQuestDefs(); saveQuestTriggers(); saveQuestProgress();
@@ -6517,12 +6517,12 @@ function buildQuestCard(q) {
 // Nuova quest creata dalla palette (🧭)
 function addQuestFromEditor() {
   const id = quests.reduce((a, q) => Math.max(a, q.id), 0) + 1;
-  quests.push(makeQuestObj({ id, name: `Quest ${id}`, description: '', tasks: [] }));
+  quests.push(makeQuestObj({ id, name: `Missione ${id}`, description: '', tasks: [] }));
   saveQuestDefs();
   renderQuestPanel(); renderQuestVrPanel(); renderQuestEditorList();
   switchMenuTab('spatial');
   expandSection('quest');
-  showNotification('🧭 Nuova quest creata — dalle un nome e aggiungi le task');
+  showNotification('🧭 Nuova missione creata — dalle un nome e aggiungi le task');
 }
 // Ricostruisce le card dei trigger (dopo modifiche a quest/task: select aggiornate)
 function rebuildTriggerList() {
@@ -6551,7 +6551,7 @@ function addInteractableRow(ia) {
   card.innerHTML =
       `<div class="ia-head">`
     +   `<div class="model-dot" style="background:#ffb84a"></div>`
-    +   `<span class="model-name">Interagibile ${ia.id}</span>`
+    +   `<span class="model-name">Interazione ${ia.id}</span>`
     +   `<button class="goto-btn"   title="Vai qui">🎯</button>`
     +   `<button class="gizmo-btn"  title="Sposta">✥</button>`
     +   `<button class="state-btn" title="Stato all'avvio: ${ia.enabled === false ? 'SPENTO (lo accende un\'azione)' : 'acceso'} — clicca per cambiare">${ia.enabled === false ? '🌑' : '🌕'}</button>`
@@ -6573,7 +6573,7 @@ function addInteractableRow(ia) {
     const p = ia.group.position;
     camera.position.set(p.x, p.y + 1.7, p.z + 4);
     cameraYaw = 0; cameraPitch = 0; camera.rotation.order = 'YXZ'; camera.rotation.y = 0; camera.rotation.x = 0;
-    showNotification(`📍 Interagibile ${ia.id}`);
+    showNotification(`📍 Interazione ${ia.id}`);
   });
 
   const gb = card.querySelector('.gizmo-btn');
@@ -6597,7 +6597,7 @@ function addInteractableRow(ia) {
       transformControls.detach(); gizmoTarget = null; hideCoordEditor();
       document.querySelectorAll('.gizmo-btn, .tp-target-btn').forEach(b => b.classList.remove('active'));
     }
-    showNotification(`💾 Interagibile ${ia.id} salvato`);
+    showNotification(`💾 Interazione ${ia.id} salvata`);
   });
 
   card.querySelector('.delete-btn').addEventListener('click', e => { e.stopPropagation(); removeInteractable(ia); });
@@ -6628,7 +6628,7 @@ function addInteractableInFront() {
   const ia = addInteractable([p.x, 0, p.z], '', 3, '', true, null, true);
   switchMenuTab('spatial');
   expandSection('interactable');
-  showNotification(`👆 Interagibile ${ia.id} aggiunto — scrivi il testo e scegli l'animazione`);
+  showNotification(`👆 Interazione ${ia.id} aggiunta — scrivi il testo e scegli l'animazione`);
 }
 
 // Prossimità: mostra il prompt sull'interactable più vicino entro il raggio
@@ -13215,7 +13215,7 @@ function selectQuest(q) {
   _setInspMode(false);                       // reset (pannello luci off)
   document.getElementById('insp-content').style.display = 'block';
   document.getElementById('insp-empty').style.display = 'none';
-  document.getElementById('ce-name').textContent = q.name || ('Quest ' + q.id);
+  document.getElementById('ce-name').textContent = q.name || ('Missione ' + q.id);
   document.getElementById('insp-transform').style.display = 'none';   // la quest non ha posizione 3D
   const ai = document.getElementById('insp-active'); if (ai) ai.style.display = 'none';
   refreshInspectorProps();                   // nasconde i pannelli legati a gizmoTarget
@@ -14070,9 +14070,9 @@ function duplicableRefOf(g, uoHint) {
     const tp = teleports.find(t => t.padGroup === n || t.targetGroup === n);
     if (tp) return { kind: 'teleport', tp, name: 'Teleport ' + tp.id };
     const ia = interactables.find(i => i.group === n);
-    if (ia) return { kind: 'interactable', ia, name: 'Interagibile ' + ia.id };
+    if (ia) return { kind: 'interactable', ia, name: 'Interazione ' + ia.id };
     const trg = questTriggers.find(t => t.group === n);
-    if (trg) return { kind: 'trigger', trg, name: 'Trigger ' + trg.id };
+    if (trg) return { kind: 'trigger', trg, name: 'Sensore ' + trg.id };
     const ip = infopoints.find(i => i.group === n);
     if (ip) return { kind: 'infopoint', ip, name: ip.title || ('Infopoint ' + ip.id) };
     const ap = audiopoints.find(a => a.group === n);
@@ -14156,7 +14156,7 @@ function duplicateRef(ref) {
     if (Array.isArray(a.actions)) copy.actions = JSON.parse(JSON.stringify(a.actions));
     saveInteractables();
     _undoRemove(() => removeInteractable(copy));
-    selectExclusive(() => selectGeneric(copy.group, 'Interactable ' + copy.id));
+    selectExclusive(() => selectGeneric(copy.group, 'Interazione ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   if (ref.kind === 'trigger') {
@@ -14168,7 +14168,7 @@ function duplicateRef(ref) {
     if (Array.isArray(t.actions)) copy.actions = JSON.parse(JSON.stringify(t.actions));
     saveQuestTriggers();
     _undoRemove(() => removeQuestTrigger(copy));
-    selectExclusive(() => selectGeneric(copy.group, 'Trigger ' + copy.id));
+    selectExclusive(() => selectGeneric(copy.group, 'Sensore ' + copy.id));
     showNotification('⧉ ' + ref.name + ' duplicato'); return true;
   }
   if (ref.kind === 'infopoint') {
@@ -16479,8 +16479,8 @@ function openSpatialMenu(anchorBtn) {
 function buildQuestRow(q) {
   const item = document.createElement('div');
   item.className = 'model-item char-panel-row outliner-row';
-  item.title = 'Clicca per gestire la quest e le sue task';
-  item.innerHTML = `<span class="out-ico" style="color:#7fd4a0">${SVG_FLAG}</span><span class="model-name">${_escOutliner(q.name || ('Quest ' + q.id))}</span>`;
+  item.title = 'Clicca per gestire la missione e le sue task';
+  item.innerHTML = `<span class="out-ico" style="color:#7fd4a0">${SVG_FLAG}</span><span class="model-name">${_escOutliner(q.name || ('Missione ' + q.id))}</span>`;
   item.addEventListener('click', e => { if (e.target.closest('button')) return; selectQuest(q); });
   return item;
 }
@@ -17176,8 +17176,8 @@ function rebuildModelsList() {
     const sfEntries = [];
     for (const o of userObjects.filter(u => _isSpatialFolder(u) && u.group)) sfEntries.push({ key: 'u:' + o.id, name: o.name || 'Cartella', mk: () => buildShapeRow(o) });
     for (const tp of teleports) { const nm = tp.uiName || `Teleport ${tp.id}`; sfEntries.push({ key: 'sf:tp:' + tp.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_TELEPORT, color: '#b48bff', obj: tp.padGroup, onSelect: () => selectGeneric(tp.padGroup, nm), onDelete: () => removeTeleport(tp), onRename: nv => { tp.uiName = nv; tp.padGroup.userData.gizmoName = nv; saveTeleports(); scheduleExtras(); } }) }); }
-    for (const ia of interactables) { const nm = ia.uiName || `Interagibile ${ia.id}`; sfEntries.push({ key: 'sf:ia:' + ia.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } }) }); }
-    for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Trigger · ${tr.name}` : `Trigger ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
+    for (const ia of interactables) { const nm = ia.uiName || `Interazione ${ia.id}`; sfEntries.push({ key: 'sf:ia:' + ia.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_HAND, color: '#ffb74d', obj: ia.group, onSelect: () => selectGeneric(ia.group, nm), onDelete: () => removeInteractable(ia), onRename: nv => { ia.uiName = nv; ia.group.userData.gizmoName = nv; saveInteractables(); scheduleExtras(); } }) }); }
+    for (const tr of questTriggers) { const nm = tr.uiName || (tr.name ? `Sensore · ${tr.name}` : `Sensore ${tr.id}`); sfEntries.push({ key: 'sf:tr:' + tr.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_BOLT, color: '#ffe24a', obj: tr.group, onSelect: () => selectGeneric(tr.group, nm), onDelete: () => removeQuestTrigger(tr), onRename: nv => { tr.uiName = nv; tr.group.userData.gizmoName = nv; saveQuestTriggers(); scheduleExtras(); } }) }); }
     for (const ip of infopoints) { const nm = ip.uiName || (ip.title ? `Infopoint · ${ip.title}` : `Infopoint ${ip.id}`); sfEntries.push({ key: 'sf:ip:' + ip.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#8ab8ff', obj: ip.group, onSelect: () => selectGeneric(ip.group, nm), onDelete: () => removeInfopoint(ip), onRename: nv => { ip.uiName = nv; ip.group.userData.gizmoName = nv; saveInfopoints(); scheduleExtras(); } }) }); }
   for (const lb of textLabels) { const nm = 'Etichetta · ' + (lb.title || lb.id); sfEntries.push({ key: 'sf:tl:' + lb.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_INFO, color: '#ffd166', obj: lb.group, onSelect: () => selectGeneric(lb.group, nm), onDelete: () => removeTextLabel(lb), onRename: nv => { lb.title = String(nv || '').replace(/^Etichetta · /, '').slice(0, 60) || lb.title; _tlRefresh(lb); lb.group.userData.gizmoName = 'Etichetta · ' + lb.title; if (typeof markDirty === 'function') markDirty(); scheduleExtras(); } }) }); }
     for (const ap of audiopoints) { const nm = ap.uiName || (ap.title ? `Audiopoint · ${ap.title}` : `Audiopoint ${ap.id}`); sfEntries.push({ key: 'sf:ap:' + ap.id, name: nm, mk: () => buildExtraRow({ name: nm, icon: SVG_SPEAKER, color: '#7fd4a0', obj: ap.group, onSelect: () => selectGeneric(ap.group, nm), onDelete: () => removeAudiopoint(ap), onRename: nv => { ap.uiName = nv; ap.group.userData.gizmoName = nv; saveAudiopoints(); scheduleExtras(); } }) }); }
@@ -17863,7 +17863,7 @@ function createPlaceholderEnvironment() {
 function getDemoScene() {
   return {
     interactables: [
-      { id: '1', name: 'Test', position: { x: 0, y: 1, z: -5 }, interactText: 'Interactable demo', interactiveRadius: 4, onInteract: [] }
+      { id: '1', name: 'Test', position: { x: 0, y: 1, z: -5 }, interactText: 'Interazione demo', interactiveRadius: 4, onInteract: [] }
     ],
     teleports: [],
     quests: [{ id: 'q1', name: 'Ispezione demo' }]
