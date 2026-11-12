@@ -268,6 +268,8 @@
            portale; quando il manuale vive come Documento Google editabile, basta sostituire
            l'href col link del Doc. -->
       <a class="nav-item updates" id="nav-manual" href="manuale.pdf?v=20260904" target="_blank" rel="noopener" title="Il manuale della piattaforma: guida per visitatori e redazione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Manuale</a>
+      <!-- Kit Vibecoding: apre una finestrella con la spiegazione e il link Google Drive -->
+      <a class="nav-item" id="nav-kit" title="Crea laboratori descrivendoli a Claude: il kit con editor locale e istruzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg> Kit Vibecoding</a>
     </nav>
     <div class="user">
       <div class="role">Redazione</div>
@@ -350,6 +352,25 @@
     <div class="modal-actions">
       <button class="btn red" id="delOk">Elimina</button>
       <button class="btn ghost" id="delCancel">Annulla</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KIT VIBECODING -->
+<div class="modal-overlay" id="kitModal">
+  <div class="modal-box" style="max-width:460px">
+    <div class="modal-title">Kit Vibecoding</div>
+    <p style="font-size:.85rem;color:var(--muted);line-height:1.55;margin:0 0 10px">
+      Il kit per creare laboratori 3D <b>descrivendoli a Claude</b>: lui scrive il codice,
+      tu rifinisci la scena in una copia locale di questo editor e alla fine carichi lo zip
+      sul portale come un normale progetto custom. Dentro trovi l&#8217;editor locale, due
+      esempi pronti, le istruzioni passo-passo (PDF) e il &#171;manuale di bordo&#187; che
+      Claude legge da solo.</p>
+    <p style="font-size:.78rem;color:var(--muted);margin:0 0 4px">
+      Serve solo: un abbonamento Claude, Node.js e questo kit.</p>
+    <div class="modal-actions">
+      <a class="btn primary" href="https://drive.google.com/drive/folders/1eTPHEgDG-48eTsPGOAiRYx37mhhgxsV4" target="_blank" rel="noopener" style="text-decoration:none">Scarica da Google Drive</a>
+      <button class="btn ghost" id="kitClose">Chiudi</button>
     </div>
   </div>
 </div>
@@ -765,6 +786,11 @@ $('#mSave').onclick = async () => {
 
 /* ── Elimina ── */
 $('#delCancel').onclick = () => $('#delModal').classList.remove('show');
+
+// Kit Vibecoding: finestrella informativa col link al kit su Drive
+$('#nav-kit').onclick = () => $('#kitModal').classList.add('show');
+$('#kitClose').onclick = () => $('#kitModal').classList.remove('show');
+$('#kitModal').addEventListener('click', e => { if (e.target.id === 'kitModal') e.currentTarget.classList.remove('show'); });
 $('#delOk').onclick = async () => {
   if (deletingSlug) await api('/api/projects/' + encodeURIComponent(deletingSlug), { method: 'DELETE' });
   $('#delModal').classList.remove('show'); deletingSlug = null; load();
