@@ -78,6 +78,11 @@
   .nav-item.updates { color:var(--green); font-weight:600; }
   .nav-item.updates svg { color:var(--green); }
   .nav-item.updates:hover { background:var(--green-soft); }
+  /* Pulsante "Kit Vibecoding": azzurro luminoso, da pulsante vero (cursore a manina) */
+  .nav-item.kit { color:#5fc9f5; font-weight:600; cursor:pointer;
+    text-shadow:0 0 14px rgba(95,201,245,.45); }
+  .nav-item.kit svg { color:#5fc9f5; filter:drop-shadow(0 0 5px rgba(95,201,245,.6)); }
+  .nav-item.kit:hover { background:rgba(95,201,245,.13); text-shadow:0 0 18px rgba(95,201,245,.7); }
   .nav-item .nav-badge { margin-left:auto; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box;
     display:inline-flex; align-items:center; justify-content:center; background:var(--danger); color:#fff;
     font-size:.72rem; font-weight:800; line-height:1; border-radius:9px; box-shadow:0 1px 5px rgba(217,67,67,.45); }
@@ -269,7 +274,7 @@
            l'href col link del Doc. -->
       <a class="nav-item updates" id="nav-manual" href="manuale.pdf?v=20260904" target="_blank" rel="noopener" title="Il manuale della piattaforma: guida per visitatori e redazione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Manuale</a>
       <!-- Kit Vibecoding: apre una finestrella con la spiegazione e il link Google Drive -->
-      <a class="nav-item" id="nav-kit" title="Crea laboratori descrivendoli a Claude: il kit con editor locale e istruzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg> Kit Vibecoding</a>
+      <a class="nav-item kit" id="nav-kit" role="button" title="Crea laboratori descrivendoli a Claude: il kit con editor locale e istruzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg> Kit Vibecoding</a>
     </nav>
     <div class="user">
       <div class="role">Redazione</div>
