@@ -7152,7 +7152,15 @@ function zoneHasPlayer(grp, radius, pw) {
 function setupJoystick() {
   const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   if (!touch) return;
-  document.body.classList.add('has-touch');
+  // Joystick e Salta a schermo SOLO se il puntatore principale è un dito (telefono/
+  // tablet/visore). Molti PC Windows riportano maxTouchPoints>0 pur usando il mouse:
+  // lì i comandi compaiono solo al primo tocco vero sullo schermo.
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) {
+    document.body.classList.add('has-touch');
+  } else {
+    window.addEventListener('touchstart', () => document.body.classList.add('has-touch'),
+                            { once: true, passive: true });
+  }
   const joy = document.getElementById('move-joy');
   const knob = document.getElementById('move-knob');
   const R = 52;
