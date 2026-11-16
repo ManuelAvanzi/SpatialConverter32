@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Consegna ITS ATE — MetaReality</title>
+<style>
+  :root { --bg:#0b0e14; --panel:#141922; --line:#232a36; --testo:#e8ebf0; --muted:#96a0ad;
+          --accent:#FF5900; --azzurro:#5fc9f5; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--testo); font:15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .testata { background:#0E1116; border-bottom:1px solid var(--line); padding:34px 20px 26px; }
+  .testata-int { max-width:980px; margin:0 auto; }
+  .testata svg { display:block; height:64px; width:auto; }
+  h1 { font-size:1.45rem; margin-top:20px; font-weight:700; }
+  .sub { color:var(--muted); margin-top:6px; max-width:720px; }
+  main { max-width:980px; margin:0 auto; padding:28px 20px 10px; }
+  h2 { font-size:1.02rem; color:var(--accent); margin:26px 0 12px; letter-spacing:.3px; }
+  .griglia { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:14px; }
+  .scheda { background:var(--panel); border:1px solid var(--line); border-radius:14px;
+            padding:18px; display:flex; flex-direction:column; gap:8px; }
+  .scheda svg.icona { width:26px; height:26px; color:var(--azzurro); }
+  .scheda h3 { font-size:.98rem; line-height:1.35; }
+  .scheda p { font-size:.86rem; color:var(--muted); flex:1; }
+  .meta { font-size:.78rem; color:var(--muted); }
+  .azioni { display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; }
+  .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border-radius:9px;
+         font-size:.85rem; font-weight:600; text-decoration:none; border:1px solid var(--line); }
+  .btn svg { width:15px; height:15px; }
+  .btn.pieno { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.pieno:hover { filter:brightness(1.08); }
+  .btn.vuoto { color:var(--azzurro); }
+  .btn.vuoto:hover { background:rgba(95,201,245,.08); }
+  .nota { background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--accent);
+          border-radius:10px; padding:14px 16px; font-size:.86rem; color:var(--muted); margin:26px 0 0; }
+  footer { max-width:980px; margin:30px auto 0; padding:18px 20px 30px; border-top:1px solid var(--line);
+           display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  footer img { height:30px; filter:invert(1) hue-rotate(180deg) saturate(0) brightness(1.4); opacity:.85; }
+  footer span { font-size:.78rem; color:var(--muted); }
+  @media (max-width:560px){ .testata svg{height:48px} }
+</style>
+</head>
+<body>
+
+<header class="testata"><div class="testata-int">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1257 330" width="420" height="90"><defs><linearGradient id="g" x1="0" y1="0" x2="286" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F26A0A"/><stop offset="0.33" stop-color="#D9484B"/><stop offset="0.5" stop-color="#B5447F"/><stop offset="0.68" stop-color="#7C4EC9"/><stop offset="1" stop-color="#2E7CF6"/></linearGradient></defs><path d="M18.6 71.8 L143 0 L267.4 71.8" fill="none" stroke="url(#g)" stroke-width="26" stroke-linejoin="miter"/><line x1="13.0" y1="88" x2="13.0" y2="242" stroke="url(#g)" stroke-width="26"/><line x1="273.0" y1="88" x2="273.0" y2="242" stroke="url(#g)" stroke-width="26"/><line x1="14.3" y1="255.8" x2="125.8" y2="320.1" stroke="url(#g)" stroke-width="26"/><line x1="271.7" y1="255.8" x2="160.2" y2="320.1" stroke="url(#g)" stroke-width="26"/><g fill="url(#g)"><polygon points="41.0,257.0 41.0,120.0 69.0,104.0 143.0,190.0 217.0,104.0 245.0,120.0 245.0,257.0 217.0,257.0 217.0,152.0 152.0,228.0 134.0,228.0 69.0,152.0 69.0,257.0"/></g><g transform="translate(344,115)"><g transform="translate(0.0,0)" fill="#FFFFFF"><polygon points="0.0,100.0 0.0,0.0 10.5,0.0 39.0,51.0 67.5,0.0 78.0,0.0 78.0,100.0 69.0,100.0 69.0,14.0 43.5,60.0 34.5,60.0 9.0,14.0 9.0,100.0"/></g><g transform="translate(104.0,0)" fill="#FFFFFF"><rect x="0.0" y="0.0" width="58.0" height="9.0"/><rect x="3.0" y="45.5" width="52.0" height="9.0"/><rect x="0.0" y="91.0" width="58.0" height="9.0"/></g><g transform="translate(188.0,0)" fill="#FFFFFF"><rect x="0.0" y="0.0" width="62.0" height="9.0"/><rect x="26.5" y="0.0" width="9.0" height="100.0"/></g><g transform="translate(276.0,0)" fill="#FFFFFF"><polygon points="30.5,0.0 39.5,0.0 70.0,100.0 60.5,100.0 35.0,14.0 9.5,100.0 0.0,100.0"/></g><g transform="translate(372.0,0)" fill="#E8611F"><rect x="0.0" y="0.0" width="9.0" height="100.0"/><path d="M0 0 H37 C55 0 60 12 60 26 C60 40 55 52 37 52 H0 V43 H36 C48 43 51 35 51 26 C51 17 48 9 36 9 H0 Z"/><polygon points="31.0,52.0 41.0,52.0 60.0,100.0 50.0,100.0"/></g><g transform="translate(458.0,0)" fill="#C44B4B"><rect x="0.0" y="0.0" width="58.0" height="9.0"/><rect x="3.0" y="45.5" width="52.0" height="9.0"/><rect x="0.0" y="91.0" width="58.0" height="9.0"/></g><g transform="translate(542.0,0)" fill="#A74F9F"><polygon points="30.5,0.0 39.5,0.0 70.0,100.0 60.5,100.0 35.0,14.0 9.5,100.0 0.0,100.0"/></g><g transform="translate(638.0,0)" fill="#7A4FD0"><rect x="0.0" y="0.0" width="9.0" height="100.0"/><rect x="0.0" y="91.0" width="50.0" height="9.0"/></g><g transform="translate(714.0,0)" fill="#5057DB"><rect x="0.0" y="0.0" width="9.0" height="100.0"/></g><g transform="translate(749.0,0)" fill="#2E6FE8"><rect x="0.0" y="0.0" width="62.0" height="9.0"/><rect x="26.5" y="0.0" width="9.0" height="100.0"/></g><g transform="translate(837.0,0)" fill="#3F8CF7"><polygon points="0.0,0.0 10.0,0.0 33.0,38.0 56.0,0.0 66.0,0.0 37.5,52.0 37.5,100.0 28.5,100.0 28.5,52.0"/></g></g></svg>
+  <h1>Consegna sorgenti e documentazione dei laboratori</h1>
+  <div class="sub">Per <b>ITS Accademia Tecnologica Edilizia (ATE)</b> — laboratori
+  «Sostenibilità nelle costruzioni», «Materiali sostenibili» e «Sicurezza nel cantiere
+  edile e percezione del rischio». Consegna del 16 novembre 2026.</div>
+</div></header>
+
+<main>
+  <h2>Documenti</h2>
+  <div class="griglia">
+    <div class="scheda">
+      <svg class="icona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <h3>Leggimi della consegna</h3>
+      <p>L'indice: cosa contiene ogni file, come aprire i laboratori in locale, perimetro della consegna.</p>
+      <div class="meta">PDF · 1 pagina</div>
+      <div class="azioni"><a class="btn pieno" href="/api/asset/_consegne/its-ate/LEGGIMI-CONSEGNA.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div>
+    <div class="scheda">
+      <svg class="icona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <h3>Documentazione tecnica</h3>
+      <p>Architettura, formato dei dati, API, dipendenze, build e deploy — spiegati prima in parole semplici.</p>
+      <div class="meta">PDF · 3 pagine</div>
+      <div class="azioni"><a class="btn pieno" href="/api/asset/_consegne/its-ate/DOCUMENTAZIONE-TECNICA.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div>
+    <div class="scheda">
+      <svg class="icona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <h3>Manuale utente</h3>
+      <p>Come si usano i laboratori online: movimento, avatar, contenuti, tasto +, visore VR. Illustrato.</p>
+      <div class="meta">PDF · 8 pagine</div>
+      <div class="azioni"><a class="btn pieno" href="/api/asset/_consegne/its-ate/MANUALE-UTENTE.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div>
+  </div>
+
+  <h2>Laboratori — sorgenti e asset</h2>
+  <div class="griglia">
+    <div class="scheda">
+      <svg class="icona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
+      <h3>Sostenibilità nelle costruzioni</h3>
+      <p>Il villaggio delle case-campione: scena 3D, pannelli e configurazione. Eseguibile in locale (istruzioni incluse).</p>
+      <div class="meta">ZIP · 74 MB</div>
+      <div class="azioni">
+        <a class="btn pieno" href="/api/asset/_consegne/its-ate/sostenibilita-nelle-costruzioni.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a>
+        <a class="btn vuoto" href="/?project=sostenibilita-nelle-costruzioni" target="_blank" rel="noopener">Versione online</a>
+      </div>
+    </div>
+    <div class="scheda">
+      <svg class="icona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
+      <h3>Materiali sostenibili</h3>
+      <p>Il capannone-hub con scaffali e pannelli (scena condivisa con «hub energia»). Eseguibile in locale.</p>
+      <div class="meta">ZIP · 248 MB</div>
+      <div class="azioni">
+        <a class="btn pieno" href="/api/asset/_consegne/its-ate/materiali-sostenibili.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a>
+        <a class="btn vuoto" href="/?project=materiali-sostenibili" target="_blank" rel="noopener">Versione online</a>
+      </div>
+    </div>
+    <div class="scheda">
+      <svg class="icona" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <h3>Sicurezza nel cantiere edile e percezione del rischio</h3>
+      <p>Codice sorgente completo del laboratorio: entry.js leggibile e commentato, modelli, immagini, video e quiz.</p>
+      <div class="meta">ZIP · 37 MB</div>
+      <div class="azioni">
+        <a class="btn pieno" href="/api/asset/_consegne/its-ate/sicurezza-nel-cantiere-edile-e-percezione-del-rischio.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a>
+        <a class="btn vuoto" href="/?project=sicurezza-nel-cantiere-edile-e-percezione-del-rischio" target="_blank" rel="noopener">Versione online</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="nota">La consegna comprende i contenuti, gli asset e i sorgenti dei tre
+  laboratori, più una copia del motore di visualizzazione inclusa al solo scopo di
+  eseguirli. La piattaforma MetaReality (portale, editor, server) resta esclusa dalla
+  consegna ed è regolata dalla propria licenza d'uso.</div>
+</main>
+
+<footer>
+  <img src="/carrarolab.webp" alt="CarraroLab">
+  <span>CarraroLab · MetaReality — consegna ufficiale del 16 novembre 2026</span>
+</footer>
+
+</body>
+</html>
