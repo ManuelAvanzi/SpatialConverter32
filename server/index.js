@@ -10,6 +10,7 @@ const { blenderFriendlyGlb } = require('./glbtools');
 const { makeToken, checkPassword, isAuthed, requireAuth, COOKIE } = require('./auth');
 const store = require('./store');
 const nexus = require('./nexus');
+const sso = require('./sso');
 
 const app = express();
 const VIEWER_DIR = path.join(__dirname, '..', 'viewer');
@@ -108,6 +109,13 @@ app.get('/api/me', (req, res) => res.json({ authed: isAuthed(req) }));
 // ─── Integrazione Nexus (attivazione licenze organizzazioni) ────────────────
 // Autenticata dal solo header X-Nexus-Key: vedi docs/INTEGRAZIONE_NEXUS.md.
 app.post('/api/nexus/organizations', nexus.riceviOrganizzazione);
+
+// ─── Login SSO Keycloak (Parte B integrazione Nexus) ────────────────────────
+// Rotte inerti (503) finché le variabili KEYCLOAK_* non sono configurate in env.
+app.get('/api/sso/login', sso.login);
+app.get('/api/sso/callback', sso.callback);
+app.get('/api/sso/logout', sso.logout);
+app.get('/api/sso/me', sso.me);
 
 // ─── Progetti ────────────────────────────────────────────────────────────────
 app.get('/api/projects', requireAuth, async (req, res) => {

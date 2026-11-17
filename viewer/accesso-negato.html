@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accesso non abilitato</title>
+<style>
+  :root { --arancio: #FF5900; --inchiostro: #1c1c1e; --carta: #f6f5f2; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--carta); color: var(--inchiostro);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px 16px;
+  }
+  .scheda {
+    background: #fff; border: 1px solid #e4e1db; border-radius: 14px;
+    max-width: 460px; width: 100%; padding: 40px 36px; text-align: center;
+    box-shadow: 0 10px 30px rgba(28,28,30,.07);
+  }
+  .icona { width: 54px; height: 54px; margin: 0 auto 18px; display: block; }
+  .icona path, .icona circle { fill: none; stroke: var(--arancio); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h1 { font-size: 1.25rem; margin-bottom: 10px; }
+  p { color: #52514e; }
+  .azioni { margin-top: 26px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  a.bottone {
+    display: inline-block; padding: 10px 22px; border-radius: 9px; text-decoration: none;
+    background: var(--inchiostro); color: #fff; font-weight: 600; font-size: .95rem;
+  }
+  a.bottone.secondario { background: transparent; color: var(--inchiostro); border: 1px solid #d8d5cf; }
+  .marchio { margin-top: 30px; font-weight: 700; letter-spacing: .14em; font-size: .8rem; color: #8a8882; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --carta: #161617; --inchiostro: #f2f1ee; }
+    :root:not([data-theme="light"]) .scheda { background: #1f1f21; border-color: #333; box-shadow: none; }
+    :root:not([data-theme="light"]) p { color: #b9b7b1; }
+    :root:not([data-theme="light"]) a.bottone { background: #f2f1ee; color: #161617; }
+    :root:not([data-theme="light"]) a.bottone.secondario { background: transparent; color: #f2f1ee; border-color: #4a4a4c; }
+  }
+</style>
+</head>
+<body>
+  <main class="scheda">
+    <svg class="icona" viewBox="0 0 54 54" aria-hidden="true">
+      <circle cx="27" cy="27" r="22"/>
+      <path d="M27 17v14"/>
+      <path d="M27 37.5v.5"/>
+    </svg>
+    <h1 id="titolo">Il tuo account non è abilitato a questa piattaforma</h1>
+    <p id="testo">Contatta il tuo referente per verificare l'abilitazione della tua organizzazione.</p>
+    <div class="azioni" id="azioni">
+      <a class="bottone secondario" href="/api/sso/login">Riprova l'accesso</a>
+    </div>
+    <div class="marchio">MET&Lambda;RE&Lambda;LITY</div>
+  </main>
+  <script>
+    // ?m=riprova → problema tecnico momentaneo, non un divieto: messaggio diverso.
+    if (new URLSearchParams(location.search).get('m') === 'riprova') {
+      document.getElementById('titolo').textContent = 'Qualcosa è andato storto durante l\'accesso';
+      document.getElementById('testo').textContent = 'Può capitare se la pagina di login è rimasta aperta troppo a lungo. Riprova: di solito al secondo tentativo va.';
+      document.getElementById('azioni').innerHTML = '<a class="bottone" href="/api/sso/login">Riprova l\'accesso</a>';
+    }
+  </script>
+</body>
+</html>
