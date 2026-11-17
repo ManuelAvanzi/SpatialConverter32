@@ -9,6 +9,7 @@ const archiver = require('archiver');
 const { blenderFriendlyGlb } = require('./glbtools');
 const { makeToken, checkPassword, isAuthed, requireAuth, COOKIE } = require('./auth');
 const store = require('./store');
+const nexus = require('./nexus');
 
 const app = express();
 const VIEWER_DIR = path.join(__dirname, '..', 'viewer');
@@ -103,6 +104,10 @@ app.post('/api/login', (req, res) => {
 });
 app.post('/api/logout', (req, res) => { res.clearCookie(COOKIE); res.json({ ok: true }); });
 app.get('/api/me', (req, res) => res.json({ authed: isAuthed(req) }));
+
+// ─── Integrazione Nexus (attivazione licenze organizzazioni) ────────────────
+// Autenticata dal solo header X-Nexus-Key: vedi docs/INTEGRAZIONE_NEXUS.md.
+app.post('/api/nexus/organizations', nexus.riceviOrganizzazione);
 
 // ─── Progetti ────────────────────────────────────────────────────────────────
 app.get('/api/projects', requireAuth, async (req, res) => {

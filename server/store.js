@@ -89,6 +89,10 @@ async function getAssetBuffer(key) {
     return Buffer.concat(chunks);
   } catch { return null; }
 }
+async function deleteAsset(key) {
+  const cl = s3(); if (!cl) throw new Error('S3 non configurato');
+  await cl.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+}
 
 // Copia TUTTI i file di una cartella asset su un nuovo prefisso. CopyObject lavora
 // LATO S3 (i byte non passano dal server): anche progetti pesanti si copiano in fretta.
@@ -294,5 +298,5 @@ async function deleteProject(slug) {
 module.exports = {
   available, listProjects, getProject, createProject, saveProject, deleteProject, slugify,
   listHistory, getHistoryVersion, restoreHistoryVersion, saveUserObjectsOnly,
-  putAsset, listAssetFiles, getAssetBuffer, getSignedAssetUrl, duplicateProject,
+  putAsset, listAssetFiles, getAssetBuffer, deleteAsset, getSignedAssetUrl, duplicateProject,
 };
