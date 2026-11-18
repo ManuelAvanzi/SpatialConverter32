@@ -43,7 +43,7 @@
 
   /* ── hero ───────────────────────────────────────────────── */
   .hero{position:relative;min-height:clamp(380px,56vh,560px);display:flex;align-items:flex-end;overflow:hidden}
-  .hero svg.cielo{position:absolute;inset:0;width:100%;height:100%}
+  .hero img.cielo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 38%}
   .hero .scrim{position:absolute;inset:0;background:
     linear-gradient(180deg,rgba(14,22,38,.15) 30%,rgba(14,22,38,.94) 92%),
     linear-gradient(90deg,rgba(14,22,38,.55),transparent 55%)}
@@ -75,7 +75,8 @@
   @media (prefers-reduced-motion:reduce){.card,.card:hover{transition:none;transform:none}}
   .cover{position:relative;aspect-ratio:16/9;border-radius:13px;overflow:hidden;
     background:var(--notte2);box-shadow:inset 0 0 0 1px rgba(238,241,248,.09)}
-  .cover img,.cover svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .cover img,.cover svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
+    filter:saturate(1.08) contrast(1.04)}  /* lega tra loro screenshot e copertine generate */
   .cover .targa{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:7px;
     font-size:.74rem;font-weight:600;background:rgba(14,22,38,.78);backdrop-filter:blur(4px)}
   .targa.modifica{color:var(--alba)}
@@ -103,30 +104,9 @@
   <div class="utente"><span class="nome">Prof.ssa Elena Bianchi</span><span class="tondo">EB</span></div>
 </header>
 
-<!-- Hero: il laboratorio in evidenza. Cielo disegnato, non uno screenshot stirato. -->
+<!-- Hero: il laboratorio in evidenza, con la copertina generata. -->
 <section class="hero">
-  <svg class="cielo" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <radialGradient id="sole" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#FFD9A8"/><stop offset="55%" stop-color="#FF8A3C"/><stop offset="100%" stop-color="#FF5900"/>
-      </radialGradient>
-      <radialGradient id="fondo" cx="72%" cy="30%" r="90%">
-        <stop offset="0%" stop-color="#23345E"/><stop offset="60%" stop-color="#121D36"/><stop offset="100%" stop-color="#0E1626"/>
-      </radialGradient>
-    </defs>
-    <rect width="1600" height="700" fill="url(#fondo)"/>
-    <g id="stelle" fill="#EEF1F8"></g>
-    <g transform="translate(1150,250)" stroke-width="1.3" fill="none">
-      <circle r="330" stroke="#2B3C66"/><circle r="250" stroke="#33466F"/>
-      <circle r="175" stroke="#3B5078"/><circle r="110" stroke="#465C84"/>
-      <circle r="58" fill="url(#sole)" stroke="none"/>
-      <circle cx="-110" r="13" fill="#9FD4FF" stroke="none"/>
-      <circle cx="175" cy="0" r="19" fill="#FFC9A3" stroke="none" transform="rotate(38)"/>
-      <g transform="rotate(-24)"><circle cx="250" r="24" fill="#D9A066" stroke="none"/>
-        <ellipse cx="250" rx="44" ry="12" stroke="#FFC9A3" transform="rotate(-18 250 0)"/></g>
-      <circle cx="330" cy="0" r="11" fill="#8FA8D8" stroke="none" transform="rotate(130)"/>
-    </g>
-  </svg>
+  <img class="cielo" src="covers-starter/sole.webp" alt="">
   <div class="scrim"></div>
   <div class="contenuto">
     <div class="occhiello">In evidenza per la tua scuola</div>
@@ -167,43 +147,12 @@
 const PROD = 'https://portale.metareality.it/api/asset';
 const cop = p => `${PROD}/${p}/cover.png`;
 
-// Copertine SVG "a tratto" per i 4 laboratori starter (ancora senza foto).
-const sfondi = { ia:['#182044','#0E1626'], clima:['#12303C','#0E1626'], roma:['#3A2318','#0E1626'], sole:['#1B1A3C','#0E1626'] };
-function svgCover(tipo, disegno) {
-  const [a,b] = sfondi[tipo];
-  return `<svg viewBox="0 0 320 180" role="img">
-    <defs><radialGradient id="g-${tipo}" cx="50%" cy="20%" r="110%">
-      <stop offset="0%" stop-color="${a}"/><stop offset="100%" stop-color="${b}"/></radialGradient></defs>
-    <rect width="320" height="180" fill="url(#g-${tipo})"/>
-    <g fill="none" stroke="#FFC9A3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${disegno}</g>
-  </svg>`;
-}
-const disegni = {
-  // rete neurale: tre strati di nodi collegati
-  ia: `${[40,90,140].map((y,i)=>`<circle cx="70" cy="${y}" r="7"/>`).join('')}
-      ${[55,115].map(y=>`<circle cx="160" cy="${y}" r="7"/>`).join('')}
-      <circle cx="250" cy="85" r="9" stroke="#FF8A3C"/>
-      ${[40,90,140].map(y=>[55,115].map(y2=>`<line x1="77" y1="${y}" x2="153" y2="${y2}" stroke-opacity=".45"/>`).join('')).join('')}
-      ${[55,115].map(y=>`<line x1="167" y1="${y}" x2="241" y2="85" stroke-opacity=".6"/>`).join('')}`,
-  // globo con meridiani e un'isoterma
-  clima: `<circle cx="160" cy="92" r="58"/><ellipse cx="160" cy="92" rx="58" ry="22"/>
-      <ellipse cx="160" cy="92" rx="26" ry="58"/>
-      <path d="M108 78q30 18 52 8t54 10" stroke="#FF8A3C"/>`,
-  // colonnato con frontone
-  roma: `<path d="M92 66l68-26 68 26z"/><line x1="92" y1="66" x2="228" y2="66"/>
-      ${[108,138,168,198].map(x=>`<line x1="${x}" y1="74" x2="${x}" y2="130"/><line x1="${x+14}" y1="74" x2="${x+14}" y2="130"/>`).join('')}
-      <line x1="92" y1="138" x2="228" y2="138"/>`,
-  // orbite e pianeti
-  sole: `<circle cx="160" cy="92" r="16" stroke="#FF8A3C"/><circle cx="160" cy="92" r="42"/>
-      <circle cx="160" cy="92" r="68"/><circle cx="202" cy="92" r="6" fill="#FFC9A3" stroke="none"/>
-      <circle cx="113" cy="46" r="8" fill="#9FD4FF" stroke="none"/><ellipse cx="113" cy="46" rx="16" ry="5"/>`,
-};
-
+// Copertine dei 4 starter: generate con ComfyUI (FLUX klein), file locali in covers-starter/.
 const scuola = [
   { nuovo:true },
   { t:'Il nostro cantiere sicuro', m:'Copia di "Sicurezza nel cantiere edile" — classe 4ªB', img:cop('sicurezza-nel-cantiere-edile-e-percezione-del-rischio'), tag:['modifica','Modificabile'] },
   { t:'Energia: la centrale della 5ªA', m:'Creato dal prof. Riva con la classe', img:cop('energia-smart-energy-materials-hub'), tag:['modifica','Modificabile'] },
-  { t:'Sistema Solare — versione nostra', m:'Copia dello starter, con le schede dei ragazzi', svg:svgCover('sole',disegni.sole), tag:['modifica','Modificabile'] },
+  { t:'Sistema Solare — versione nostra', m:'Copia dello starter, con le schede dei ragazzi', img:'covers-starter/sole.webp', tag:['modifica','Modificabile'] },
 ];
 const assegnati = [
   { t:'Sicurezza nel cantiere edile', m:'Percezione del rischio, scenari e quiz', img:cop('sicurezza-nel-cantiere-edile-e-percezione-del-rischio') },
@@ -213,10 +162,10 @@ const assegnati = [
   { t:'Hotel sicuro in VR', m:'Sicurezza sul lavoro nell\'hotellerie', img:cop('hotel-sicuro-in-vr') },
 ];
 const starter = [
-  { t:'Dentro l\'IA', m:'Cammina in una rete neurale e guarda come impara', svg:svgCover('ia',disegni.ia) },
-  { t:'Pianeta vivo', m:'Clima ed ecosistemi, con dati veri', svg:svgCover('clima',disegni.clima) },
-  { t:'Antica Roma', m:'Il foro, le voci, la vita quotidiana', svg:svgCover('roma',disegni.roma) },
-  { t:'Sistema Solare', m:'I pianeti in scala, le distanze vere', svg:svgCover('sole',disegni.sole) },
+  { t:'Dentro l\'IA', m:'Cammina in una rete neurale e guarda come impara', img:'covers-starter/ia.webp' },
+  { t:'Pianeta vivo', m:'Clima ed ecosistemi, con dati veri', img:'covers-starter/clima.webp' },
+  { t:'Antica Roma', m:'Il foro, le voci, la vita quotidiana', img:'covers-starter/roma.webp' },
+  { t:'Sistema Solare', m:'I pianeti in scala, le distanze vere', img:'covers-starter/sole.webp' },
 ];
 
 function card(c) {
@@ -231,12 +180,6 @@ function card(c) {
 document.getElementById('riga-scuola').innerHTML = scuola.map(card).join('');
 document.getElementById('riga-assegnati').innerHTML = assegnati.map(card).join('');
 document.getElementById('riga-starter').innerHTML = starter.map(card).join('');
-
-// stelle del cielo del hero (posizioni fisse, niente random a ogni load)
-let seme = 7;
-const rnd = () => (seme = seme * 16807 % 2147483647) / 2147483647;
-document.getElementById('stelle').innerHTML = Array.from({length: 90}, () =>
-  `<circle cx="${(rnd()*1600).toFixed(0)}" cy="${(rnd()*620).toFixed(0)}" r="${(rnd()*1.3+.4).toFixed(1)}" opacity="${(rnd()*.5+.25).toFixed(2)}"/>`).join('');
 </script>
 </body>
 </html>
