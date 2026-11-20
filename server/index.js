@@ -90,6 +90,9 @@ app.get('/api/asset/*', async (req, res) => {
   try {
     const key = req.params[0];
     if (!key) return res.status(400).send('key mancante');
+    // I documenti dell'integrazione Nexus (organizzazioni, licenze, utenti) vivono
+    // nello stesso bucket ma sono dati riservati, non asset da servire.
+    if (key.startsWith('_nexus/')) return res.status(404).send('Not found');
     const url = await store.getSignedAssetUrl(key);
     if (!url) return res.status(503).send('Storage non configurato');
     res.set('Cache-Control', 'no-store');   // l'URL firmato scade: non cacheare il redirect
