@@ -4,182 +4,281 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>I laboratori della tua scuola</title>
-<!-- PROTOTIPO con dati finti: home di atterraggio per le scuole (visione prodotto,
-     da far approvare). Non collegata al login: quando la Parte B andrà a regime,
-     qui arriveranno sessione SSO + progetti veri dell'organizzazione. -->
+<!-- PROTOTIPO con dati finti: home di atterraggio per le scuole, nello stesso
+     linguaggio visivo della home "catalogo" di AVATAR-REALTIME (richiesta 22/11).
+     Quando la Parte B andrà a regime: sessione SSO + progetti veri dell'organizzazione. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --notte:#0E1626; --notte2:#15203A; --velo:#1D2A4A;
-    --arancio:#FF5900; --alba:#FFC9A3;
-    --latte:#EEF1F8; --grigioblu:#93A0BC;
-    --gutter:clamp(16px,4vw,52px);
+  :root {
+    --notte:#080c18; --velluto:#111830; --riga:#263154;
+    --luce:#eef1f8; --nebbia:#a2abc2; --accento:#FF5900;
+    --pad: clamp(18px, 4vw, 60px);
+    --font: "Figtree", "Segoe UI", system-ui, sans-serif;
   }
-  *{box-sizing:border-box;margin:0}
-  html{scroll-behavior:smooth}
-  body{background:var(--notte);color:var(--latte);font:15px/1.55 "Instrument Sans",system-ui,sans-serif}
-  a{color:inherit;text-decoration:none}
-  :focus-visible{outline:2px solid var(--alba);outline-offset:3px;border-radius:4px}
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--notte); scroll-behavior:smooth; }
+  body { color:var(--luce); font:400 16px/1.5 var(--font); -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  a { color:inherit; text-decoration:none; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accento); outline-offset:3px; border-radius:6px; }
 
-  /* ── barra alta ─────────────────────────────────────────── */
-  header{
-    position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:18px;
-    padding:14px var(--gutter);
-    background:linear-gradient(180deg,rgba(14,22,38,.92),rgba(14,22,38,.75));
-    backdrop-filter:blur(10px);
+  /* ── barra alta ───────────────────────────────────────────── */
+  .top { position:fixed; inset:0 0 auto 0; z-index:20; display:flex; align-items:center;
+    gap:clamp(12px, 2.4vw, 30px); padding:14px var(--pad); transition:background .25s;
+    background:linear-gradient(rgba(8,12,24,.85), rgba(8,12,24,0)); }
+  .top.piena { background:rgba(8,12,24,.96); box-shadow:0 1px 0 var(--riga); }
+  .marca { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.1em; font-size:15px; white-space:nowrap; }
+  .marca i { width:22px; height:22px; border-radius:7px; flex:none;
+    background:linear-gradient(135deg, #DD6227, #B5447F 55%, #4B87DB); }
+  .scuola-nome { color:var(--nebbia); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .top .destra { margin-left:auto; display:flex; align-items:center; gap:10px; flex:none; }
+  .utente { font-size:14px; padding:8px 14px; border:1px solid var(--riga); border-radius:999px;
+    background:rgba(17,24,48,.85); color:var(--nebbia); white-space:nowrap; }
+  .tondo { width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    background:var(--velluto); border:1px solid var(--riga); color:var(--accento); font-weight:700; font-size:13px; }
+
+  /* ── hero a giostra ───────────────────────────────────────── */
+  .manifesto { position:relative; min-height:clamp(430px, 72vh, 640px); display:flex; align-items:flex-end; overflow:hidden; }
+  .sfondo { position:absolute; inset:0; background-size:cover; background-position:62% 35%;
+    opacity:0; transition:opacity .8s ease; }
+  .sfondo.viva { opacity:1; }
+  .manifesto::after { content:""; position:absolute; inset:0; background:
+    linear-gradient(to right, var(--notte) 24%, rgba(8,12,24,.8) 38%, rgba(8,12,24,.15) 60%, rgba(8,12,24,0) 74%),
+    linear-gradient(to top, var(--notte) 0%, rgba(8,12,24,.55) 16%, rgba(8,12,24,0) 42%); }
+  .scheda { position:relative; z-index:2; width:min(36rem, 100%); padding:0 var(--pad) clamp(56px, 9vh, 90px); }
+  .generi { list-style:none; padding:0; display:flex; gap:8px; font-size:14px; font-weight:600; margin-bottom:14px; }
+  .generi li { padding:4px 10px; border-radius:999px; background:rgba(255,89,0,.16); color:#ffb48a; }
+  .generi li.piano { background:rgba(238,241,248,.12); color:var(--luce); }
+  .scheda h1 { font-weight:800; font-size:clamp(2rem, 4.6vw, 3.4rem); line-height:1.02; letter-spacing:-.02em; margin-bottom:12px; text-wrap:balance; }
+  .scheda .descr { color:var(--nebbia); font-size:clamp(15px, 1.3vw, 17px); max-width:46ch; margin-bottom:22px; }
+  .azioni { display:flex; gap:12px; flex-wrap:wrap; }
+  .btn { font:650 16px/1 var(--font); display:inline-flex; align-items:center; gap:10px;
+    padding:15px 24px; border-radius:10px; border:1px solid transparent; background:rgba(238,241,248,.16); }
+  .btn:hover { background:rgba(238,241,248,.26); }
+  .btn.vai { background:var(--luce); color:#0a0f1c; }
+  .btn.vai:hover { background:#fff; }
+  .btn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .btn.vai svg { fill:currentColor; stroke:none; }
+  .passi { position:absolute; z-index:3; right:var(--pad); bottom:clamp(56px, 9vh, 90px); display:flex; gap:8px; }
+  .passi button { position:relative; width:34px; height:5px; border-radius:3px; background:rgba(238,241,248,.25); overflow:hidden; }
+  .passi button[aria-current=true]::after { content:""; position:absolute; inset:0; background:var(--luce);
+    transform-origin:left; animation:avanza var(--giro, 7s) linear both; }
+  @keyframes avanza { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+  @media (prefers-reduced-motion:reduce) { .passi button[aria-current=true]::after { animation:none; transform:none; } }
+
+  /* ── file di laboratori ───────────────────────────────────── */
+  .fila { margin-top:clamp(28px, 4vw, 44px); position:relative; }
+  .fila h2 { margin:0 var(--pad) 12px; font-weight:700; font-size:clamp(1.15rem, 1.7vw, 1.45rem);
+    letter-spacing:-.01em; display:flex; align-items:baseline; gap:12px; }
+  .fila h2 small { color:var(--nebbia); font-weight:400; font-size:14px; }
+  .nastro { display:flex; gap:clamp(10px, 1.2vw, 16px); padding:8px var(--pad) 14px; overflow-x:auto;
+    scroll-snap-type:x proximity; scroll-padding-inline:var(--pad); scrollbar-width:none; }
+  .nastro::-webkit-scrollbar { display:none; }
+  .tessera { flex:none; width:clamp(230px, 24vw, 350px); scroll-snap-align:start; cursor:pointer; }
+  .tessera .foto { position:relative; display:block; aspect-ratio:16/9; border-radius:10px; overflow:hidden;
+    background:var(--velluto); outline:1px solid rgba(238,241,248,.1); outline-offset:-1px;
+    box-shadow:0 14px 30px -18px #000; transition:transform .18s, outline-color .18s; }
+  .tessera img { width:100%; height:100%; object-fit:cover; object-position:50% 35%; display:block; }
+  .tessera .foto::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(to top, rgba(8,12,24,.9) 0%, rgba(8,12,24,0) 55%); }
+  .tessera .titolo { position:absolute; z-index:1; left:12px; right:12px; bottom:10px; font-weight:700;
+    font-size:clamp(15px, 1.4vw, 19px); line-height:1.1; letter-spacing:-.01em; text-wrap:balance; }
+  .tessera .sigla { position:absolute; z-index:1; top:10px; right:10px; font-size:12px; font-weight:700;
+    padding:3px 7px; border-radius:6px; background:rgba(8,12,24,.75); color:#ffb48a; }
+  .tessera .chi { display:block; margin-top:8px; font-size:14px; color:var(--nebbia);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tessera .chi b { color:var(--luce); font-weight:600; }
+  .tessera:hover .foto, .tessera:focus-visible .foto { transform:scale(1.05); outline:2px solid var(--luce); }
+
+  /* riquadro "nuovo laboratorio" */
+  .nuovo .foto { display:grid; place-items:center; outline:1.5px dashed rgba(255,180,138,.45); box-shadow:none;
+    background:radial-gradient(90% 130% at 50% 115%, rgba(255,89,0,.16), transparent 60%), var(--velluto); }
+  .nuovo .foto::after { content:none; }
+  .nuovo .foto svg { width:52px; height:52px; fill:none; stroke:#ffb48a; stroke-width:1.6; stroke-linejoin:round; }
+  .nuovo:hover .foto { outline-color:var(--accento); }
+
+  .freccia { position:absolute; z-index:5; top:calc(50% + 4px); translate:0 -50%; width:44px; height:44px;
+    border-radius:50%; border:1px solid var(--riga); background:rgba(8,12,24,.88); display:grid; place-items:center;
+    opacity:0; transition:opacity .15s; }
+  .freccia svg { width:18px; height:18px; fill:none; stroke:var(--luce); stroke-width:2; stroke-linecap:round; }
+  .freccia.sx { left:10px; } .freccia.dx { right:10px; }
+  .fila:hover .freccia, .freccia:focus-visible { opacity:1; }
+  @media (hover:none) { .freccia { display:none; } }
+
+  /* ── pannello "costruite" ─────────────────────────────────── */
+  .crea { margin:clamp(40px, 6vw, 72px) var(--pad) 0; padding:clamp(24px, 4vw, 44px); border-radius:16px;
+    background:linear-gradient(120deg, #1a2247, #111830 60%); display:flex; flex-wrap:wrap; align-items:center;
+    gap:18px 40px; outline:1px solid var(--riga); outline-offset:-1px; }
+  .crea h2 { margin:0; font-weight:800; letter-spacing:-.02em; font-size:clamp(1.5rem, 2.8vw, 2.3rem); line-height:1.05; flex:1 1 20rem; }
+  .crea p { margin:8px 0 0; color:var(--nebbia); font-size:16px; line-height:1.5; max-width:34rem; }
+  .crea .btn { background:var(--accento); color:#fff; }
+  .crea .btn:hover { background:#ff6d1f; }
+
+  footer { padding:36px var(--pad) 44px; color:var(--nebbia); font-size:14px; }
+
+  @media (max-width:640px) {
+    .scuola-nome { display:none; }
+    .utente { display:none; }
+    .passi { display:none; }
   }
-  .marchio{font:700 15px/1 "Bricolage Grotesque";letter-spacing:.13em}
-  .marchio b{color:var(--arancio);font-weight:700}
-  .scuola{color:var(--grigioblu);font-size:.95rem;border-left:1px solid var(--velo);padding-left:18px;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .utente{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--grigioblu);font-size:.9rem;white-space:nowrap}
-  @media (max-width:640px){ .utente .nome{display:none} .marchio{font-size:13px} }
-  .utente .tondo{
-    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
-    background:var(--velo);color:var(--alba);font:600 13px "Bricolage Grotesque";
-  }
-
-  /* ── hero ───────────────────────────────────────────────── */
-  .hero{position:relative;min-height:clamp(380px,56vh,560px);display:flex;align-items:flex-end;overflow:hidden}
-  .hero img.cielo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 38%}
-  .hero .scrim{position:absolute;inset:0;background:
-    linear-gradient(180deg,rgba(14,22,38,.15) 30%,rgba(14,22,38,.94) 92%),
-    linear-gradient(90deg,rgba(14,22,38,.55),transparent 55%)}
-  .hero .contenuto{position:relative;padding:0 var(--gutter) 46px;max-width:680px;animation:alza .6s ease}
-  @keyframes alza{from{transform:translateY(14px)}to{transform:none}}
-  @media (prefers-reduced-motion:reduce){.hero .contenuto{animation:none}}
-  .hero .occhiello{color:var(--alba);font-weight:500;margin-bottom:10px}
-  .hero h1{font:800 clamp(2.3rem,5.2vw,3.9rem)/1.04 "Bricolage Grotesque";letter-spacing:-.015em;margin-bottom:14px}
-  .hero p{color:var(--grigioblu);max-width:52ch;margin-bottom:24px}
-  .azioni{display:flex;gap:12px;flex-wrap:wrap}
-  .btn{display:inline-flex;align-items:center;gap:9px;padding:12px 24px;border-radius:10px;
-    font:600 .95rem "Instrument Sans";cursor:pointer;border:0}
-  .btn svg{width:17px;height:17px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-  .btn.pieno{background:var(--arancio);color:#fff}
-  .btn.pieno:hover{background:#ff6d1f}
-  .btn.vuoto{background:rgba(238,241,248,.08);color:var(--latte);border:1px solid rgba(238,241,248,.22)}
-  .btn.vuoto:hover{background:rgba(238,241,248,.14)}
-
-  /* ── scaffali ───────────────────────────────────────────── */
-  .scaffale{margin:34px 0 6px}
-  .scaffale h2{font:600 1.3rem "Bricolage Grotesque";padding:0 var(--gutter);margin-bottom:4px}
-  .scaffale .sotto{color:var(--grigioblu);font-size:.9rem;padding:0 var(--gutter);margin-bottom:14px}
-  .riga{display:flex;gap:16px;overflow-x:auto;padding:6px var(--gutter) 22px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:rgba(147,160,188,.18) transparent}
-  .riga::-webkit-scrollbar{height:5px}
-  .riga::-webkit-scrollbar-thumb{background:rgba(147,160,188,.18);border-radius:3px}
-  .riga::-webkit-scrollbar-track{background:transparent}
-  .card{flex:0 0 clamp(240px,26vw,350px);scroll-snap-align:start;cursor:pointer;transition:transform .18s ease}
-  .card:hover{transform:translateY(-4px)}
-  @media (prefers-reduced-motion:reduce){.card,.card:hover{transition:none;transform:none}}
-  .cover{position:relative;aspect-ratio:16/9;border-radius:13px;overflow:hidden;
-    background:var(--notte2);box-shadow:inset 0 0 0 1px rgba(238,241,248,.09)}
-  .cover img,.cover svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
-    filter:saturate(1.08) contrast(1.04)}  /* lega tra loro screenshot e copertine generate */
-  .cover .targa{position:absolute;left:10px;bottom:10px;padding:4px 10px;border-radius:7px;
-    font-size:.74rem;font-weight:600;background:rgba(14,22,38,.78);backdrop-filter:blur(4px)}
-  .targa.modifica{color:var(--alba)}
-  .targa.visita{color:#9FD4FF}
-  .card h3{font:600 1rem "Bricolage Grotesque";margin:11px 2px 2px}
-  .card .meta{color:var(--grigioblu);font-size:.84rem;margin:0 2px}
-
-  /* riquadro "nuovo laboratorio": il cubo a tratto */
-  .nuovo .cover{display:grid;place-items:center;background:
-    radial-gradient(90% 120% at 50% 110%,rgba(255,89,0,.14),transparent 60%),var(--notte2);
-    border:1.5px dashed rgba(255,201,163,.4);box-shadow:none}
-  .nuovo .cover svg.cubo{position:static;width:64px;height:64px;stroke:var(--alba);stroke-width:1.6;fill:none;stroke-linejoin:round}
-  .nuovo:hover .cover{border-color:var(--arancio)}
-
-  footer{display:flex;align-items:center;gap:10px;color:var(--grigioblu);font-size:.82rem;
-    padding:34px var(--gutter) 40px}
-  footer svg{width:16px;height:16px;stroke:var(--grigioblu);stroke-width:1.5;fill:none;stroke-linejoin:round}
 </style>
 </head>
 <body>
 
-<header>
-  <div class="marchio">MET<b>&Lambda;</b>RE<b>&Lambda;</b>LITY</div>
-  <div class="scuola">ITS Alessandro Volta</div>
-  <div class="utente"><span class="nome">Prof.ssa Elena Bianchi</span><span class="tondo">EB</span></div>
+<header class="top" id="top">
+  <div class="marca"><i></i>MET&Lambda;RE&Lambda;LITY</div>
+  <div class="scuola-nome">ITS Alessandro Volta</div>
+  <div class="destra">
+    <span class="utente">Prof.ssa Elena Bianchi</span>
+    <span class="tondo">EB</span>
+  </div>
 </header>
 
-<!-- Hero: il laboratorio in evidenza, con la copertina generata. -->
-<section class="hero">
-  <img class="cielo" src="covers-starter/sole.webp" alt="">
-  <div class="scrim"></div>
-  <div class="contenuto">
-    <div class="occhiello">In evidenza per la tua scuola</div>
-    <h1>Sistema Solare</h1>
-    <p>Cammina tra i pianeti in scala, confronta le orbite e porta la classe a toccare le distanze che sui libri restano numeri.</p>
+<!-- Hero a giostra: i 4 laboratori inclusi, uno alla volta -->
+<section class="manifesto" id="manifesto">
+  <div class="sfondo" id="sfondo-a"></div>
+  <div class="sfondo" id="sfondo-b"></div>
+  <div class="scheda">
+    <ul class="generi"><li id="h-pill"></li><li class="piano">Incluso per la tua scuola</li></ul>
+    <h1 id="h-titolo"></h1>
+    <p class="descr" id="h-descr"></p>
     <div class="azioni">
-      <button class="btn pieno"><svg viewBox="0 0 24 24"><path d="M5 3l14 9-14 9z"/></svg>Entra nel laboratorio</button>
-      <button class="btn vuoto"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>Crea una copia da modificare</button>
+      <button class="btn vai"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Entra nel laboratorio</button>
+      <button class="btn"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>Crea una copia da modificare</button>
     </div>
   </div>
+  <div class="passi" id="passi" role="tablist" aria-label="Laboratorio in evidenza"></div>
 </section>
 
-<section class="scaffale">
-  <h2>I laboratori della tua scuola</h2>
-  <div class="sotto">Creati o duplicati dai vostri docenti: si aprono e si modificano con l'editor.</div>
-  <div class="riga" id="riga-scuola"></div>
+<section class="fila" id="fila-scuola">
+  <h2>I laboratori della tua scuola <small>4 laboratori</small></h2>
+  <div class="nastro"></div>
 </section>
 
-<section class="scaffale">
-  <h2>Assegnati dalla redazione</h2>
-  <div class="sotto">Pronti da visitare. Ogni laboratorio si può duplicare: la copia diventa vostra e si può modificare.</div>
-  <div class="riga" id="riga-assegnati"></div>
+<section class="fila" id="fila-assegnati">
+  <h2>Assegnati dalla redazione <small>5 laboratori, si possono duplicare</small></h2>
+  <div class="nastro"></div>
 </section>
 
-<section class="scaffale">
-  <h2>Da dove partire</h2>
-  <div class="sotto">Quattro laboratori inclusi per ogni scuola: usali così come sono o come base per i vostri.</div>
-  <div class="riga" id="riga-starter"></div>
+<section class="fila" id="fila-starter">
+  <h2>Da dove partire <small>inclusi per ogni scuola</small></h2>
+  <div class="nastro"></div>
 </section>
 
-<footer>
-  <svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12L3 7M12 12v10"/></svg>
-  Una piattaforma CarraroLab — prototipo con dati di esempio
-</footer>
+<section class="crea">
+  <div>
+    <h2>Il bello è costruirli</h2>
+    <p>Ogni laboratorio assegnato si può duplicare: la copia è vostra e si apre nell'editor.
+       Oppure si parte da una scena vuota e si costruisce da zero, con la classe.</p>
+  </div>
+  <button class="btn">Apri l'editor</button>
+</section>
+
+<footer>Una piattaforma CarraroLab — prototipo con dati di esempio</footer>
 
 <script>
 // ── Dati FINTI del prototipo ─────────────────────────────────────────────────
 const PROD = 'https://portale.metareality.it/api/asset';
 const cop = p => `${PROD}/${p}/cover.png`;
 
-// Copertine dei 4 starter: generate con ComfyUI (FLUX klein), file locali in covers-starter/.
-const scuola = [
-  { nuovo:true },
-  { t:'Il nostro cantiere sicuro', m:'Copia di "Sicurezza nel cantiere edile" — classe 4ªB', img:cop('sicurezza-nel-cantiere-edile-e-percezione-del-rischio'), tag:['modifica','Modificabile'] },
-  { t:'Energia: la centrale della 5ªA', m:'Creato dal prof. Riva con la classe', img:cop('energia-smart-energy-materials-hub'), tag:['modifica','Modificabile'] },
-  { t:'Sistema Solare — versione nostra', m:'Copia dello starter, con le schede dei ragazzi', img:'covers-starter/sole.webp', tag:['modifica','Modificabile'] },
-];
-const assegnati = [
-  { t:'Sicurezza nel cantiere edile', m:'Percezione del rischio, scenari e quiz', img:cop('sicurezza-nel-cantiere-edile-e-percezione-del-rischio') },
-  { t:'Sostenibilità nelle costruzioni', m:'Materiali e scelte progettuali', img:cop('sostenibilita-nelle-costruzioni') },
-  { t:'Materiali sostenibili', m:'Il laboratorio dei materiali del futuro', img:cop('energia-smart-energy-materials-hub') },
-  { t:'Filiera tessile', m:'Dal filato al tessuto, in 3D', img:cop('filiera-tessile') },
-  { t:'Hotel sicuro in VR', m:'Sicurezza sul lavoro nell\'hotellerie', img:cop('hotel-sicuro-in-vr') },
-];
-const starter = [
-  { t:'Dentro l\'IA', m:'Cammina in una rete neurale e guarda come impara', img:'covers-starter/ia.webp' },
-  { t:'Pianeta vivo', m:'Clima ed ecosistemi, con dati veri', img:'covers-starter/clima.webp' },
-  { t:'Antica Roma', m:'Il foro, le voci, la vita quotidiana', img:'covers-starter/roma.webp' },
-  { t:'Sistema Solare', m:'I pianeti in scala, le distanze vere', img:'covers-starter/sole.webp' },
+const EVIDENZA = [
+  { img:'covers-starter/sole.webp', pill:'Scienze', titolo:'Sistema Solare',
+    descr:'Cammina tra i pianeti in scala, confronta le orbite e porta la classe a toccare le distanze che sui libri restano numeri.' },
+  { img:'covers-starter/ia.webp', pill:'Tecnologia', titolo:"Dentro l'IA",
+    descr:'Una rete neurale grande come una sala: si entra, si vede come impara, si capisce perché sbaglia.' },
+  { img:'covers-starter/clima.webp', pill:'Scienze della Terra', titolo:'Pianeta vivo',
+    descr:'Il globo con i dati veri del clima: correnti, temperature e un secolo di cambiamenti da esplorare.' },
+  { img:'covers-starter/roma.webp', pill:'Storia', titolo:'Antica Roma',
+    descr:'Il foro ricostruito al tramonto: le voci, i mestieri e la vita quotidiana della città antica.' },
 ];
 
-function card(c) {
-  if (c.nuovo) return `<a class="card nuovo" href="#"><div class="cover">
-      <svg class="cubo" viewBox="0 0 64 64"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M32 32l24-13M32 32L8 19M32 32v26"/><path d="M32 22v12M26 28h12" stroke-width="2.2"/></svg>
-    </div><h3>Nuovo laboratorio</h3><p class="meta">Parti da una scena vuota</p></a>`;
-  const visual = c.img ? `<img src="${c.img}" alt="" loading="lazy">` : c.svg;
-  const targa = c.tag ? `<span class="targa ${c.tag[0]}">${c.tag[1]}</span>` : '';
-  return `<a class="card" href="#"><div class="cover">${visual}${targa}</div>
-    <h3>${c.t}</h3><p class="meta">${c.m}</p></a>`;
+const SCUOLA = [
+  { nuovo:true },
+  { t:'Il nostro cantiere sicuro', img:cop('sicurezza-nel-cantiere-edile-e-percezione-del-rischio'),
+    sigla:'Modificabile', chi:'<b>4ªB</b> · copia di "Sicurezza nel cantiere edile"' },
+  { t:'Energia: la centrale della 5ªA', img:cop('energia-smart-energy-materials-hub'),
+    sigla:'Modificabile', chi:'<b>Prof. Riva</b> · creato con la classe' },
+  { t:'Sistema Solare — versione nostra', img:'covers-starter/sole.webp',
+    sigla:'Modificabile', chi:'<b>5ªA</b> · copia dello starter con le schede dei ragazzi' },
+];
+const ASSEGNATI = [
+  { t:'Sicurezza nel cantiere edile', img:cop('sicurezza-nel-cantiere-edile-e-percezione-del-rischio'), chi:'<b>Redazione</b> · scenari e quiz sul rischio' },
+  { t:'Sostenibilità nelle costruzioni', img:cop('sostenibilita-nelle-costruzioni'), chi:'<b>Redazione</b> · materiali e scelte progettuali' },
+  { t:'Materiali sostenibili', img:cop('energia-smart-energy-materials-hub'), chi:'<b>Redazione</b> · i materiali del futuro' },
+  { t:'Filiera tessile', img:cop('filiera-tessile'), chi:'<b>Redazione</b> · dal filato al tessuto' },
+  { t:'Hotel sicuro in VR', img:cop('hotel-sicuro-in-vr'), chi:'<b>Redazione</b> · sicurezza nell\'hotellerie' },
+];
+const STARTER = [
+  { t:"Dentro l'IA", img:'covers-starter/ia.webp', chi:'<b>Incluso</b> · cammina in una rete neurale' },
+  { t:'Pianeta vivo', img:'covers-starter/clima.webp', chi:'<b>Incluso</b> · clima ed ecosistemi, dati veri' },
+  { t:'Antica Roma', img:'covers-starter/roma.webp', chi:'<b>Incluso</b> · il foro, le voci, la vita' },
+  { t:'Sistema Solare', img:'covers-starter/sole.webp', chi:'<b>Incluso</b> · i pianeti in scala' },
+];
+
+// ── card ─────────────────────────────────────────────────────
+function tessera(c) {
+  if (c.nuovo) return `<a class="tessera nuovo" href="#"><span class="foto">
+      <svg viewBox="0 0 64 64"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M32 32l24-13M32 32L8 19M32 32v26"/><path d="M32 22v12M26 28h12" stroke-width="2.2"/></svg>
+    </span><span class="chi"><b>Nuovo laboratorio</b> · parti da una scena vuota</span></a>`;
+  return `<a class="tessera" href="#"><span class="foto"><img src="${c.img}" alt="" loading="lazy">
+      ${c.sigla ? `<span class="sigla">${c.sigla}</span>` : ''}<span class="titolo">${c.t}</span></span>
+    <span class="chi">${c.chi}</span></a>`;
 }
-document.getElementById('riga-scuola').innerHTML = scuola.map(card).join('');
-document.getElementById('riga-assegnati').innerHTML = assegnati.map(card).join('');
-document.getElementById('riga-starter').innerHTML = starter.map(card).join('');
+function riempi(id, dati) {
+  const fila = document.getElementById(id);
+  fila.querySelector('.nastro').innerHTML = dati.map(tessera).join('');
+  // frecce di scorrimento (compaiono al passaggio, come nel catalogo)
+  for (const [cls, dir, d] of [['sx','Indietro',-1], ['dx','Avanti',1]]) {
+    const b = document.createElement('button');
+    b.className = 'freccia ' + cls; b.setAttribute('aria-label', dir);
+    b.innerHTML = d < 0 ? '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
+                        : '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+    b.onclick = () => fila.querySelector('.nastro').scrollBy({ left: d * fila.clientWidth * .8, behavior: 'smooth' });
+    fila.appendChild(b);
+  }
+}
+riempi('fila-scuola', SCUOLA);
+riempi('fila-assegnati', ASSEGNATI);
+riempi('fila-starter', STARTER);
+
+// ── giostra del hero ─────────────────────────────────────────
+const GIRO = 7000;
+let corrente = 0, lato = 0, timer = null;
+const sfondi = [document.getElementById('sfondo-a'), document.getElementById('sfondo-b')];
+const passi = document.getElementById('passi');
+EVIDENZA.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', s.titolo);
+  b.onclick = () => { mostra(i); riparti(); };
+  passi.appendChild(b);
+  new Image().src = s.img;   // precarica
+});
+function mostra(i) {
+  corrente = i;
+  const s = EVIDENZA[i];
+  lato = 1 - lato;
+  sfondi[lato].style.backgroundImage = `url('${s.img}')`;
+  sfondi[lato].classList.add('viva');
+  sfondi[1 - lato].classList.remove('viva');
+  document.getElementById('h-pill').textContent = s.pill;
+  document.getElementById('h-titolo').textContent = s.titolo;
+  document.getElementById('h-descr').textContent = s.descr;
+  [...passi.children].forEach((b, j) => {
+    b.removeAttribute('aria-current');
+    if (j === i) { b.style.setProperty('--giro', GIRO + 'ms'); b.setAttribute('aria-current', 'true'); }
+  });
+}
+function riparti() {
+  clearInterval(timer);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    timer = setInterval(() => mostra((corrente + 1) % EVIDENZA.length), GIRO);
+}
+mostra(0); riparti();
+
+// barra alta piena dopo il primo scroll
+addEventListener('scroll', () => document.getElementById('top').classList.toggle('piena', scrollY > 24), { passive: true });
 </script>
 </body>
 </html>
