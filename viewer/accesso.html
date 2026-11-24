@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="it" data-stile="notte">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accedi — MetaReality</title>
+<!-- PROTOTIPO: pagina di accesso unica per tutti gli utenti (la distinzione
+     free/base/avanzato avviene DOPO il login, da ruoli e licenze).
+     Impostazione presa dalla pagina di Immersive Academia (modulo a sinistra,
+     carosello fotografico con didascalia a destra), resa nel linguaggio della
+     home scuola. Il selettore in basso a sinistra mostra 4 varianti di
+     colore e font: è solo per le demo interne.
+     Quando la Parte B andrà a regime, questa grafica va replicata nel tema
+     Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Sora:wght@400..800&family=Fraunces:opsz,wght@9..144,400..800&display=swap" rel="stylesheet">
+<style>
+  /* ── variante di default: NOTTE (la home scuola) ─────────────── */
+  :root {
+    --fondo:#05070f; --alone:#0b1228; --lastra:#0c1222; --campo:#111830;
+    --riga:#222c4e; --testo:#eef1f8; --sommesso:#a2abc2; --accento:#FF5900;
+    --accento-caldo:#ff6d1f; --ombra:#000; --grana:.075;
+    --font:"Figtree", "Segoe UI", system-ui, sans-serif;
+    --font-titoli:var(--font);
+  }
+  [data-stile="grafite"] {
+    --fondo:#0a0a0d; --alone:#17171d; --lastra:#131318; --campo:#1a1a21;
+    --riga:#2b2b33; --testo:#f2f1ee; --sommesso:#a5a4a0;
+    --font:"Sora", "Segoe UI", system-ui, sans-serif;
+    --font-titoli:var(--font);
+  }
+  [data-stile="carta"] {
+    --fondo:#f2efe7; --alone:#fffdf6; --lastra:#ffffff; --campo:#faf8f2;
+    --riga:#e0dacb; --testo:#1d1a15; --sommesso:#6e675a;
+    --ombra:rgba(62,50,28,.4); --grana:.05;
+  }
+  [data-stile="editoriale"] {
+    --fondo:#f6f1e6; --alone:#fffaf0; --lastra:#fffdf8; --campo:#faf6ec;
+    --riga:#e6ddc9; --testo:#231f18; --sommesso:#786f5f;
+    --ombra:rgba(62,50,28,.4); --grana:.05;
+    --font-titoli:"Fraunces", Georgia, serif;
+  }
+
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--fondo); }
+  body { color:var(--testo); font:400 16px/1.5 var(--font); -webkit-font-smoothing:antialiased;
+    min-height:100svh; overflow-x:hidden;
+    background:radial-gradient(130% 90% at 50% -12%, var(--alone) 0%, var(--fondo) 58%) fixed; }
+  a { color:inherit; text-decoration:none; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accento); outline-offset:3px; border-radius:6px; }
+
+  .pagina { display:grid; grid-template-columns:clamp(360px, 34vw, 480px) 1fr; min-height:100svh; }
+
+  /* ── colonna del modulo ──────────────────────────────────────── */
+  .colonna { display:flex; flex-direction:column; padding:clamp(22px, 3.2vw, 44px) clamp(26px, 3.6vw, 60px); }
+  .marca { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.1em; font-size:15px; }
+  .marca i { width:22px; height:22px; border-radius:7px; flex:none;
+    background:linear-gradient(135deg, #DD6227, #B5447F 55%, #4B87DB); }
+
+  .modulo { margin:auto 0; padding:clamp(28px, 5vh, 56px) 0; width:100%; max-width:24rem; }
+  .modulo h1 { font-family:var(--font-titoli); font-weight:800; letter-spacing:-.02em;
+    font-size:clamp(1.9rem, 2.6vw, 2.5rem); line-height:1.05; margin-bottom:10px; }
+  [data-stile="editoriale"] .modulo h1 { font-weight:600; letter-spacing:0; }
+  .modulo .invito { color:var(--sommesso); margin-bottom:30px; }
+
+  .campo { display:block; margin-bottom:18px; }
+  .campo span { display:block; font-size:14px; font-weight:600; margin-bottom:7px; }
+  .campo .cornice { position:relative; }
+  .campo input { width:100%; font:inherit; color:var(--testo); padding:14px 16px;
+    background:var(--campo); border:1px solid var(--riga); border-radius:10px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07); transition:border-color .15s; }
+  .campo input::placeholder { color:var(--sommesso); opacity:.65; }
+  .campo input:focus { outline:none; border-color:var(--accento); }
+  .campo input[type="password"] { padding-right:50px; letter-spacing:.12em; }
+  .occhio { position:absolute; top:0; bottom:0; right:6px; width:40px; display:grid; place-items:center;
+    color:var(--sommesso); border-radius:8px; }
+  .occhio:hover { color:var(--testo); }
+  .occhio svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8;
+    stroke-linecap:round; stroke-linejoin:round; }
+  .occhio .barra { display:none; }
+  .occhio.svelato .barra { display:block; }
+
+  .dimenticata { display:block; text-align:right; font-size:13.5px; color:var(--sommesso); margin:-6px 0 22px; }
+  .dimenticata:hover { color:var(--testo); text-decoration:underline; }
+
+  .entra { width:100%; font-weight:700; font-size:16px; padding:15px 24px; border-radius:10px;
+    background:var(--accento); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+    transition:background .15s; }
+  .entra:hover { background:var(--accento-caldo); }
+
+  .nota-link { margin-top:26px; padding:13px 15px; border-radius:10px; font-size:13.5px; line-height:1.45;
+    color:var(--sommesso); background:var(--campo); border:1px dashed var(--riga); }
+  .nota-link b { color:var(--testo); font-weight:600; }
+
+  .zoccolo { font-size:13px; color:var(--sommesso); display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; }
+  .zoccolo .ditta { margin-right:auto; }
+  .zoccolo a:hover { color:var(--testo); text-decoration:underline; }
+
+  /* ── quadro fotografico a destra ─────────────────────────────── */
+  .quadro { position:relative; margin:18px 18px 18px 0; border-radius:22px; overflow:hidden;
+    background:#070a15; box-shadow:0 44px 70px -44px var(--ombra); min-height:calc(100svh - 36px); }
+  .sfondo { position:absolute; inset:0; background-size:cover; background-position:55% 40%;
+    opacity:0; transition:opacity .9s ease; }
+  .sfondo.viva { opacity:1; }
+  .quadro::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(124deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 30%),
+               linear-gradient(to top, rgba(5,7,15,.88) 0%, rgba(5,7,15,.25) 34%, rgba(5,7,15,0) 55%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.22); }
+  .didascalia { position:absolute; z-index:2; left:clamp(24px, 3.4vw, 52px); right:clamp(24px, 3.4vw, 52px);
+    bottom:clamp(28px, 5vh, 52px); max-width:36rem; color:#eef1f8;
+    opacity:1; transition:opacity .4s ease; }
+  .didascalia.spenta { opacity:0; }
+  .didascalia h2 { font-family:var(--font-titoli); font-weight:800; letter-spacing:-.02em;
+    font-size:clamp(1.6rem, 2.6vw, 2.4rem); line-height:1.05; margin-bottom:10px; text-wrap:balance; }
+  [data-stile="editoriale"] .didascalia h2 { font-weight:600; letter-spacing:0; }
+  .didascalia p { color:#c3cadd; font-size:clamp(14.5px, 1.15vw, 16.5px); max-width:52ch; }
+  .passi { position:absolute; z-index:2; left:clamp(24px, 3.4vw, 52px); bottom:clamp(12px, 2.2vh, 22px);
+    display:flex; gap:8px; }
+  .passi button { position:relative; width:34px; height:5px; border-radius:3px;
+    background:rgba(238,241,248,.3); overflow:hidden; }
+  .passi button[aria-current=true]::after { content:""; position:absolute; inset:0; background:#eef1f8;
+    transform-origin:left; animation:avanza var(--giro, 7s) linear both; }
+  @keyframes avanza { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+  @media (prefers-reduced-motion:reduce) { .passi button[aria-current=true]::after { animation:none; transform:none; } }
+
+  /* ── patina: grana + velo, stessa ricetta della home ─────────── */
+  body::before, body::after { content:""; position:fixed; inset:0; z-index:60; pointer-events:none; }
+  body::before { opacity:var(--grana); mix-blend-mode:overlay; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  body::after { background:linear-gradient(180deg, rgba(226,232,255,.03) 0%, rgba(226,232,255,.014) 45%, rgba(226,232,255,.022) 100%); }
+
+  /* ── selettore degli stili (solo demo interne) ───────────────── */
+  .selettore { position:fixed; z-index:70; right:14px; bottom:14px; display:flex; align-items:center; gap:4px;
+    padding:5px 6px 5px 12px; border-radius:999px; background:rgba(11,15,29,.85); border:1px solid #222c4e;
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-size:12px; color:#a2abc2;
+    font-family:"Figtree", system-ui, sans-serif; }
+  .selettore span { margin-right:4px; opacity:.7; }
+  .selettore button { padding:5px 11px; border-radius:999px; font-weight:600; color:#a2abc2; }
+  .selettore button:hover { color:#eef1f8; }
+  .selettore button.attivo { background:var(--accento); color:#fff; }
+
+  @media (max-width:900px) {
+    .pagina { grid-template-columns:1fr; }
+    .colonna { min-height:72svh; }
+    .quadro { margin:0 18px 18px; min-height:46svh; }
+    .modulo { margin:12px auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="pagina">
+
+  <div class="colonna">
+    <div class="marca"><i></i>MET&Lambda;RE&Lambda;LITY</div>
+
+    <form class="modulo" id="modulo" autocomplete="off">
+      <h1>Bentornati.</h1>
+      <p class="invito">I laboratori immersivi della vostra scuola vi aspettano.</p>
+
+      <label class="campo">
+        <span>Nome utente</span>
+        <div class="cornice">
+          <input type="text" name="utente" placeholder="nome.cognome" autocomplete="username">
+        </div>
+      </label>
+
+      <label class="campo">
+        <span>Password</span>
+        <div class="cornice">
+          <input type="password" name="password" id="password" placeholder="············" autocomplete="current-password">
+          <button type="button" class="occhio" id="occhio" title="Mostra la password" aria-label="Mostra la password">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path class="barra" d="M4 4l16 16"/></svg>
+          </button>
+        </div>
+      </label>
+
+      <a class="dimenticata" href="#">Password dimenticata?</a>
+
+      <button class="entra" type="submit">Entra</button>
+
+      <p class="nota-link"><b>Hai ricevuto solo un link?</b> Aprilo e basta: per le esperienze
+        condivise con un link diretto non serve nessun account.</p>
+    </form>
+
+    <div class="zoccolo">
+      <span class="ditta">MetaReality · una piattaforma CarraroLab</span>
+      <a href="#">Cookie</a>
+      <a href="#">Privacy</a>
+    </div>
+  </div>
+
+  <div class="quadro">
+    <div class="sfondo" id="sfondo-a"></div>
+    <div class="sfondo" id="sfondo-b"></div>
+    <div class="didascalia" id="didascalia">
+      <h2 id="d-titolo"></h2>
+      <p id="d-testo"></p>
+    </div>
+    <div class="passi" id="passi" role="tablist" aria-label="Esperienza in evidenza"></div>
+  </div>
+
+</div>
+
+<nav class="selettore" aria-label="Anteprima degli stili (solo demo)">
+  <span>stile</span>
+  <button data-stile="notte" class="attivo">Notte</button>
+  <button data-stile="grafite">Grafite</button>
+  <button data-stile="carta">Carta</button>
+  <button data-stile="editoriale">Editoriale</button>
+</nav>
+
+<script>
+// ── carosello fotografico con didascalia (come la pagina di riferimento) ──
+const SLIDE = [
+  { img:'covers-starter/artemis.webp', titolo:'Missione Artemis',
+    testo:'Si cammina sul suolo lunare accanto al lander, con la Terra all’orizzonte: le missioni spaziali si studiano da dentro, non dal libro.' },
+  { img:'covers-starter/corpo.webp', titolo:'Dentro il corpo umano',
+    testo:'Un viaggio tra i globuli rossi lungo un’arteria: anatomia e biologia diventano un luogo da esplorare in prima persona.' },
+  { img:'covers-starter/egitto.webp', titolo:'L’Antico Egitto',
+    testo:'Una tomba dipinta illuminata dalle torce, i geroglifici a portata di mano: la storia antica raccontata camminandoci in mezzo.' },
+  { img:'covers-starter/cantiere.webp', titolo:'Il cantiere in sicurezza',
+    testo:'DPI, gru e ponteggi in un cantiere realistico: la formazione sulla sicurezza si fa sbagliando qui, dove non costa niente.' },
+];
+const GIRO = 7000;
+const fondi = [document.getElementById('sfondo-a'), document.getElementById('sfondo-b')];
+const dida = document.getElementById('didascalia');
+const passi = document.getElementById('passi');
+let indice = -1, strato = 0, giro = null;
+
+SLIDE.forEach((s, i) => {
+  const img = new Image(); img.src = s.img; // precarica
+  const b = document.createElement('button');
+  b.setAttribute('role', 'tab');
+  b.setAttribute('aria-label', s.titolo);
+  b.addEventListener('click', () => { mostra(i); rilancia(); });
+  passi.appendChild(b);
+});
+
+function mostra(i) {
+  if (i === indice) return;
+  const prima = indice < 0;          // al caricamento: didascalia subito, senza dissolvenza
+  indice = i;
+  const s = SLIDE[i];
+  strato = 1 - strato;
+  fondi[strato].style.backgroundImage = `url("${s.img}")`;
+  fondi[strato].classList.add('viva');
+  fondi[1 - strato].classList.remove('viva');
+  const scrivi = () => {
+    document.getElementById('d-titolo').textContent = s.titolo;
+    document.getElementById('d-testo').textContent = s.testo;
+    dida.classList.remove('spenta');
+  };
+  if (prima) { scrivi(); }
+  else { dida.classList.add('spenta'); setTimeout(scrivi, 380); }
+  [...passi.children].forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+}
+function rilancia() {
+  clearInterval(giro);
+  giro = setInterval(() => mostra((indice + 1) % SLIDE.length), GIRO);
+}
+document.documentElement.style.setProperty('--giro', GIRO + 'ms');
+mostra(0); rilancia();
+
+// ── occhio sulla password ──
+const occhio = document.getElementById('occhio');
+const password = document.getElementById('password');
+occhio.addEventListener('click', () => {
+  const svela = password.type === 'password';
+  password.type = svela ? 'text' : 'password';
+  occhio.classList.toggle('svelato', svela);
+  occhio.title = occhio.ariaLabel = svela ? 'Nascondi la password' : 'Mostra la password';
+});
+
+// ── invio finto: nella demo si entra nella home della scuola ──
+document.getElementById('modulo').addEventListener('submit', (e) => {
+  e.preventDefault();
+  location.href = 'scuola.html?livello=base';
+});
+
+// ── selettore degli stili (solo demo): cambia i token senza ricaricare ──
+const selettore = document.querySelector('.selettore');
+const daUrl = new URLSearchParams(location.search).get('stile');
+if (daUrl) applica(daUrl);
+selettore.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-stile]');
+  if (b) { applica(b.dataset.stile); history.replaceState(null, '', '?stile=' + b.dataset.stile); }
+});
+function applica(stile) {
+  if (!['notte', 'grafite', 'carta', 'editoriale'].includes(stile)) return;
+  document.documentElement.dataset.stile = stile;
+  selettore.querySelectorAll('button').forEach(b => b.classList.toggle('attivo', b.dataset.stile === stile));
+}
+</script>
+</body>
+</html>
