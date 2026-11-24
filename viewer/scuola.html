@@ -4,23 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>I laboratori della tua scuola</title>
-<!-- PROTOTIPO con dati finti: home di atterraggio per le scuole, nello stesso
-     linguaggio visivo della home "catalogo" di AVATAR-REALTIME (richiesta 22/11).
+<!-- PROTOTIPO con dati finti: home di atterraggio per le scuole.
+     25/11: veste ACCIAIO (stessa famiglia della pagina di accesso decisa il
+     24/11: grigio-azzurro freddo, Manrope, zoom lento sul hero) — l'impianto
+     resta quello della home catalogo (lastra, patina, scaffali).
      Quando la Parte B andrà a regime: sessione SSO + progetti veri dell'organizzazione. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap" rel="stylesheet">
 <style>
+  /* veste ACCIAIO (25/11): stessa famiglia della pagina di accesso —
+     grigio-azzurro freddo, velo di luce dall'alto, font Manrope */
   :root {
-    --notte:#05070f; --velluto:#0c1222; --riga:#222c4e;
-    --luce:#eef1f8; --nebbia:#a2abc2; --accento:#FF5900;
+    --notte:#0b0e13; --velluto:#121720; --riga:#2a3547;
+    --luce:#edf1f7; --nebbia:#9aa7ba; --accento:#FF5900;
     --pad: clamp(18px, 4vw, 60px);
-    --font: "Figtree", "Segoe UI", system-ui, sans-serif;
+    --font: "Manrope", "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing:border-box; margin:0; }
   html { background:var(--notte); scroll-behavior:smooth; }
   body { color:var(--luce); font:400 16px/1.5 var(--font); -webkit-font-smoothing:antialiased; overflow-x:hidden;
-    background:radial-gradient(130% 90% at 50% -12%, #0b1228 0%, var(--notte) 58%) fixed; }
+    background:radial-gradient(130% 90% at 50% -12%, #1a2230 0%, var(--notte) 58%) fixed; }
   a { color:inherit; text-decoration:none; }
   button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
   :focus-visible { outline:2px solid var(--accento); outline-offset:3px; border-radius:6px; }
@@ -28,26 +32,31 @@
   /* ── barra alta ───────────────────────────────────────────── */
   .top { position:fixed; inset:0 0 auto 0; z-index:20; display:flex; align-items:center;
     gap:clamp(12px, 2.4vw, 30px); padding:14px var(--pad); transition:background .25s;
-    background:linear-gradient(rgba(5,7,15,.85), rgba(5,7,15,0)); }
-  .top.piena { background:rgba(5,7,15,.96); box-shadow:0 1px 0 var(--riga); }
+    background:linear-gradient(rgba(11,14,19,.85), rgba(11,14,19,0)); }
+  .top.piena { background:rgba(11,14,19,.96); box-shadow:0 1px 0 var(--riga); }
   .marca { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.1em; font-size:15px; white-space:nowrap; }
   .marca i { width:22px; height:22px; border-radius:7px; flex:none;
     background:linear-gradient(135deg, #DD6227, #B5447F 55%, #4B87DB); }
   .scuola-nome { color:var(--nebbia); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .top .destra { margin-left:auto; display:flex; align-items:center; gap:10px; flex:none; }
   .utente { font-size:14px; padding:8px 14px; border:1px solid var(--riga); border-radius:999px;
-    background:rgba(17,24,48,.85); color:var(--nebbia); white-space:nowrap; }
+    background:rgba(23,30,41,.85); color:var(--nebbia); white-space:nowrap; }
   .tondo { width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
     background:var(--velluto); border:1px solid var(--riga); color:var(--accento); font-weight:700; font-size:13px; }
 
   /* ── hero a giostra ───────────────────────────────────────── */
   .manifesto { position:relative; min-height:clamp(430px, 72vh, 640px); display:flex; align-items:flex-end; overflow:hidden; }
   .sfondo { position:absolute; inset:0; background-size:cover; background-position:62% 35%;
-    opacity:0; transition:opacity .8s ease; }
+    opacity:0; transition:opacity .8s ease; will-change:transform, opacity;
+    animation:respiro 18s ease-in-out infinite alternate; }
   .sfondo.viva { opacity:1; }
+  /* zoom lento continuo come nella pagina di accesso (sempre attivo su
+     entrambi gli strati: il cambio slide non fa scatti) */
+  @keyframes respiro { from { transform:scale(1); } to { transform:scale(1.08); } }
+  @media (prefers-reduced-motion:reduce) { .sfondo { animation:none; } }
   .manifesto::after { content:""; position:absolute; inset:0; background:
-    linear-gradient(to right, var(--notte) 24%, rgba(5,7,15,.8) 38%, rgba(5,7,15,.15) 60%, rgba(5,7,15,0) 74%),
-    linear-gradient(to top, var(--notte) 0%, rgba(5,7,15,.55) 16%, rgba(5,7,15,0) 42%); }
+    linear-gradient(to right, var(--notte) 24%, rgba(11,14,19,.8) 38%, rgba(11,14,19,.15) 60%, rgba(11,14,19,0) 74%),
+    linear-gradient(to top, var(--notte) 0%, rgba(11,14,19,.55) 16%, rgba(11,14,19,0) 42%); }
   .scheda { position:relative; z-index:2; width:min(36rem, 100%); padding:0 var(--pad) clamp(56px, 9vh, 90px); }
   .generi { list-style:none; padding:0; display:flex; gap:8px; font-size:14px; font-weight:600; margin-bottom:14px; }
   .generi li { padding:4px 10px; border-radius:999px; background:rgba(255,89,0,.16); color:#ffb48a; }
@@ -58,13 +67,13 @@
   .btn { font:650 16px/1 var(--font); display:inline-flex; align-items:center; gap:10px;
     padding:15px 24px; border-radius:10px; border:1px solid transparent; background:rgba(238,241,248,.16); }
   .btn:hover { background:rgba(238,241,248,.26); }
-  .btn.vai { background:var(--luce); color:#0a0f1c; }
+  .btn.vai { background:var(--luce); color:#0d1015; }
   .btn.vai:hover { background:#fff; }
   .btn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .btn.vai svg { fill:currentColor; stroke:none; }
   /* copia del laboratorio: icona discreta nell'angolo alto della lastra */
   .copia { position:absolute; z-index:3; top:16px; right:16px; width:40px; height:40px; border-radius:50%;
-    display:grid; place-items:center; background:rgba(11,15,29,.55); border:1px solid rgba(255,255,255,.14);
+    display:grid; place-items:center; background:rgba(14,19,27,.55); border:1px solid rgba(255,255,255,.14);
     -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:var(--nebbia);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.14); transition:color .15s, border-color .15s; }
   .copia svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
@@ -90,11 +99,11 @@
     box-shadow:0 14px 30px -18px #000; transition:transform .18s, outline-color .18s; }
   .tessera img { width:100%; height:100%; object-fit:cover; object-position:50% 35%; display:block; }
   .tessera .foto::after { content:""; position:absolute; inset:0;
-    background:linear-gradient(to top, rgba(5,7,15,.9) 0%, rgba(5,7,15,0) 55%); }
+    background:linear-gradient(to top, rgba(11,14,19,.9) 0%, rgba(11,14,19,0) 55%); }
   .tessera .titolo { position:absolute; z-index:1; left:12px; right:12px; bottom:10px; font-weight:700;
     font-size:clamp(15px, 1.4vw, 19px); line-height:1.1; letter-spacing:-.01em; text-wrap:balance; }
   .tessera .sigla { position:absolute; z-index:1; top:10px; right:10px; font-size:12px; font-weight:700;
-    padding:3px 7px; border-radius:6px; background:rgba(5,7,15,.75); color:#ffb48a; }
+    padding:3px 7px; border-radius:6px; background:rgba(11,14,19,.78); color:#ffb48a; }
   .tessera .chi { display:block; margin-top:8px; font-size:14px; color:var(--nebbia);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tessera .chi b { color:var(--luce); font-weight:600; }
@@ -108,7 +117,7 @@
   .nuovo:hover .foto { outline-color:var(--accento); }
 
   .freccia { position:absolute; z-index:5; top:calc(50% + 4px); translate:0 -50%; width:44px; height:44px;
-    border-radius:50%; border:1px solid var(--riga); background:rgba(5,7,15,.88); display:grid; place-items:center;
+    border-radius:50%; border:1px solid var(--riga); background:rgba(11,14,19,.88); display:grid; place-items:center;
     opacity:0; transition:opacity .15s; }
   .freccia svg { width:18px; height:18px; fill:none; stroke:var(--luce); stroke-width:2; stroke-linecap:round; }
   .freccia.sx { left:10px; } .freccia.dx { right:10px; }
@@ -117,7 +126,7 @@
 
   /* ── pannello "costruite" ─────────────────────────────────── */
   .crea { margin:clamp(40px, 6vw, 72px) var(--pad) 0; padding:clamp(24px, 4vw, 44px); border-radius:16px;
-    background:linear-gradient(120deg, #1a2247, #111830 60%); display:flex; flex-wrap:wrap; align-items:center;
+    background:linear-gradient(120deg, #1d2636, #141b26 60%); display:flex; flex-wrap:wrap; align-items:center;
     gap:18px 40px; outline:1px solid var(--riga); outline-offset:-1px; }
   .crea h2 { margin:0; font-weight:800; letter-spacing:-.02em; font-size:clamp(1.5rem, 2.8vw, 2.3rem); line-height:1.05; flex:1 1 20rem; }
   .crea p { margin:8px 0 0; color:var(--nebbia); font-size:16px; line-height:1.5; max-width:34rem; }
@@ -135,7 +144,7 @@
   .biglietto p { color:var(--nebbia); margin-bottom:22px; }
   .biglietto small { display:block; margin-top:14px; color:var(--nebbia); opacity:.75; }
   .selettore { position:fixed; z-index:70; left:14px; bottom:14px; display:flex; align-items:center; gap:4px;
-    padding:5px 6px 5px 12px; border-radius:999px; background:rgba(11,15,29,.85); border:1px solid var(--riga);
+    padding:5px 6px 5px 12px; border-radius:999px; background:rgba(13,18,27,.85); border:1px solid var(--riga);
     -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-size:12px; color:var(--nebbia); }
   .selettore span { margin-right:4px; opacity:.7; }
   .selettore a { padding:5px 11px; border-radius:999px; font-weight:600; color:var(--nebbia); }
@@ -156,30 +165,30 @@
   body::before, body::after { content:""; position:fixed; inset:0; z-index:60; pointer-events:none; }
   body::before { opacity:.075; mix-blend-mode:overlay; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
   body::after { background:linear-gradient(180deg, rgba(226,232,255,.03) 0%, rgba(226,232,255,.014) 45%, rgba(226,232,255,.022) 100%); }
-  .top.piena { background:rgba(11,15,29,.7); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); box-shadow:0 1px 0 rgba(255,255,255,.07); }
+  .top.piena { background:rgba(13,18,27,.7); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); box-shadow:0 1px 0 rgba(255,255,255,.07); }
   .tessera .foto::after { border-radius:inherit;
     background:linear-gradient(124deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 30%),
-               linear-gradient(to top, rgba(5,7,15,.9) 0%, rgba(5,7,15,0) 55%);
+               linear-gradient(to top, rgba(11,14,19,.9) 0%, rgba(11,14,19,0) 55%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(255,255,255,.07); }
   .btn:not(.vai), .crea, .utente { box-shadow:inset 0 1px 0 rgba(255,255,255,.14); }
 
   /* da desktop il hero è una lastra arrotondata coi margini, come nel catalogo */
   @media (min-width:641px) {
     .manifesto { margin:76px var(--pad) 0; min-height:0; height:min(76svh, 720px); border-radius:22px;
-      overflow:hidden; background:#070a15; box-shadow:0 44px 70px -44px #000; }
+      overflow:hidden; background:#0d1119; box-shadow:0 44px 70px -44px #000; }
     .sfondo { inset:0 0 0 auto; width:min(76%, 1400px); }
     .manifesto::after { border-radius:inherit;
       background:linear-gradient(118deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 27%),
-                 linear-gradient(to right, #070a15 20%, rgba(10,14,29,.82) 35%, rgba(10,14,29,.15) 60%, rgba(10,14,29,0) 74%),
-                 linear-gradient(to top, rgba(10,14,29,.7) 0%, rgba(10,14,29,0) 32%);
+                 linear-gradient(to right, #0d1119 20%, rgba(13,17,25,.82) 35%, rgba(13,17,25,.15) 60%, rgba(13,17,25,0) 74%),
+                 linear-gradient(to top, rgba(13,17,25,.7) 0%, rgba(13,17,25,0) 32%);
       box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.22); }
     .scheda { padding:0 clamp(26px, 3.6vw, 56px) clamp(34px, 6vh, 56px); }
     .passi { right:clamp(26px, 3.6vw, 56px); bottom:clamp(34px, 6vh, 56px); }
   }
   @media (min-width:641px) and (max-width:1000px) {
     .manifesto::after { background:linear-gradient(118deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 27%),
-                 linear-gradient(to right, #070a15 26%, rgba(10,14,29,.88) 46%, rgba(10,14,29,.35) 68%, rgba(10,14,29,0) 86%),
-                 linear-gradient(to top, rgba(10,14,29,.8) 0%, rgba(10,14,29,0) 36%); }
+                 linear-gradient(to right, #0d1119 26%, rgba(13,17,25,.88) 46%, rgba(13,17,25,.35) 68%, rgba(13,17,25,0) 86%),
+                 linear-gradient(to top, rgba(13,17,25,.8) 0%, rgba(13,17,25,0) 36%); }
     .scheda { width:min(30rem, 64%); }
   }
 </style>
