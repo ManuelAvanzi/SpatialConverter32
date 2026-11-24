@@ -8,10 +8,12 @@
      free/base/avanzato avviene DOPO il login, da ruoli e licenze).
      Impostazione presa dalla pagina di Immersive Academia (modulo a sinistra,
      carosello fotografico con didascalia a destra), resa nel linguaggio della
-     home scuola, misure ricalcate sul riferimento. Il selettore in basso a
-     destra mostra 6 varianti di colore e font (famiglia scelta da Manuel il
-     24/11: scure blu/neutre + chiare pulite): è solo per le demo interne.
-     Il carosello racconta il CONCEPT della piattaforma, non i laboratori.
+     home scuola, misure ricalcate sul riferimento, foto a tutto schermo
+     senza cornice (come il riferimento). Il selettore in basso a destra
+     mostra 6 varianti di colore e font della famiglia approvata da Manuel
+     (scure blu/neutre + chiare calde): è solo per le demo interne.
+     Il carosello racconta il CONCEPT della piattaforma, non i laboratori,
+     e non cita il costruire (non incluso in tutti i piani).
      Quando la Parte B andrà a regime, questa grafica va replicata nel tema
      Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,17 +46,19 @@
     --font:"Manrope", "Segoe UI", system-ui, sans-serif;
     --font-titoli:var(--font);
   }
-  /* la sorella più profonda di Notte: blu più saturo e alone più elettrico */
-  [data-stile="mezzanotte"] {
-    --fondo:#030614; --alone:#10204d; --lastra:#0a1130; --campo:#0f1738;
-    --riga:#26336b; --testo:#eef1fb; --sommesso:#97a2cc;
-  }
-  /* la sorella fredda di Carta: bianco-grigio pulito invece dell'avorio */
-  [data-stile="nebbia"] {
-    --fondo:#eef1f5; --alone:#ffffff; --lastra:#ffffff; --campo:#f6f8fb;
-    --riga:#dde3ec; --testo:#182030; --sommesso:#66718a;
-    --ombra:rgba(24,32,48,.4); --grana:.05;
+  /* ardesia: il blu di Notte smorzato verso il grigio, col font di Grafite */
+  [data-stile="ardesia"] {
+    --fondo:#0b0f1a; --alone:#192136; --lastra:#121a2b; --campo:#172136;
+    --riga:#2b3752; --testo:#edf1f8; --sommesso:#9ca9c2;
     --font:"Sora", "Segoe UI", system-ui, sans-serif;
+    --font-titoli:var(--font);
+  }
+  /* pergamena: Carta ancora più calda, col font morbido di Acciaio */
+  [data-stile="pergamena"] {
+    --fondo:#efe8d9; --alone:#fdf9ee; --lastra:#fffcf4; --campo:#f8f2e4;
+    --riga:#e3d8c0; --testo:#211d14; --sommesso:#766c58;
+    --ombra:rgba(62,50,28,.4); --grana:.05;
+    --font:"Manrope", "Segoe UI", system-ui, sans-serif;
     --font-titoli:var(--font);
   }
 
@@ -97,32 +101,23 @@
   .occhio .barra { display:none; }
   .occhio.svelato .barra { display:block; }
 
-  .dimenticata { display:block; text-align:right; font-size:12.5px; color:var(--sommesso); margin:-4px 0 18px; }
-  .dimenticata:hover { color:var(--testo); text-decoration:underline; }
-
   .entra { width:100%; font-weight:700; font-size:14.5px; padding:12px 20px; border-radius:9px;
-    background:var(--accento); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
-    transition:background .15s; }
+    margin-top:8px; background:var(--accento); color:#fff;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22); transition:background .15s; }
   .entra:hover { background:var(--accento-caldo); }
-
-  .nota-link { margin-top:22px; padding:11px 13px; border-radius:9px; font-size:12.5px; line-height:1.45;
-    color:var(--sommesso); background:var(--campo); border:1px dashed var(--riga); }
-  .nota-link b { color:var(--testo); font-weight:600; }
 
   .zoccolo { font-size:13px; color:var(--sommesso); display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; }
   .zoccolo .ditta { margin-right:auto; }
   .zoccolo a:hover { color:var(--testo); text-decoration:underline; }
 
-  /* ── quadro fotografico a destra ─────────────────────────────── */
-  .quadro { position:relative; margin:18px 18px 18px 0; border-radius:22px; overflow:hidden;
-    background:#070a15; box-shadow:0 44px 70px -44px var(--ombra); min-height:calc(100svh - 36px); }
+  /* ── quadro fotografico a destra: a tutto schermo, senza cornice,
+        come nella pagina di riferimento ───────────────────────────── */
+  .quadro { position:relative; overflow:hidden; background:#070a15; min-height:100svh; }
   .sfondo { position:absolute; inset:0; background-size:cover; background-position:55% 40%;
     opacity:0; transition:opacity .9s ease; }
   .sfondo.viva { opacity:1; }
-  .quadro::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-    background:linear-gradient(124deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 30%),
-               linear-gradient(to top, rgba(5,7,15,.88) 0%, rgba(5,7,15,.25) 34%, rgba(5,7,15,0) 55%);
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.22); }
+  .quadro::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(to top, rgba(5,7,15,.88) 0%, rgba(5,7,15,.25) 34%, rgba(5,7,15,0) 55%); }
   .didascalia { position:absolute; z-index:2; left:clamp(24px, 3.4vw, 52px); right:clamp(24px, 3.4vw, 52px);
     bottom:clamp(28px, 5vh, 52px); max-width:36rem; color:#eef1f8;
     opacity:1; transition:opacity .4s ease; }
@@ -158,7 +153,7 @@
   @media (max-width:900px) {
     .pagina { grid-template-columns:1fr; }
     .colonna { min-height:72svh; }
-    .quadro { margin:0 18px 18px; min-height:46svh; }
+    .quadro { min-height:46svh; }
     .modulo { margin:12px auto; }
   }
 </style>
@@ -191,12 +186,7 @@
         </div>
       </label>
 
-      <a class="dimenticata" href="#">Password dimenticata?</a>
-
       <button class="entra" type="submit">Entra</button>
-
-      <p class="nota-link"><b>Hai ricevuto solo un link?</b> Aprilo e basta: per le esperienze
-        condivise con un link diretto non serve nessun account.</p>
     </form>
 
     <div class="zoccolo">
@@ -221,24 +211,25 @@
 <nav class="selettore" aria-label="Anteprima degli stili (solo demo)">
   <span>stile</span>
   <button data-stile="notte" class="attivo">Notte</button>
-  <button data-stile="mezzanotte">Mezzanotte</button>
+  <button data-stile="ardesia">Ardesia</button>
   <button data-stile="grafite">Grafite</button>
   <button data-stile="acciaio">Acciaio</button>
   <button data-stile="carta">Carta</button>
-  <button data-stile="nebbia">Nebbia</button>
+  <button data-stile="pergamena">Pergamena</button>
 </nav>
 
 <script>
-// ── carosello: il CONCEPT della piattaforma, non i singoli laboratori ──
+// ── carosello: il CONCEPT della piattaforma, non i singoli laboratori
+//    (niente riferimenti al costruire: non tutti i piani lo includono) ──
 const SLIDE = [
-  { img:'concept/aula.webp', titolo:'Si impara stando dentro le cose',
+  { img:'concept/aula2.webp', titolo:'Si impara stando dentro le cose',
     testo:'MetaReality porta la classe dentro l’argomento: non una lezione da guardare, ma un luogo da esplorare in prima persona.' },
-  { img:'concept/mondi.webp', titolo:'Ogni materia diventa un luogo',
-    testo:'Storia, scienze, tecnica, mestieri: ogni argomento ha il suo ambiente immersivo, costruito per la didattica.' },
-  { img:'concept/editor.webp', titolo:'Costruire, non solo visitare',
-    testo:'Docenti e studenti duplicano gli ambienti e li fanno propri: il laboratorio più bello è quello che costruisce la classe.' },
-  { img:'concept/scuola.webp', titolo:'La vostra scuola, i vostri mondi',
-    testo:'Ogni istituto ha la sua home con i suoi laboratori: si entra dal computer, dalla LIM o dal visore.' },
+  { img:'concept/mondi2.webp', titolo:'Ogni materia diventa un luogo',
+    testo:'Storia, scienze, tecnica, mestieri: ogni argomento ha il suo ambiente immersivo, pensato per la didattica.' },
+  { img:'concept/dispositivi.webp', titolo:'Dal computer al visore',
+    testo:'Le esperienze si aprono nel browser: sullo schermo dell’aula, sul PC o nel visore, senza installare nulla.' },
+  { img:'concept/scuola2.webp', titolo:'La vostra scuola, i vostri mondi',
+    testo:'Ogni istituto ha la sua home, con i suoi laboratori sempre pronti per la prossima lezione.' },
 ];
 const GIRO = 7000;
 const fondi = [document.getElementById('sfondo-a'), document.getElementById('sfondo-b')];
@@ -305,7 +296,7 @@ selettore.addEventListener('click', (e) => {
   if (b) { applica(b.dataset.stile); history.replaceState(null, '', '?stile=' + b.dataset.stile); }
 });
 function applica(stile) {
-  if (!['notte', 'mezzanotte', 'grafite', 'acciaio', 'carta', 'nebbia'].includes(stile)) return;
+  if (!['notte', 'ardesia', 'grafite', 'acciaio', 'carta', 'pergamena'].includes(stile)) return;
   document.documentElement.dataset.stile = stile;
   selettore.querySelectorAll('button').forEach(b => b.classList.toggle('attivo', b.dataset.stile === stile));
 }
