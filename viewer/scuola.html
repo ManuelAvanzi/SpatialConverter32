@@ -126,6 +126,25 @@
 
   footer { padding:36px var(--pad) 44px; color:var(--nebbia); font-size:14px; }
 
+  /* ── livello free (pagina minima) e selettore demo dei livelli ───────── */
+  .libero { min-height:88vh; display:grid; place-items:center; padding:90px var(--pad) 40px; }
+  .libero[hidden] { display:none; }
+  .biglietto { max-width:36rem; padding:clamp(28px, 4vw, 48px); border-radius:18px; background:var(--velluto);
+    outline:1px solid var(--riga); outline-offset:-1px; box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 40px 70px -40px #000; }
+  .biglietto h1 { font-weight:800; font-size:clamp(1.8rem, 3.6vw, 2.6rem); letter-spacing:-.02em; margin:4px 0 12px; }
+  .biglietto p { color:var(--nebbia); margin-bottom:22px; }
+  .biglietto small { display:block; margin-top:14px; color:var(--nebbia); opacity:.75; }
+  .selettore { position:fixed; z-index:70; left:14px; bottom:14px; display:flex; align-items:center; gap:4px;
+    padding:5px 6px 5px 12px; border-radius:999px; background:rgba(11,15,29,.85); border:1px solid var(--riga);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-size:12px; color:var(--nebbia); }
+  .selettore span { margin-right:4px; opacity:.7; }
+  .selettore a { padding:5px 11px; border-radius:999px; font-weight:600; color:var(--nebbia); }
+  .selettore a:hover { color:var(--luce); }
+  .selettore a.attivo { background:var(--accento); color:#fff; }
+  .chip-livello { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px;
+    background:rgba(255,89,0,.16); color:#ffb48a; white-space:nowrap; }
+  @media (max-width:640px) { .chip-livello { display:none; } }
+
   @media (max-width:640px) {
     .scuola-nome { display:none; }
     .utente { display:none; }
@@ -221,16 +240,69 @@
 
 <section class="crea">
   <div>
-    <h2>Il bello è costruirli</h2>
-    <p>Ogni laboratorio assegnato si può duplicare: la copia è vostra e si apre nell'editor.
+    <h2 id="crea-titolo">Il bello è costruirli</h2>
+    <p id="crea-testo">Ogni laboratorio assegnato si può duplicare: la copia è vostra e si apre nell'editor.
        Oppure si parte da una scena vuota e si costruisce da zero, con la classe.</p>
   </div>
-  <button class="btn">Apri l'editor</button>
+  <button class="btn" id="crea-btn">Apri l'editor</button>
+</section>
+
+<!-- Livello FREE: niente piattaforma, solo il link diretto all'esperienza -->
+<section class="libero" id="libero" hidden>
+  <div class="biglietto">
+    <ul class="generi"><li>Livello free</li><li class="piano">Senza account</li></ul>
+    <h1>Un link, e sei dentro</h1>
+    <p>Al livello free non esiste nessuna piattaforma da imparare: il rivenditore manda un link
+       e chi lo apre si trova direttamente dentro l'esperienza immersiva, dal browser.
+       Solo esplorazione: niente pulsante +, niente accesso ad altre aree.</p>
+    <div class="azioni">
+      <a class="btn vai" href="https://portale.metareality.it/?project=sicurezza-nel-cantiere-edile-e-percezione-del-rischio" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Prova un'esperienza di esempio</a>
+    </div>
+    <small>Nell'esempio il pulsante + è ancora visibile: nella versione free verrà nascosto.</small>
+  </div>
 </section>
 
 <footer>Una piattaforma CarraroLab — prototipo con dati di esempio</footer>
 
+<!-- Selettore dei livelli: SOLO per le demo interne, non fa parte dell'interfaccia -->
+<nav class="selettore" aria-label="Anteprima dei livelli (demo interna)">
+  <span>anteprima livelli</span>
+  <a href="?livello=free" data-liv="free">Free</a>
+  <a href="?livello=base" data-liv="base">Base</a>
+  <a href="?livello=avanzato" data-liv="avanzato">Avanzato</a>
+</nav>
+
 <script>
+// ── Livello dell'account (demo): ?livello=free|base|avanzato ────────────────
+// Nella piattaforma vera arriverà dalla licenza Nexus + ruolo Keycloak.
+const LIVELLO = new URLSearchParams(location.search).get('livello') || 'base';
+const CONF = {
+  base: {
+    etichetta: 'Licenza base',
+    scuolaTitolo: 'I vostri ambienti', scuolaSotto: 'personalizzati e salvati dalla vostra scuola',
+    siglaScuola: 'Personalizzato',
+    nuovoTesto: '<b>Nuovo ambiente</b> · parti da un ambiente editabile',
+    mestieriTitolo: 'Mestieri e sicurezza', mestieriSotto: '4 esperienze', siglaMestieri: null,
+    creaTitolo: 'Fateli vostri',
+    creaTesto: 'Ogni ambiente editabile si può personalizzare: si entra, si preme + e si aggiungono ' +
+      'modelli 3D dalla libreria, immagini, video e schede. La vostra versione resta salvata per la scuola.',
+    creaBtn: 'Scopri gli ambienti editabili',
+  },
+  avanzato: {
+    etichetta: 'Licenza laboratori',
+    scuolaTitolo: 'I laboratori della tua scuola', scuolaSotto: 'creati e modificati con l\'editor completo',
+    siglaScuola: 'Editor',
+    nuovoTesto: '<b>Nuovo laboratorio</b> · parti da una scena vuota',
+    mestieriTitolo: 'I laboratori del vostro istituto', mestieriSotto: 'acquistati — con editor completo e import di ambienti',
+    siglaMestieri: 'Editor',
+    creaTitolo: 'Il bello è costruirli',
+    creaTesto: 'La licenza laboratori include l\'editor completo: ogni laboratorio acquistato si apre, ' +
+      'si modifica e si ricostruisce da zero, con la classe. Si possono anche importare ambienti propri.',
+    creaBtn: 'Apri l\'editor',
+  },
+};
+
 // ── Dati FINTI del prototipo (tutte le copertine sono generate, file locali) ──
 const EVIDENZA = [
   { img:'covers-starter/sole.webp', pill:'Scienze', titolo:'Sistema Solare',
@@ -281,7 +353,7 @@ const MESTIERI = [
 function tessera(c) {
   if (c.nuovo) return `<a class="tessera nuovo" href="#"><span class="foto">
       <svg viewBox="0 0 64 64"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M32 32l24-13M32 32L8 19M32 32v26"/><path d="M32 22v12M26 28h12" stroke-width="2.2"/></svg>
-    </span><span class="chi"><b>Nuovo laboratorio</b> · parti da una scena vuota</span></a>`;
+    </span><span class="chi">${(CONF[LIVELLO] || CONF.base).nuovoTesto}</span></a>`;
   return `<a class="tessera" href="#"><span class="foto"><img src="${c.img}" alt="" loading="lazy">
       ${c.sigla ? `<span class="sigla">${c.sigla}</span>` : ''}<span class="titolo">${c.t}</span></span>
     <span class="chi">${c.chi}</span></a>`;
@@ -299,6 +371,29 @@ function riempi(id, dati) {
     fila.appendChild(b);
   }
 }
+// ── applicazione del livello scelto ──────────────────────────
+const C = CONF[LIVELLO] || CONF.base;
+if (LIVELLO === 'free') {
+  // niente piattaforma: si nasconde tutto tranne il biglietto del link diretto
+  for (const sel of ['.manifesto', '.fila', '.crea', '.scuola-nome', '.utente', '.tondo'])
+    document.querySelectorAll(sel).forEach(e => { e.style.display = 'none'; });
+  document.getElementById('libero').hidden = false;
+} else {
+  SCUOLA.forEach(c => { if (!c.nuovo) c.sigla = C.siglaScuola; });
+  MESTIERI.forEach(c => { c.sigla = C.siglaMestieri; });
+  document.querySelector('#fila-scuola h2').innerHTML = `${C.scuolaTitolo} <small>${C.scuolaSotto}</small>`;
+  document.querySelector('#fila-mestieri h2').innerHTML = `${C.mestieriTitolo} <small>${C.mestieriSotto}</small>`;
+  document.getElementById('crea-titolo').textContent = C.creaTitolo;
+  document.getElementById('crea-testo').textContent = C.creaTesto;
+  document.getElementById('crea-btn').textContent = C.creaBtn;
+  // etichetta del livello accanto al nome della scuola
+  const chip = document.createElement('span');
+  chip.className = 'chip-livello'; chip.textContent = C.etichetta;
+  document.querySelector('.scuola-nome').after(chip);
+}
+document.querySelectorAll('.selettore a').forEach(a =>
+  a.classList.toggle('attivo', a.dataset.liv === LIVELLO));
+
 riempi('fila-scuola', SCUOLA);
 riempi('fila-scienza', SCIENZA);
 riempi('fila-spazio', SPAZIO);
