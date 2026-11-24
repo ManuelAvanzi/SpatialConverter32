@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-stile="notte">
+<html lang="it" data-stile="acciaio">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,57 +9,55 @@
      Impostazione presa dalla pagina di Immersive Academia (modulo a sinistra,
      carosello fotografico con didascalia a destra), resa nel linguaggio della
      home scuola, misure ricalcate sul riferimento, foto a tutto schermo
-     senza cornice (come il riferimento). Il selettore in basso a destra
-     mostra 6 varianti di colore e font della famiglia approvata da Manuel
-     (scure blu/neutre + chiare calde): è solo per le demo interne.
-     Il carosello racconta il CONCEPT della piattaforma, non i laboratori,
-     e non cita il costruire (non incluso in tutti i piani).
+     senza cornice con zoom lento continuo. Famiglia ACCIAIO (scelta di
+     Manuel): tutte le varianti condividono la sua sfumatura (velo di luce
+     dall'alto, leggero ma visibile) e il font Manrope; cambia solo il
+     colore. Il selettore in basso a destra è solo per le demo interne.
+     Il carosello racconta il CONCEPT della piattaforma, non i laboratori;
+     niente citazioni del costruire (non in tutti i piani), niente bambini
+     nelle foto (solo studenti adulti).
      Quando la Parte B andrà a regime, questa grafica va replicata nel tema
      Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Sora:wght@400..800&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap" rel="stylesheet">
 <style>
-  /* ── variante di default: NOTTE (la home scuola) ─────────────── */
+  /* ── famiglia ACCIAIO (scelta da Manuel): per tutte le varianti la
+        STESSA sfumatura — un velo di luce dall'alto, leggero ma visibile —
+        e lo stesso font (Manrope). Cambia solo il colore. ──────────── */
   :root {
-    --fondo:#05070f; --alone:#0b1228; --lastra:#0c1222; --campo:#111830;
-    --riga:#222c4e; --testo:#eef1f8; --sommesso:#a2abc2; --accento:#FF5900;
-    --accento-caldo:#ff6d1f; --ombra:#000; --grana:.075;
-    --font:"Figtree", "Segoe UI", system-ui, sans-serif;
-    --font-titoli:var(--font);
-  }
-  [data-stile="grafite"] {
-    --fondo:#0a0a0d; --alone:#17171d; --lastra:#131318; --campo:#1a1a21;
-    --riga:#2b2b33; --testo:#f2f1ee; --sommesso:#a5a4a0;
-    --font:"Sora", "Segoe UI", system-ui, sans-serif;
-    --font-titoli:var(--font);
-  }
-  [data-stile="carta"] {
-    --fondo:#f2efe7; --alone:#fffdf6; --lastra:#ffffff; --campo:#faf8f2;
-    --riga:#e0dacb; --testo:#1d1a15; --sommesso:#6e675a;
-    --ombra:rgba(62,50,28,.4); --grana:.05;
-  }
-  /* grigio-azzurro freddo, a metà strada tra Notte e Grafite */
-  [data-stile="acciaio"] {
     --fondo:#0b0e13; --alone:#1a2230; --lastra:#121720; --campo:#171e29;
-    --riga:#2a3547; --testo:#edf1f7; --sommesso:#9aa7ba;
+    --riga:#2a3547; --testo:#edf1f7; --sommesso:#9aa7ba; --accento:#FF5900;
+    --accento-caldo:#ff6d1f; --ombra:#000; --grana:.075;
     --font:"Manrope", "Segoe UI", system-ui, sans-serif;
     --font-titoli:var(--font);
   }
-  /* ardesia: il blu di Notte smorzato verso il grigio, col font di Grafite */
-  [data-stile="ardesia"] {
-    --fondo:#0b0f1a; --alone:#192136; --lastra:#121a2b; --campo:#172136;
-    --riga:#2b3752; --testo:#edf1f8; --sommesso:#9ca9c2;
-    --font:"Sora", "Segoe UI", system-ui, sans-serif;
-    --font-titoli:var(--font);
+  /* petrolio: la stessa luce, virata sul verde-blu profondo */
+  [data-stile="petrolio"] {
+    --fondo:#0a1013; --alone:#17282c; --lastra:#101a1d; --campo:#152125;
+    --riga:#27393d; --testo:#ecf2f3; --sommesso:#96a9ac;
   }
-  /* pergamena: Carta ancora più calda, col font morbido di Acciaio */
-  [data-stile="pergamena"] {
-    --fondo:#efe8d9; --alone:#fdf9ee; --lastra:#fffcf4; --campo:#f8f2e4;
-    --riga:#e3d8c0; --testo:#211d14; --sommesso:#766c58;
+  /* indaco: virata sul blu-viola */
+  [data-stile="indaco"] {
+    --fondo:#0c0d17; --alone:#1e2140; --lastra:#13152a; --campo:#181b33;
+    --riga:#2d3154; --testo:#eeeff8; --sommesso:#9fa3c4;
+  }
+  /* brace: virata calda, grigio-bruno */
+  [data-stile="brace"] {
+    --fondo:#120f0c; --alone:#2a211a; --lastra:#1a1612; --campo:#211c16;
+    --riga:#3a3228; --testo:#f4efe9; --sommesso:#b3a795;
+  }
+  /* perla: la chiara neutra, stesso velo di luce dall'alto */
+  [data-stile="perla"] {
+    --fondo:#e7eaef; --alone:#ffffff; --lastra:#ffffff; --campo:#f5f7fa;
+    --riga:#d7dce5; --testo:#1a212e; --sommesso:#68728a;
+    --ombra:rgba(24,32,48,.4); --grana:.05;
+  }
+  /* avorio: la chiara calda */
+  [data-stile="avorio"] {
+    --fondo:#f0e9dc; --alone:#fffdf4; --lastra:#fffdf7; --campo:#f8f3e8;
+    --riga:#e2dac6; --testo:#221e15; --sommesso:#756c59;
     --ombra:rgba(62,50,28,.4); --grana:.05;
-    --font:"Manrope", "Segoe UI", system-ui, sans-serif;
-    --font-titoli:var(--font);
   }
 
   * { box-sizing:border-box; margin:0; }
@@ -114,8 +112,13 @@
         come nella pagina di riferimento ───────────────────────────── */
   .quadro { position:relative; overflow:hidden; background:#070a15; min-height:100svh; }
   .sfondo { position:absolute; inset:0; background-size:cover; background-position:55% 40%;
-    opacity:0; transition:opacity .9s ease; }
+    opacity:0; transition:opacity .9s ease; will-change:transform, opacity;
+    animation:respiro 18s ease-in-out infinite alternate; }
   .sfondo.viva { opacity:1; }
+  /* zoom lento continuo (sempre attivo su entrambi gli strati: così il
+     cambio slide non fa scatti) */
+  @keyframes respiro { from { transform:scale(1); } to { transform:scale(1.08); } }
+  @media (prefers-reduced-motion:reduce) { .sfondo { animation:none; } }
   .quadro::after { content:""; position:absolute; inset:0; pointer-events:none;
     background:linear-gradient(to top, rgba(5,7,15,.88) 0%, rgba(5,7,15,.25) 34%, rgba(5,7,15,0) 55%); }
   .didascalia { position:absolute; z-index:2; left:clamp(24px, 3.4vw, 52px); right:clamp(24px, 3.4vw, 52px);
@@ -144,7 +147,7 @@
     flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 28px);
     padding:5px 6px 5px 12px; border-radius:999px; background:rgba(11,15,29,.85); border:1px solid #222c4e;
     -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-size:12px; color:#a2abc2;
-    font-family:"Figtree", system-ui, sans-serif; }
+    font-family:"Manrope", system-ui, sans-serif; }
   .selettore span { margin-right:4px; opacity:.7; }
   .selettore button { padding:5px 11px; border-radius:999px; font-weight:600; color:#a2abc2; }
   .selettore button:hover { color:#eef1f8; }
@@ -210,25 +213,25 @@
 
 <nav class="selettore" aria-label="Anteprima degli stili (solo demo)">
   <span>stile</span>
-  <button data-stile="notte" class="attivo">Notte</button>
-  <button data-stile="ardesia">Ardesia</button>
-  <button data-stile="grafite">Grafite</button>
-  <button data-stile="acciaio">Acciaio</button>
-  <button data-stile="carta">Carta</button>
-  <button data-stile="pergamena">Pergamena</button>
+  <button data-stile="acciaio" class="attivo">Acciaio</button>
+  <button data-stile="petrolio">Petrolio</button>
+  <button data-stile="indaco">Indaco</button>
+  <button data-stile="brace">Brace</button>
+  <button data-stile="perla">Perla</button>
+  <button data-stile="avorio">Avorio</button>
 </nav>
 
 <script>
 // ── carosello: il CONCEPT della piattaforma, non i singoli laboratori
 //    (niente riferimenti al costruire: non tutti i piani lo includono) ──
 const SLIDE = [
-  { img:'concept/aula2.webp', titolo:'Si impara stando dentro le cose',
+  { img:'concept/aula3.webp', titolo:'Si impara stando dentro le cose',
     testo:'MetaReality porta la classe dentro l’argomento: non una lezione da guardare, ma un luogo da esplorare in prima persona.' },
   { img:'concept/mondi2.webp', titolo:'Ogni materia diventa un luogo',
     testo:'Storia, scienze, tecnica, mestieri: ogni argomento ha il suo ambiente immersivo, pensato per la didattica.' },
-  { img:'concept/dispositivi.webp', titolo:'Dal computer al visore',
+  { img:'concept/dispositivi2.webp', titolo:'Dal computer al visore',
     testo:'Le esperienze si aprono nel browser: sullo schermo dell’aula, sul PC o nel visore, senza installare nulla.' },
-  { img:'concept/scuola2.webp', titolo:'La vostra scuola, i vostri mondi',
+  { img:'concept/scuola3.webp', titolo:'La vostra scuola, i vostri mondi',
     testo:'Ogni istituto ha la sua home, con i suoi laboratori sempre pronti per la prossima lezione.' },
 ];
 const GIRO = 7000;
@@ -296,7 +299,7 @@ selettore.addEventListener('click', (e) => {
   if (b) { applica(b.dataset.stile); history.replaceState(null, '', '?stile=' + b.dataset.stile); }
 });
 function applica(stile) {
-  if (!['notte', 'ardesia', 'grafite', 'acciaio', 'carta', 'pergamena'].includes(stile)) return;
+  if (!['acciaio', 'petrolio', 'indaco', 'brace', 'perla', 'avorio'].includes(stile)) return;
   document.documentElement.dataset.stile = stile;
   selettore.querySelectorAll('button').forEach(b => b.classList.toggle('attivo', b.dataset.stile === stile));
 }
