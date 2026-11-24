@@ -1,63 +1,38 @@
 <!doctype html>
-<html lang="it" data-stile="acciaio">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accedi — MetaReality</title>
-<!-- PROTOTIPO: pagina di accesso unica per tutti gli utenti (la distinzione
-     free/base/avanzato avviene DOPO il login, da ruoli e licenze).
-     Impostazione presa dalla pagina di Immersive Academia (modulo a sinistra,
-     carosello fotografico con didascalia a destra), resa nel linguaggio della
-     home scuola, misure ricalcate sul riferimento, foto a tutto schermo
-     senza cornice con zoom lento continuo. Famiglia ACCIAIO (scelta di
-     Manuel): tutte le varianti condividono la sua sfumatura (velo di luce
-     dall'alto, leggero ma visibile) e il font Manrope; cambia solo il
-     colore. Il selettore in basso a destra è solo per le demo interne.
-     Il carosello racconta il CONCEPT della piattaforma, non i laboratori;
-     niente citazioni del costruire (non in tutti i piani), niente bambini
-     nelle foto (solo studenti adulti).
+<!-- PAGINA DI ACCESSO — design DECISO il 24/11/2026 (stile Acciaio).
+     Unica per tutti gli utenti: la distinzione free/base/avanzato avviene
+     DOPO il login, da ruoli e licenze. Impostazione dalla pagina di
+     Immersive Academia (modulo a sinistra, carosello fotografico con
+     didascalia a destra), misure ricalcate sul riferimento, foto a tutto
+     schermo senza cornice con zoom lento continuo. Il carosello racconta
+     il CONCEPT della piattaforma, non i laboratori; niente citazioni del
+     costruire (non in tutti i piani), niente bambini (solo studenti adulti).
+     ⚠️ NON ANCORA PUBBLICATA: va online insieme alle altre pagine nuove.
+     ⚠️ Il marchio in alto (cubo + scritta) è PROVVISORIO: in attesa del
+     logo finale da CarraroLab, poi va sostituito qui e nel piè di pagina.
+     Nell'integrazione vera il login passa da Keycloak (idp.metareality.it):
+     questa grafica andrà replicata come tema Keycloak.
      Quando la Parte B andrà a regime, questa grafica va replicata nel tema
      Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap" rel="stylesheet">
 <style>
-  /* ── famiglia ACCIAIO (scelta da Manuel): per tutte le varianti la
-        STESSA sfumatura — un velo di luce dall'alto, leggero ma visibile —
-        e lo stesso font (Manrope). Cambia solo il colore. ──────────── */
+  /* ── ACCIAIO, lo stile scelto (24/11): grigio-azzurro freddo, velo di
+        luce dall'alto leggero ma visibile, font Manrope. Le varianti di
+        prova (Petrolio, Indaco, Brace, Perla, Avorio) sono nella storia
+        di git, commit c5c12ac. ─────────────────────────────────────── */
   :root {
     --fondo:#0b0e13; --alone:#1a2230; --lastra:#121720; --campo:#171e29;
     --riga:#2a3547; --testo:#edf1f7; --sommesso:#9aa7ba; --accento:#FF5900;
     --accento-caldo:#ff6d1f; --ombra:#000; --grana:.075;
     --font:"Manrope", "Segoe UI", system-ui, sans-serif;
     --font-titoli:var(--font);
-  }
-  /* petrolio: la stessa luce, virata sul verde-blu profondo */
-  [data-stile="petrolio"] {
-    --fondo:#0a1013; --alone:#17282c; --lastra:#101a1d; --campo:#152125;
-    --riga:#27393d; --testo:#ecf2f3; --sommesso:#96a9ac;
-  }
-  /* indaco: virata sul blu-viola */
-  [data-stile="indaco"] {
-    --fondo:#0c0d17; --alone:#1e2140; --lastra:#13152a; --campo:#181b33;
-    --riga:#2d3154; --testo:#eeeff8; --sommesso:#9fa3c4;
-  }
-  /* brace: virata calda, grigio-bruno */
-  [data-stile="brace"] {
-    --fondo:#120f0c; --alone:#2a211a; --lastra:#1a1612; --campo:#211c16;
-    --riga:#3a3228; --testo:#f4efe9; --sommesso:#b3a795;
-  }
-  /* perla: la chiara neutra, stesso velo di luce dall'alto */
-  [data-stile="perla"] {
-    --fondo:#e7eaef; --alone:#ffffff; --lastra:#ffffff; --campo:#f5f7fa;
-    --riga:#d7dce5; --testo:#1a212e; --sommesso:#68728a;
-    --ombra:rgba(24,32,48,.4); --grana:.05;
-  }
-  /* avorio: la chiara calda */
-  [data-stile="avorio"] {
-    --fondo:#f0e9dc; --alone:#fffdf4; --lastra:#fffdf7; --campo:#f8f3e8;
-    --riga:#e2dac6; --testo:#221e15; --sommesso:#756c59;
-    --ombra:rgba(62,50,28,.4); --grana:.05;
   }
 
   * { box-sizing:border-box; margin:0; }
@@ -142,17 +117,6 @@
   body::before { opacity:var(--grana); mix-blend-mode:overlay; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
   body::after { background:linear-gradient(180deg, rgba(226,232,255,.03) 0%, rgba(226,232,255,.014) 45%, rgba(226,232,255,.022) 100%); }
 
-  /* ── selettore degli stili (solo demo interne) ───────────────── */
-  .selettore { position:fixed; z-index:70; right:14px; bottom:14px; display:flex; align-items:center; gap:4px;
-    flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 28px);
-    padding:5px 6px 5px 12px; border-radius:999px; background:rgba(11,15,29,.85); border:1px solid #222c4e;
-    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-size:12px; color:#a2abc2;
-    font-family:"Manrope", system-ui, sans-serif; }
-  .selettore span { margin-right:4px; opacity:.7; }
-  .selettore button { padding:5px 11px; border-radius:999px; font-weight:600; color:#a2abc2; }
-  .selettore button:hover { color:#eef1f8; }
-  .selettore button.attivo { background:var(--accento); color:#fff; }
-
   @media (max-width:900px) {
     .pagina { grid-template-columns:1fr; }
     .colonna { min-height:72svh; }
@@ -210,16 +174,6 @@
   </div>
 
 </div>
-
-<nav class="selettore" aria-label="Anteprima degli stili (solo demo)">
-  <span>stile</span>
-  <button data-stile="acciaio" class="attivo">Acciaio</button>
-  <button data-stile="petrolio">Petrolio</button>
-  <button data-stile="indaco">Indaco</button>
-  <button data-stile="brace">Brace</button>
-  <button data-stile="perla">Perla</button>
-  <button data-stile="avorio">Avorio</button>
-</nav>
 
 <script>
 // ── carosello: il CONCEPT della piattaforma, non i singoli laboratori
@@ -290,19 +244,6 @@ document.getElementById('modulo').addEventListener('submit', (e) => {
   location.href = 'scuola.html?livello=base';
 });
 
-// ── selettore degli stili (solo demo): cambia i token senza ricaricare ──
-const selettore = document.querySelector('.selettore');
-const daUrl = new URLSearchParams(location.search).get('stile');
-if (daUrl) applica(daUrl);
-selettore.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-stile]');
-  if (b) { applica(b.dataset.stile); history.replaceState(null, '', '?stile=' + b.dataset.stile); }
-});
-function applica(stile) {
-  if (!['acciaio', 'petrolio', 'indaco', 'brace', 'perla', 'avorio'].includes(stile)) return;
-  document.documentElement.dataset.stile = stile;
-  selettore.querySelectorAll('button').forEach(b => b.classList.toggle('attivo', b.dataset.stile === stile));
-}
 </script>
 </body>
 </html>
