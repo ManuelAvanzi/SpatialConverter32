@@ -14,7 +14,7 @@
      Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Sora:wght@400..800&family=Fraunces:opsz,wght@9..144,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Sora:wght@400..800&family=Fraunces:opsz,wght@9..144,400..800&family=Space+Grotesk:wght@400..700&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
 <style>
   /* ── variante di default: NOTTE (la home scuola) ─────────────── */
   :root {
@@ -40,6 +40,34 @@
     --riga:#e6ddc9; --testo:#231f18; --sommesso:#786f5f;
     --ombra:rgba(62,50,28,.4); --grana:.05;
     --font-titoli:"Fraunces", Georgia, serif;
+  }
+  /* chiara col blu della piattaforma sorella: la più vicina al riferimento */
+  [data-stile="academia"] {
+    --fondo:#eef2f8; --alone:#ffffff; --lastra:#ffffff; --campo:#f6f8fc;
+    --riga:#d9e1ee; --testo:#17243c; --sommesso:#5f7190;
+    --accento:#3b68c9; --accento-caldo:#4d7ad8;
+    --ombra:rgba(23,36,60,.45); --grana:.05;
+  }
+  /* scura e calda: tutta giocata sull'arancione del marchio */
+  [data-stile="tramonto"] {
+    --fondo:#0f0804; --alone:#2a1306; --lastra:#1a0f08; --campo:#241408;
+    --riga:#44291a; --testo:#f6ede2; --sommesso:#bba088;
+    --font-titoli:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  }
+  /* verde lavagna, testo gesso */
+  [data-stile="lavagna"] {
+    --fondo:#0a1410; --alone:#17352a; --lastra:#11211b; --campo:#162a21;
+    --riga:#2a4a3d; --testo:#eef4ec; --sommesso:#9ab5a6;
+    --font:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-titoli:var(--font);
+  }
+  /* viola cosmico, col rosa del cubo come accento */
+  [data-stile="cosmo"] {
+    --fondo:#0a0616; --alone:#201144; --lastra:#140c28; --campo:#1a1133;
+    --riga:#342659; --testo:#f0edfa; --sommesso:#a79fc4;
+    --accento:#c6417f; --accento-caldo:#d85593;
+    --font:"Manrope", "Segoe UI", system-ui, sans-serif;
+    --font-titoli:var(--font);
   }
 
   * { box-sizing:border-box; margin:0; }
@@ -132,6 +160,7 @@
 
   /* ── selettore degli stili (solo demo interne) ───────────────── */
   .selettore { position:fixed; z-index:70; right:14px; bottom:14px; display:flex; align-items:center; gap:4px;
+    flex-wrap:wrap; justify-content:flex-end; max-width:calc(100vw - 28px);
     padding:5px 6px 5px 12px; border-radius:999px; background:rgba(11,15,29,.85); border:1px solid #222c4e;
     -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); font-size:12px; color:#a2abc2;
     font-family:"Figtree", system-ui, sans-serif; }
@@ -209,6 +238,10 @@
   <button data-stile="grafite">Grafite</button>
   <button data-stile="carta">Carta</button>
   <button data-stile="editoriale">Editoriale</button>
+  <button data-stile="academia">Academia</button>
+  <button data-stile="tramonto">Tramonto</button>
+  <button data-stile="lavagna">Lavagna</button>
+  <button data-stile="cosmo">Cosmo</button>
 </nav>
 
 <script>
@@ -288,7 +321,7 @@ selettore.addEventListener('click', (e) => {
   if (b) { applica(b.dataset.stile); history.replaceState(null, '', '?stile=' + b.dataset.stile); }
 });
 function applica(stile) {
-  if (!['notte', 'grafite', 'carta', 'editoriale'].includes(stile)) return;
+  if (!['notte', 'grafite', 'carta', 'editoriale', 'academia', 'tramonto', 'lavagna', 'cosmo'].includes(stile)) return;
   document.documentElement.dataset.stile = stile;
   selettore.querySelectorAll('button').forEach(b => b.classList.toggle('attivo', b.dataset.stile === stile));
 }
