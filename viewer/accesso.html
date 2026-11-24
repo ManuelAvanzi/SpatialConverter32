@@ -8,13 +8,15 @@
      free/base/avanzato avviene DOPO il login, da ruoli e licenze).
      Impostazione presa dalla pagina di Immersive Academia (modulo a sinistra,
      carosello fotografico con didascalia a destra), resa nel linguaggio della
-     home scuola. Il selettore in basso a sinistra mostra 4 varianti di
-     colore e font: è solo per le demo interne.
+     home scuola, misure ricalcate sul riferimento. Il selettore in basso a
+     destra mostra 6 varianti di colore e font (famiglia scelta da Manuel il
+     24/11: scure blu/neutre + chiare pulite): è solo per le demo interne.
+     Il carosello racconta il CONCEPT della piattaforma, non i laboratori.
      Quando la Parte B andrà a regime, questa grafica va replicata nel tema
      Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Sora:wght@400..800&family=Fraunces:opsz,wght@9..144,400..800&family=Space+Grotesk:wght@400..700&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&family=Sora:wght@400..800&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
 <style>
   /* ── variante di default: NOTTE (la home scuola) ─────────────── */
   :root {
@@ -35,38 +37,24 @@
     --riga:#e0dacb; --testo:#1d1a15; --sommesso:#6e675a;
     --ombra:rgba(62,50,28,.4); --grana:.05;
   }
-  [data-stile="editoriale"] {
-    --fondo:#f6f1e6; --alone:#fffaf0; --lastra:#fffdf8; --campo:#faf6ec;
-    --riga:#e6ddc9; --testo:#231f18; --sommesso:#786f5f;
-    --ombra:rgba(62,50,28,.4); --grana:.05;
-    --font-titoli:"Fraunces", Georgia, serif;
-  }
-  /* chiara col blu della piattaforma sorella: la più vicina al riferimento */
-  [data-stile="academia"] {
-    --fondo:#eef2f8; --alone:#ffffff; --lastra:#ffffff; --campo:#f6f8fc;
-    --riga:#d9e1ee; --testo:#17243c; --sommesso:#5f7190;
-    --accento:#3b68c9; --accento-caldo:#4d7ad8;
-    --ombra:rgba(23,36,60,.45); --grana:.05;
-  }
-  /* scura e calda: tutta giocata sull'arancione del marchio */
-  [data-stile="tramonto"] {
-    --fondo:#0f0804; --alone:#2a1306; --lastra:#1a0f08; --campo:#241408;
-    --riga:#44291a; --testo:#f6ede2; --sommesso:#bba088;
-    --font-titoli:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  }
-  /* verde lavagna, testo gesso */
-  [data-stile="lavagna"] {
-    --fondo:#0a1410; --alone:#17352a; --lastra:#11211b; --campo:#162a21;
-    --riga:#2a4a3d; --testo:#eef4ec; --sommesso:#9ab5a6;
-    --font:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  /* grigio-azzurro freddo, a metà strada tra Notte e Grafite */
+  [data-stile="acciaio"] {
+    --fondo:#0b0e13; --alone:#1a2230; --lastra:#121720; --campo:#171e29;
+    --riga:#2a3547; --testo:#edf1f7; --sommesso:#9aa7ba;
+    --font:"Manrope", "Segoe UI", system-ui, sans-serif;
     --font-titoli:var(--font);
   }
-  /* viola cosmico, col rosa del cubo come accento */
-  [data-stile="cosmo"] {
-    --fondo:#0a0616; --alone:#201144; --lastra:#140c28; --campo:#1a1133;
-    --riga:#342659; --testo:#f0edfa; --sommesso:#a79fc4;
-    --accento:#c6417f; --accento-caldo:#d85593;
-    --font:"Manrope", "Segoe UI", system-ui, sans-serif;
+  /* la sorella più profonda di Notte: blu più saturo e alone più elettrico */
+  [data-stile="mezzanotte"] {
+    --fondo:#030614; --alone:#10204d; --lastra:#0a1130; --campo:#0f1738;
+    --riga:#26336b; --testo:#eef1fb; --sommesso:#97a2cc;
+  }
+  /* la sorella fredda di Carta: bianco-grigio pulito invece dell'avorio */
+  [data-stile="nebbia"] {
+    --fondo:#eef1f5; --alone:#ffffff; --lastra:#ffffff; --campo:#f6f8fb;
+    --riga:#dde3ec; --testo:#182030; --sommesso:#66718a;
+    --ombra:rgba(24,32,48,.4); --grana:.05;
+    --font:"Sora", "Segoe UI", system-ui, sans-serif;
     --font-titoli:var(--font);
   }
 
@@ -87,38 +75,37 @@
   .marca i { width:22px; height:22px; border-radius:7px; flex:none;
     background:linear-gradient(135deg, #DD6227, #B5447F 55%, #4B87DB); }
 
-  .modulo { margin:auto 0; padding:clamp(28px, 5vh, 56px) 0; width:100%; max-width:24rem; }
+  .modulo { margin:auto 0; padding:clamp(24px, 4vh, 44px) 0; width:100%; max-width:21.5rem; }
   .modulo h1 { font-family:var(--font-titoli); font-weight:800; letter-spacing:-.02em;
-    font-size:clamp(1.9rem, 2.6vw, 2.5rem); line-height:1.05; margin-bottom:10px; }
-  [data-stile="editoriale"] .modulo h1 { font-weight:600; letter-spacing:0; }
-  .modulo .invito { color:var(--sommesso); margin-bottom:30px; }
+    font-size:clamp(1.3rem, 1.6vw, 1.6rem); line-height:1.1; margin-bottom:6px; }
+  .modulo .invito { color:var(--sommesso); font-size:14px; margin-bottom:24px; }
 
-  .campo { display:block; margin-bottom:18px; }
-  .campo span { display:block; font-size:14px; font-weight:600; margin-bottom:7px; }
+  .campo { display:block; margin-bottom:15px; }
+  .campo span { display:block; font-size:13.5px; font-weight:600; margin-bottom:6px; }
   .campo .cornice { position:relative; }
-  .campo input { width:100%; font:inherit; color:var(--testo); padding:14px 16px;
-    background:var(--campo); border:1px solid var(--riga); border-radius:10px;
+  .campo input { width:100%; font:inherit; font-size:14.5px; color:var(--testo); padding:11px 13px;
+    background:var(--campo); border:1px solid var(--riga); border-radius:9px;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.07); transition:border-color .15s; }
   .campo input::placeholder { color:var(--sommesso); opacity:.65; }
   .campo input:focus { outline:none; border-color:var(--accento); }
-  .campo input[type="password"] { padding-right:50px; letter-spacing:.12em; }
-  .occhio { position:absolute; top:0; bottom:0; right:6px; width:40px; display:grid; place-items:center;
+  .campo input[type="password"] { padding-right:44px; letter-spacing:.12em; }
+  .occhio { position:absolute; top:0; bottom:0; right:5px; width:34px; display:grid; place-items:center;
     color:var(--sommesso); border-radius:8px; }
   .occhio:hover { color:var(--testo); }
-  .occhio svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8;
+  .occhio svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8;
     stroke-linecap:round; stroke-linejoin:round; }
   .occhio .barra { display:none; }
   .occhio.svelato .barra { display:block; }
 
-  .dimenticata { display:block; text-align:right; font-size:13.5px; color:var(--sommesso); margin:-6px 0 22px; }
+  .dimenticata { display:block; text-align:right; font-size:12.5px; color:var(--sommesso); margin:-4px 0 18px; }
   .dimenticata:hover { color:var(--testo); text-decoration:underline; }
 
-  .entra { width:100%; font-weight:700; font-size:16px; padding:15px 24px; border-radius:10px;
+  .entra { width:100%; font-weight:700; font-size:14.5px; padding:12px 20px; border-radius:9px;
     background:var(--accento); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
     transition:background .15s; }
   .entra:hover { background:var(--accento-caldo); }
 
-  .nota-link { margin-top:26px; padding:13px 15px; border-radius:10px; font-size:13.5px; line-height:1.45;
+  .nota-link { margin-top:22px; padding:11px 13px; border-radius:9px; font-size:12.5px; line-height:1.45;
     color:var(--sommesso); background:var(--campo); border:1px dashed var(--riga); }
   .nota-link b { color:var(--testo); font-weight:600; }
 
@@ -141,9 +128,8 @@
     opacity:1; transition:opacity .4s ease; }
   .didascalia.spenta { opacity:0; }
   .didascalia h2 { font-family:var(--font-titoli); font-weight:800; letter-spacing:-.02em;
-    font-size:clamp(1.6rem, 2.6vw, 2.4rem); line-height:1.05; margin-bottom:10px; text-wrap:balance; }
-  [data-stile="editoriale"] .didascalia h2 { font-weight:600; letter-spacing:0; }
-  .didascalia p { color:#c3cadd; font-size:clamp(14.5px, 1.15vw, 16.5px); max-width:52ch; }
+    font-size:clamp(1.35rem, 2vw, 1.9rem); line-height:1.08; margin-bottom:8px; text-wrap:balance; }
+  .didascalia p { color:#c3cadd; font-size:clamp(13.5px, 1vw, 15px); max-width:54ch; }
   .passi { position:absolute; z-index:2; left:clamp(24px, 3.4vw, 52px); bottom:clamp(12px, 2.2vh, 22px);
     display:flex; gap:8px; }
   .passi button { position:relative; width:34px; height:5px; border-radius:3px;
@@ -235,26 +221,24 @@
 <nav class="selettore" aria-label="Anteprima degli stili (solo demo)">
   <span>stile</span>
   <button data-stile="notte" class="attivo">Notte</button>
+  <button data-stile="mezzanotte">Mezzanotte</button>
   <button data-stile="grafite">Grafite</button>
+  <button data-stile="acciaio">Acciaio</button>
   <button data-stile="carta">Carta</button>
-  <button data-stile="editoriale">Editoriale</button>
-  <button data-stile="academia">Academia</button>
-  <button data-stile="tramonto">Tramonto</button>
-  <button data-stile="lavagna">Lavagna</button>
-  <button data-stile="cosmo">Cosmo</button>
+  <button data-stile="nebbia">Nebbia</button>
 </nav>
 
 <script>
-// ── carosello fotografico con didascalia (come la pagina di riferimento) ──
+// ── carosello: il CONCEPT della piattaforma, non i singoli laboratori ──
 const SLIDE = [
-  { img:'covers-starter/artemis.webp', titolo:'Missione Artemis',
-    testo:'Si cammina sul suolo lunare accanto al lander, con la Terra all’orizzonte: le missioni spaziali si studiano da dentro, non dal libro.' },
-  { img:'covers-starter/corpo.webp', titolo:'Dentro il corpo umano',
-    testo:'Un viaggio tra i globuli rossi lungo un’arteria: anatomia e biologia diventano un luogo da esplorare in prima persona.' },
-  { img:'covers-starter/egitto.webp', titolo:'L’Antico Egitto',
-    testo:'Una tomba dipinta illuminata dalle torce, i geroglifici a portata di mano: la storia antica raccontata camminandoci in mezzo.' },
-  { img:'covers-starter/cantiere.webp', titolo:'Il cantiere in sicurezza',
-    testo:'DPI, gru e ponteggi in un cantiere realistico: la formazione sulla sicurezza si fa sbagliando qui, dove non costa niente.' },
+  { img:'concept/aula.webp', titolo:'Si impara stando dentro le cose',
+    testo:'MetaReality porta la classe dentro l’argomento: non una lezione da guardare, ma un luogo da esplorare in prima persona.' },
+  { img:'concept/mondi.webp', titolo:'Ogni materia diventa un luogo',
+    testo:'Storia, scienze, tecnica, mestieri: ogni argomento ha il suo ambiente immersivo, costruito per la didattica.' },
+  { img:'concept/editor.webp', titolo:'Costruire, non solo visitare',
+    testo:'Docenti e studenti duplicano gli ambienti e li fanno propri: il laboratorio più bello è quello che costruisce la classe.' },
+  { img:'concept/scuola.webp', titolo:'La vostra scuola, i vostri mondi',
+    testo:'Ogni istituto ha la sua home con i suoi laboratori: si entra dal computer, dalla LIM o dal visore.' },
 ];
 const GIRO = 7000;
 const fondi = [document.getElementById('sfondo-a'), document.getElementById('sfondo-b')];
@@ -321,7 +305,7 @@ selettore.addEventListener('click', (e) => {
   if (b) { applica(b.dataset.stile); history.replaceState(null, '', '?stile=' + b.dataset.stile); }
 });
 function applica(stile) {
-  if (!['notte', 'grafite', 'carta', 'editoriale', 'academia', 'tramonto', 'lavagna', 'cosmo'].includes(stile)) return;
+  if (!['notte', 'mezzanotte', 'grafite', 'acciaio', 'carta', 'nebbia'].includes(stile)) return;
   document.documentElement.dataset.stile = stile;
   selettore.querySelectorAll('button').forEach(b => b.classList.toggle('attivo', b.dataset.stile === stile));
 }
