@@ -15,8 +15,11 @@
      ⚠️ NON ANCORA PUBBLICATA: va online insieme alle altre pagine nuove.
      ⚠️ Il marchio in alto (cubo + scritta) è PROVVISORIO: in attesa del
      logo finale da CarraroLab, poi va sostituito qui e nel piè di pagina.
-     Nell'integrazione vera il login passa da Keycloak (idp.metareality.it):
-     questa grafica andrà replicata come tema Keycloak.
+     27/11 sera: CABLATA — è la porta d'ingresso vera del portale: "/" la
+     serve a chi non ha sessione, il bottone Entra va a /api/sso/login
+     (le credenziali si digitano sulla pagina Keycloak, mai qui). La
+     grafica Acciaio andrà anche replicata come TEMA KEYCLOAK da
+     consegnare ad Amine/Francesca (seconda fase).
      Quando la Parte B andrà a regime, questa grafica va replicata nel tema
      Keycloak di idp.metareality.it (l'accesso vero passa da lì). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -57,27 +60,12 @@
     font-size:clamp(1.3rem, 1.6vw, 1.6rem); line-height:1.1; margin-bottom:6px; }
   .modulo .invito { color:var(--sommesso); font-size:14px; margin-bottom:24px; }
 
-  .campo { display:block; margin-bottom:15px; }
-  .campo span { display:block; font-size:13.5px; font-weight:600; margin-bottom:6px; }
-  .campo .cornice { position:relative; }
-  .campo input { width:100%; font:inherit; font-size:14.5px; color:var(--testo); padding:11px 13px;
-    background:var(--campo); border:1px solid var(--riga); border-radius:9px;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.07); transition:border-color .15s; }
-  .campo input::placeholder { color:var(--sommesso); opacity:.65; }
-  .campo input:focus { outline:none; border-color:var(--accento); }
-  .campo input[type="password"] { padding-right:44px; letter-spacing:.12em; }
-  .occhio { position:absolute; top:0; bottom:0; right:5px; width:34px; display:grid; place-items:center;
-    color:var(--sommesso); border-radius:8px; }
-  .occhio:hover { color:var(--testo); }
-  .occhio svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8;
-    stroke-linecap:round; stroke-linejoin:round; }
-  .occhio .barra { display:none; }
-  .occhio.svelato .barra { display:block; }
-
-  .entra { width:100%; font-weight:700; font-size:14.5px; padding:12px 20px; border-radius:9px;
+  .entra { display:flex; align-items:center; justify-content:center; width:100%;
+    font-weight:700; font-size:14.5px; padding:13px 20px; border-radius:9px;
     margin-top:8px; background:var(--accento); color:#fff;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.22); transition:background .15s; }
   .entra:hover { background:var(--accento-caldo); }
+  .nota-sso { margin-top:14px; font-size:12.5px; line-height:1.5; color:var(--sommesso); }
 
   .zoccolo { font-size:13px; color:var(--sommesso); display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; }
   .zoccolo .ditta { margin-right:auto; }
@@ -132,29 +120,14 @@
   <div class="colonna">
     <div class="marca"><i></i>MET&Lambda;RE&Lambda;LITY</div>
 
-    <form class="modulo" id="modulo" autocomplete="off">
+    <div class="modulo">
       <h1>Bentornati.</h1>
       <p class="invito">I laboratori immersivi della vostra scuola vi aspettano.</p>
 
-      <label class="campo">
-        <span>Nome utente</span>
-        <div class="cornice">
-          <input type="text" name="utente" placeholder="nome.cognome" autocomplete="username">
-        </div>
-      </label>
-
-      <label class="campo">
-        <span>Password</span>
-        <div class="cornice">
-          <input type="password" name="password" id="password" placeholder="············" autocomplete="current-password">
-          <button type="button" class="occhio" id="occhio" title="Mostra la password" aria-label="Mostra la password">
-            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path class="barra" d="M4 4l16 16"/></svg>
-          </button>
-        </div>
-      </label>
-
-      <button class="entra" type="submit">Entra</button>
-    </form>
+      <a class="entra" href="/api/sso/login">Entra con l'account della tua scuola</a>
+      <p class="nota-sso">Ti accompagniamo alla pagina di accesso sicura CarraroLab:
+        nome utente e password si inseriscono lì.</p>
+    </div>
 
     <div class="zoccolo">
       <span class="ditta">MetaReality · una piattaforma CarraroLab</span>
@@ -228,21 +201,10 @@ function rilancia() {
 document.documentElement.style.setProperty('--giro', GIRO + 'ms');
 mostra(0); rilancia();
 
-// ── occhio sulla password ──
-const occhio = document.getElementById('occhio');
-const password = document.getElementById('password');
-occhio.addEventListener('click', () => {
-  const svela = password.type === 'password';
-  password.type = svela ? 'text' : 'password';
-  occhio.classList.toggle('svelato', svela);
-  occhio.title = occhio.ariaLabel = svela ? 'Nascondi la password' : 'Mostra la password';
-});
-
-// ── invio finto: nella demo si entra nella home della scuola ──
-document.getElementById('modulo').addEventListener('submit', (e) => {
-  e.preventDefault();
-  location.href = 'scuola.html?livello=base';
-});
+// ── chi ha già una sessione non deve rivedere la porta: dritto alla sua home ──
+fetch('/api/sso/me').then(r => r.json())
+  .then(me => { if (me.authed) location.replace('/'); })
+  .catch(() => {});
 
 </script>
 </body>

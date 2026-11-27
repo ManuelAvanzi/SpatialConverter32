@@ -474,12 +474,19 @@ app.post('/api/projects/:slug/cover', requireAuth, upload.single('cover'), async
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// Home = redazione (lista laboratori). Con ?project apre il viewer (play/editor).
+// Home: con ?project apre il viewer (play/editor); con la sessione SSO porta
+// alla pagina giusta per ruolo (user/teacher → home scuola, redazione →
+// pannello); senza sessione mostra la porta d'ingresso. La redazione col
+// vecchio accesso a password raggiunge il pannello su /redazione o /admin.
 app.get('/', (req, res) => {
   if (req.query.project) return res.sendFile(path.join(VIEWER_DIR, 'index.html'));
-  res.sendFile(path.join(VIEWER_DIR, 'admin.html'));
+  const s = sso.sessione(req);
+  if (s && (s.role === 'user' || s.role === 'teacher')) return res.sendFile(path.join(VIEWER_DIR, 'scuola.html'));
+  if (s && s.role === 'redazione') return res.sendFile(path.join(VIEWER_DIR, 'admin.html'));
+  res.sendFile(path.join(VIEWER_DIR, 'accesso.html'));
 });
 app.get('/admin', (req, res) => res.sendFile(path.join(VIEWER_DIR, 'admin.html')));
+app.get('/redazione', (req, res) => res.sendFile(path.join(VIEWER_DIR, 'admin.html')));
 
 // ─── Static + fallback ───────────────────────────────────────────────────────
 app.use(express.static(VIEWER_DIR, {

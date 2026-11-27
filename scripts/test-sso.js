@@ -113,6 +113,12 @@ async function attendiServer(url) {
     r = await org(ORG_SCAD, LIC_SCAD, { activation_date: '2020-01-01', expiration_date: '2020-12-31' });
     if (r.status !== 200) throw new Error('setup ORG_SCAD fallito: ' + r.status);
 
+    // extra — smistamento della home (cablaggio 27/11): senza sessione, "/"
+    // mostra la porta d'ingresso (accesso.html)
+    const anonima = await (await fetch(BASE + '/')).text();
+    check('extra "/" senza sessione → porta d\'ingresso',
+      anonima.includes('Accedi — MetaReality'), anonima.slice(0, 120));
+
     // B1 — role user + licenza valida → entra, record creato
     let esito = await giroDiLogin(idp, utente(1));
     let doc = await leggiUtente(SUB(1));
@@ -120,6 +126,10 @@ async function attendiServer(url) {
       esito.dove === '/' && esito.me.authed === true && esito.me.role === 'user' &&
       !!doc && doc.username === 'collaudo.1' && !!doc.first_login_at, { esito, doc });
     const primoLogin = doc && doc.first_login_at;
+    // smistamento: con la sessione appena creata (role user), "/" → home scuola
+    let home = await (await fetch(BASE + '/', { headers: { cookie: esito.jar.header() } })).text();
+    check('extra "/" con sessione user → home scuola',
+      home.includes('I laboratori della tua scuola'), home.slice(0, 120));
 
     // B2 — secondo login dello stesso utente (nel frattempo promosso teacher) → aggiornato, niente duplicati
     await new Promise(r2 => setTimeout(r2, 20));
@@ -144,6 +154,10 @@ async function attendiServer(url) {
     // extra — role redazione → ENTRA (correzione Facchetti 17/11)
     esito = await giroDiLogin(idp, utente(4, { role: 'redazione' }));
     check('extra role redazione → entra', esito.me.authed === true && esito.me.role === 'redazione', esito.me);
+    // smistamento: la sessione redazione atterra sul pannello redazione
+    home = await (await fetch(BASE + '/', { headers: { cookie: esito.jar.header() } })).text();
+    check('extra "/" con sessione redazione → pannello redazione',
+      home.includes('MetaReality — Redazione'), home.slice(0, 120));
 
     // extra — ruolo nei posti standard di Keycloak (scoperto col test vero del
     // 27/11: il claim piatto `role` della specifica non c'era, utente respinto).

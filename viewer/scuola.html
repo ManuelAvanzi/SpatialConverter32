@@ -445,6 +445,17 @@ mostra(0); riparti();
 
 // barra alta piena dopo il primo scroll
 addEventListener('scroll', () => document.getElementById('top').classList.toggle('piena', scrollY > 24), { passive: true });
+
+// ── sessione vera: se c'è, la barra alta saluta l'utente e la sua scuola
+//    (i dati del prototipo restano come riempimento finché non ci sono
+//    i progetti veri dell'organizzazione) ──
+fetch('/api/sso/me').then(r => r.json()).then(io => {
+  if (!io.authed) return;
+  document.querySelector('.utente').textContent = io.username;
+  document.querySelector('.tondo').textContent =
+    io.username.split(/[._\- ]+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  if (io.organization_code) document.querySelector('.scuola-nome').textContent = io.organization_code;
+}).catch(() => {});
 </script>
 </body>
 </html>
