@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>I laboratori della tua scuola</title>
-<!-- PROTOTIPO con dati finti: home di atterraggio per le scuole.
-     25/11: veste ACCIAIO (stessa famiglia della pagina di accesso decisa il
-     24/11: grigio-azzurro freddo, Manrope, zoom lento sul hero) — l'impianto
-     resta quello della home catalogo (lastra, patina, scaffali).
-     Quando la Parte B andrà a regime: sessione SSO + progetti veri dell'organizzazione. -->
+<!-- PROTOTIPO: home di atterraggio per le scuole, veste ACCIAIO.
+     28/11: giostra in evidenza RIFATTA sul riferimento Disney+ scelto da
+     Manuel (card con bordo bianco che SCORRONO, vicine che sbucano ai lati,
+     puntini sotto) + TITOLI VERI dei laboratori in costruzione in BUNDLE-LAB
+     (Osservatorio planetario, La fabbrica dell'AI, Dentro la cellula,
+     La macchina umana, Dentro l'AI: come funziona un LLM) + segnaposto
+     "In arrivo" per quelli ancora da pensare. Copertine PROVVISORIE.
+     Quando la Parte B andrà a regime: progetti veri dell'organizzazione. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap" rel="stylesheet">
@@ -44,24 +47,29 @@
   .tondo { width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
     background:var(--velluto); border:1px solid var(--riga); color:var(--accento); font-weight:700; font-size:13px; }
 
-  /* ── hero a giostra ───────────────────────────────────────── */
-  .manifesto { position:relative; min-height:clamp(430px, 72vh, 640px); display:flex; align-items:flex-end; overflow:hidden; }
-  .sfondo { position:absolute; inset:0; background-size:cover; background-position:62% 35%;
-    opacity:0; transition:opacity .8s ease; will-change:transform, opacity;
-    animation:respiro 18s ease-in-out infinite alternate; }
-  .sfondo.viva { opacity:1; }
-  /* zoom lento continuo come nella pagina di accesso (sempre attivo su
-     entrambi gli strati: il cambio slide non fa scatti) */
+  /* ── giostra in evidenza: card che SCORRONO coi puntini (riferimento
+        Disney+ scelto da Manuel, 28/11): bordo bianco sulla card, le card
+        vicine che sbucano ai lati, scorrimento orizzontale ──────────── */
+  .giostra { margin-top:76px; overflow:hidden; }
+  .pista { display:flex; gap:clamp(10px, 1.2vw, 16px); padding:0 var(--pad);
+    transition:transform .65s cubic-bezier(.25,.72,.3,1); will-change:transform; }
+  .card { position:relative; flex:none; width:calc(100% - 2 * var(--pad));
+    height:min(72svh, 680px); border-radius:24px; overflow:hidden; background:#0d1119;
+    display:flex; align-items:flex-end; border:2px solid rgba(255,255,255,.85);
+    box-shadow:0 44px 70px -44px #000; }
+  .card .fondo { position:absolute; inset:0; background-size:cover; background-position:62% 35%;
+    will-change:transform; animation:respiro 18s ease-in-out infinite alternate; }
   @keyframes respiro { from { transform:scale(1); } to { transform:scale(1.08); } }
-  @media (prefers-reduced-motion:reduce) { .sfondo { animation:none; } }
-  .manifesto::after { content:""; position:absolute; inset:0; background:
-    linear-gradient(to right, var(--notte) 24%, rgba(11,14,19,.8) 38%, rgba(11,14,19,.15) 60%, rgba(11,14,19,0) 74%),
-    linear-gradient(to top, var(--notte) 0%, rgba(11,14,19,.55) 16%, rgba(11,14,19,0) 42%); }
-  .scheda { position:relative; z-index:2; width:min(36rem, 100%); padding:0 var(--pad) clamp(56px, 9vh, 90px); }
+  .card::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(to right, rgba(13,17,25,.86) 16%, rgba(13,17,25,.38) 46%, rgba(13,17,25,0) 66%),
+               linear-gradient(to top, rgba(13,17,25,.75) 0%, rgba(13,17,25,0) 36%); }
+  @media (prefers-reduced-motion:reduce) { .card .fondo { animation:none; } .pista { transition:none; } }
+  .scheda { position:relative; z-index:2; width:min(36rem, 100%);
+    padding:0 clamp(22px, 3.4vw, 52px) clamp(26px, 5vh, 48px); }
   .generi { list-style:none; padding:0; display:flex; gap:8px; font-size:14px; font-weight:600; margin-bottom:14px; }
   .generi li { padding:4px 10px; border-radius:999px; background:rgba(255,89,0,.16); color:#ffb48a; }
   .generi li.piano { background:rgba(238,241,248,.12); color:var(--luce); }
-  .scheda h1 { font-weight:800; font-size:clamp(2rem, 4.6vw, 3.4rem); line-height:1.02; letter-spacing:-.02em; margin-bottom:12px; text-wrap:balance; }
+  .scheda h2 { font-weight:800; font-size:clamp(2rem, 4.6vw, 3.4rem); line-height:1.02; letter-spacing:-.02em; margin-bottom:12px; text-wrap:balance; }
   .scheda .descr { color:var(--nebbia); font-size:clamp(15px, 1.3vw, 17px); max-width:46ch; margin-bottom:22px; }
   .azioni { display:flex; gap:12px; flex-wrap:wrap; }
   .btn { font:650 16px/1 var(--font); display:inline-flex; align-items:center; gap:10px;
@@ -78,12 +86,12 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,.14); transition:color .15s, border-color .15s; }
   .copia svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .copia:hover { color:var(--luce); border-color:rgba(255,255,255,.4); }
-  .passi { position:absolute; z-index:3; right:var(--pad); bottom:clamp(56px, 9vh, 90px); display:flex; gap:8px; }
-  .passi button { position:relative; width:34px; height:5px; border-radius:3px; background:rgba(238,241,248,.25); overflow:hidden; }
-  .passi button[aria-current=true]::after { content:""; position:absolute; inset:0; background:var(--luce);
-    transform-origin:left; animation:avanza var(--giro, 7s) linear both; }
-  @keyframes avanza { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-  @media (prefers-reduced-motion:reduce) { .passi button[aria-current=true]::after { animation:none; transform:none; } }
+  /* puntini sotto la giostra, come nel riferimento */
+  .puntini { display:flex; justify-content:center; gap:9px; padding:14px var(--pad) 0; }
+  .puntini button { width:8px; height:8px; border-radius:50%; background:rgba(238,241,248,.3);
+    transition:background .2s, transform .2s; }
+  .puntini button:hover { background:rgba(238,241,248,.6); }
+  .puntini button[aria-current=true] { background:var(--luce); transform:scale(1.25); }
 
   /* ── file di laboratori ───────────────────────────────────── */
   .fila { margin-top:clamp(28px, 4vw, 44px); position:relative; }
@@ -115,6 +123,16 @@
   .nuovo .foto::after { content:none; }
   .nuovo .foto svg { width:52px; height:52px; fill:none; stroke:#ffb48a; stroke-width:1.6; stroke-linejoin:round; }
   .nuovo:hover .foto { outline-color:var(--accento); }
+
+  /* tessera "In arrivo": posto riservato ai laboratori ancora da pensare */
+  .vuota { cursor:default; }
+  .vuota .foto { display:grid; place-items:center; align-content:center; gap:10px;
+    outline:1.5px dashed rgba(154,167,186,.4); box-shadow:none; background:var(--velluto);
+    color:var(--nebbia); font-weight:700; font-size:15px; }
+  .vuota .foto::after { content:none; }
+  .vuota .foto svg { width:34px; height:34px; fill:none; stroke:var(--nebbia); stroke-width:1.8;
+    stroke-linecap:round; opacity:.8; }
+  .vuota:hover .foto { transform:none; outline:1.5px dashed rgba(154,167,186,.4); }
 
   .freccia { position:absolute; z-index:5; top:calc(50% + 4px); translate:0 -50%; width:44px; height:44px;
     border-radius:50%; border:1px solid var(--riga); background:rgba(11,14,19,.88); display:grid; place-items:center;
@@ -157,7 +175,7 @@
   @media (max-width:640px) {
     .scuola-nome { display:none; }
     .utente { display:none; }
-    .passi { display:none; }
+    .card { height:min(62svh, 540px); border-radius:16px; }
   }
 
   /* ── patina: velo lattiginoso + grana finissima su tutta la pagina, bordi di
@@ -172,24 +190,10 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(255,255,255,.07); }
   .btn:not(.vai), .crea, .utente { box-shadow:inset 0 1px 0 rgba(255,255,255,.14); }
 
-  /* da desktop il hero è una lastra arrotondata coi margini, come nel catalogo */
-  @media (min-width:641px) {
-    .manifesto { margin:76px var(--pad) 0; min-height:0; height:min(76svh, 720px); border-radius:22px;
-      overflow:hidden; background:#0d1119; box-shadow:0 44px 70px -44px #000; }
-    .sfondo { inset:0 0 0 auto; width:min(76%, 1400px); }
-    .manifesto::after { border-radius:inherit;
-      background:linear-gradient(118deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 27%),
-                 linear-gradient(to right, #0d1119 20%, rgba(13,17,25,.82) 35%, rgba(13,17,25,.15) 60%, rgba(13,17,25,0) 74%),
-                 linear-gradient(to top, rgba(13,17,25,.7) 0%, rgba(13,17,25,0) 32%);
-      box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.22); }
-    .scheda { padding:0 clamp(26px, 3.6vw, 56px) clamp(34px, 6vh, 56px); }
-    .passi { right:clamp(26px, 3.6vw, 56px); bottom:clamp(34px, 6vh, 56px); }
-  }
+  /* (la vecchia lastra hero a dissolvenza è stata sostituita dalla giostra
+     a card scorrevoli qui sopra) */
   @media (min-width:641px) and (max-width:1000px) {
-    .manifesto::after { background:linear-gradient(118deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,0) 27%),
-                 linear-gradient(to right, #0d1119 26%, rgba(13,17,25,.88) 46%, rgba(13,17,25,.35) 68%, rgba(13,17,25,0) 86%),
-                 linear-gradient(to top, rgba(13,17,25,.8) 0%, rgba(13,17,25,0) 36%); }
-    .scheda { width:min(30rem, 64%); }
+    .scheda { width:min(30rem, 72%); }
   }
 </style>
 </head>
@@ -204,46 +208,19 @@
   </div>
 </header>
 
-<!-- Hero a giostra: i 4 laboratori inclusi, uno alla volta -->
-<section class="manifesto" id="manifesto">
-  <div class="sfondo" id="sfondo-a"></div>
-  <div class="sfondo" id="sfondo-b"></div>
-  <div class="scheda">
-    <ul class="generi"><li id="h-pill"></li><li class="piano">Incluso per la tua scuola</li></ul>
-    <h1 id="h-titolo"></h1>
-    <p class="descr" id="h-descr"></p>
-    <div class="azioni">
-      <button class="btn vai"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Entra nel laboratorio</button>
-    </div>
-  </div>
-  <button class="copia" title="Crea una copia da modificare" aria-label="Crea una copia da modificare">
-    <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>
-  </button>
-  <div class="passi" id="passi" role="tablist" aria-label="Laboratorio in evidenza"></div>
+<!-- Giostra in evidenza: card scorrevoli coi puntini (riferimento Disney+) -->
+<section class="giostra" id="giostra" aria-label="Laboratori in evidenza">
+  <div class="pista" id="pista"></div>
+  <div class="puntini" id="puntini" role="tablist" aria-label="Laboratorio in evidenza"></div>
 </section>
 
 <section class="fila" id="fila-scuola">
-  <h2>I laboratori della tua scuola <small>4 laboratori</small></h2>
-  <div class="nastro"></div>
-</section>
-
-<section class="fila" id="fila-scienza">
-  <h2>Scienza e natura <small>5 esperienze</small></h2>
-  <div class="nastro"></div>
-</section>
-
-<section class="fila" id="fila-spazio">
-  <h2>Spazio e tecnologia <small>4 esperienze</small></h2>
-  <div class="nastro"></div>
-</section>
-
-<section class="fila" id="fila-tempo">
-  <h2>Viaggi nel tempo <small>3 esperienze</small></h2>
+  <h2>I vostri ambienti <small>3 personalizzati</small></h2>
   <div class="nastro"></div>
 </section>
 
 <section class="fila" id="fila-mestieri">
-  <h2>Mestieri e sicurezza <small>4 esperienze</small></h2>
+  <h2>Il catalogo MetaReality <small>5 laboratori — e altri in arrivo</small></h2>
   <div class="nastro"></div>
 </section>
 
@@ -292,7 +269,7 @@ const CONF = {
     scuolaTitolo: 'I vostri ambienti', scuolaSotto: 'personalizzati e salvati dalla vostra scuola',
     siglaScuola: 'Personalizzato',
     nuovoTesto: '<b>Nuovo ambiente</b> · parti da un ambiente editabile',
-    mestieriTitolo: 'Mestieri e sicurezza', mestieriSotto: '4 esperienze', siglaMestieri: null,
+    mestieriTitolo: 'Il catalogo MetaReality', mestieriSotto: '5 laboratori — e altri in arrivo', siglaMestieri: null,
     creaTitolo: 'Fateli vostri',
     creaTesto: 'Ogni ambiente editabile si può personalizzare: si entra, si preme + e si aggiungono ' +
       'modelli 3D dalla libreria, immagini, video e schede. La vostra versione resta salvata per la scuola.',
@@ -312,54 +289,46 @@ const CONF = {
   },
 };
 
-// ── Dati FINTI del prototipo (tutte le copertine sono generate, file locali) ──
+// ── I TITOLI VERI (28/11, lista di Manuel): i laboratori in costruzione in
+//    BUNDLE-LAB + segnaposto per quelli ancora da pensare. Le copertine sono
+//    provvisorie (covers-starter): quando i lab saranno sul portale si usano
+//    le copertine vere. ──
 const EVIDENZA = [
-  { img:'covers-starter/sole.webp', pill:'Scienze', titolo:'Sistema Solare',
-    descr:'Cammina tra i pianeti in scala, confronta le orbite e porta la classe a toccare le distanze che sui libri restano numeri.' },
-  { img:'covers-starter/ia.webp', pill:'Tecnologia', titolo:"Dentro l'IA",
-    descr:'Una rete neurale grande come una sala: si entra, si vede come impara, si capisce perché sbaglia.' },
-  { img:'covers-starter/clima.webp', pill:'Scienze della Terra', titolo:'Pianeta vivo',
-    descr:'Il globo con i dati veri del clima: correnti, temperature e un secolo di cambiamenti da esplorare.' },
-  { img:'covers-starter/roma.webp', pill:'Storia', titolo:'Antica Roma',
-    descr:'Il foro ricostruito al tramonto: le voci, i mestieri e la vita quotidiana della città antica.' },
+  { img:'covers-starter/sole.webp', pill:'Scienze', titolo:'Osservatorio planetario',
+    descr:'Un osservatorio in viaggio nel sistema solare: pianeti e lune veri, in scala vera, e le distanze che si attraversano alla velocità della luce.' },
+  { img:'covers-starter/motore.webp', pill:'Tecnologia e ambiente', titolo:"La fabbrica dell'AI",
+    descr:'Dentro un data center: l’energia, l’acqua e i chip che fanno funzionare l’intelligenza artificiale, con i pro e i contro sul tavolo.' },
+  { img:'covers-starter/cellula.webp', pill:'Biologia', titolo:'Dentro la cellula: animale e vegetale',
+    descr:'Le due cellule ingrandite un milione di volte: si cammina su una passerella sospesa tra gli organelli, e si scoprono le differenze.' },
+  { img:'covers-starter/corpo.webp', pill:'Biologia', titolo:'La macchina umana: il corpo umano',
+    descr:'Il corpo come una macchina da visitare: apparati, organi e il viaggio del sangue, in prima persona.' },
+  { img:'covers-starter/ia.webp', pill:'Tecnologia', titolo:"Dentro l'AI: come funziona un LLM",
+    descr:'Una rete neurale grande come una sala: come un modello linguistico impara, prevede e qualche volta sbaglia.' },
 ];
 
 const SCUOLA = [
   { nuovo:true },
-  { t:'Il nostro cantiere sicuro', img:'covers-starter/cantiere.webp',
-    sigla:'Modificabile', chi:'<b>4ªB</b> · copia di "Sicurezza nel cantiere edile"' },
-  { t:'Energia: la centrale della 5ªA', img:'covers-starter/materiali.webp',
-    sigla:'Modificabile', chi:'<b>Prof. Riva</b> · creato con la classe' },
-  { t:'Sistema Solare — versione nostra', img:'covers-starter/sole.webp',
-    sigla:'Modificabile', chi:'<b>5ªA</b> · copia dello starter con le schede dei ragazzi' },
+  { t:"La fabbrica dell'AI — la nostra inchiesta", img:'covers-starter/motore.webp',
+    sigla:'Modificabile', chi:'<b>5ªA</b> · copia con il dibattito della classe' },
+  { t:'Osservatorio planetario — versione nostra', img:'covers-starter/sole.webp',
+    sigla:'Modificabile', chi:'<b>Prof. Riva</b> · con le schede dei ragazzi' },
+  { t:'Dentro la cellula — ripasso di verifica', img:'covers-starter/cellula.webp',
+    sigla:'Modificabile', chi:'<b>4ªB</b> · copia con i quiz della classe' },
 ];
-const SCIENZA = [
-  { t:'Dalla cellula alle foreste', img:'covers-starter/cellula.webp', chi:'<b>Redazione</b> · il vivente, dal micro al macro' },
-  { t:'Dentro il corpo umano', img:'covers-starter/corpo.webp', chi:'<b>Redazione</b> · in viaggio tra cuore e neuroni' },
-  { t:'Ambienti sottomarini', img:'covers-starter/sottomarino.webp', chi:'<b>Redazione</b> · la barriera corallina da vicino' },
-  { t:'Pianeta vivo', img:'covers-starter/clima.webp', chi:'<b>Incluso</b> · clima ed ecosistemi, dati veri' },
-  { t:'I cambiamenti climatici', img:'covers-starter/cambiamenti.webp', chi:'<b>Redazione</b> · ghiacciai, dati e scenari' },
-];
-const SPAZIO = [
-  { t:'Sistema Solare', img:'covers-starter/sole.webp', chi:'<b>Incluso</b> · i pianeti in scala' },
-  { t:'Missione Artemis', img:'covers-starter/artemis.webp', chi:'<b>Redazione</b> · sulla Luna con la nuova missione' },
-  { t:"Dentro l'IA", img:'covers-starter/ia.webp', chi:'<b>Incluso</b> · cammina in una rete neurale' },
-  { t:'Il motore elettrico', img:'covers-starter/motore.webp', chi:'<b>Redazione</b> · smontalo e guardaci dentro' },
-];
-const TEMPO = [
-  { t:'Antica Roma', img:'covers-starter/roma.webp', chi:'<b>Incluso</b> · il foro, le voci, la vita' },
-  { t:'Antico Egitto', img:'covers-starter/egitto.webp', chi:'<b>Redazione</b> · nella tomba dipinta, a lume di torcia' },
-  { t:'Filiera tessile', img:'covers-starter/tessile.webp', chi:'<b>Redazione</b> · dal filato al tessuto' },
-];
-const MESTIERI = [
-  { t:'Sicurezza nel cantiere edile', img:'covers-starter/cantiere.webp', chi:'<b>Redazione</b> · scenari e quiz sul rischio' },
-  { t:'Sostenibilità nelle costruzioni', img:'covers-starter/costruzioni.webp', chi:'<b>Redazione</b> · materiali e scelte progettuali' },
-  { t:'Materiali sostenibili', img:'covers-starter/materiali.webp', chi:'<b>Redazione</b> · i materiali del futuro' },
-  { t:'Hotel sicuro in VR', img:'covers-starter/hotel.webp', chi:'<b>Redazione</b> · sicurezza nell\'hotellerie' },
+const CATALOGO = [
+  { t:'Osservatorio planetario', img:'covers-starter/sole.webp', chi:'<b>MetaReality</b> · il sistema solare in scala vera' },
+  { t:"La fabbrica dell'AI", img:'covers-starter/motore.webp', chi:'<b>MetaReality</b> · dentro un data center, pro e contro' },
+  { t:'Dentro la cellula: animale e vegetale', img:'covers-starter/cellula.webp', chi:'<b>MetaReality</b> · ingrandita un milione di volte' },
+  { t:'La macchina umana: il corpo umano', img:'covers-starter/corpo.webp', chi:'<b>MetaReality</b> · apparati e organi in prima persona' },
+  { t:"Dentro l'AI: come funziona un LLM", img:'covers-starter/ia.webp', chi:'<b>MetaReality</b> · una rete neurale camminabile' },
+  { vuoto:true }, { vuoto:true }, { vuoto:true },
 ];
 
 // ── card ─────────────────────────────────────────────────────
 function tessera(c) {
+  if (c.vuoto) return `<span class="tessera vuota"><span class="foto">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 4"/><path d="M12 8v8M8 12h8"/></svg>
+      In arrivo</span><span class="chi">Nuovo laboratorio in preparazione</span></span>`;
   if (c.nuovo) return `<a class="tessera nuovo" href="#"><span class="foto">
       <svg viewBox="0 0 64 64"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M32 32l24-13M32 32L8 19M32 32v26"/><path d="M32 22v12M26 28h12" stroke-width="2.2"/></svg>
     </span><span class="chi">${(CONF[LIVELLO] || CONF.base).nuovoTesto}</span></a>`;
@@ -384,12 +353,12 @@ function riempi(id, dati) {
 const C = CONF[LIVELLO] || CONF.base;
 if (LIVELLO === 'free') {
   // niente piattaforma: si nasconde tutto tranne il biglietto del link diretto
-  for (const sel of ['.manifesto', '.fila', '.crea', '.scuola-nome', '.utente', '.tondo'])
+  for (const sel of ['.giostra', '.fila', '.crea', '.scuola-nome', '.utente', '.tondo'])
     document.querySelectorAll(sel).forEach(e => { e.style.display = 'none'; });
   document.getElementById('libero').hidden = false;
 } else {
   SCUOLA.forEach(c => { if (!c.nuovo) c.sigla = C.siglaScuola; });
-  MESTIERI.forEach(c => { c.sigla = C.siglaMestieri; });
+  CATALOGO.forEach(c => { if (!c.vuoto) c.sigla = C.siglaMestieri; });
   document.querySelector('#fila-scuola h2').innerHTML = `${C.scuolaTitolo} <small>${C.scuolaSotto}</small>`;
   document.querySelector('#fila-mestieri h2').innerHTML = `${C.mestieriTitolo} <small>${C.mestieriSotto}</small>`;
   document.getElementById('crea-titolo').textContent = C.creaTitolo;
@@ -404,36 +373,44 @@ document.querySelectorAll('.selettore a').forEach(a =>
   a.classList.toggle('attivo', a.dataset.liv === LIVELLO));
 
 riempi('fila-scuola', SCUOLA);
-riempi('fila-scienza', SCIENZA);
-riempi('fila-spazio', SPAZIO);
-riempi('fila-tempo', TEMPO);
-riempi('fila-mestieri', MESTIERI);
+riempi('fila-mestieri', CATALOGO);
 
-// ── giostra del hero ─────────────────────────────────────────
+// ── giostra a card (riferimento Disney+): le card scorrono, i puntini guidano ──
 const GIRO = 7000;
-let corrente = 0, lato = 0, timer = null;
-const sfondi = [document.getElementById('sfondo-a'), document.getElementById('sfondo-b')];
-const passi = document.getElementById('passi');
+let corrente = 0, timer = null;
+const pista = document.getElementById('pista');
+const puntini = document.getElementById('puntini');
 EVIDENZA.forEach((s, i) => {
+  const c = document.createElement('article');
+  c.className = 'card';
+  c.innerHTML = `
+    <div class="fondo" style="background-image:url('${s.img}')"></div>
+    <div class="scheda">
+      <ul class="generi"><li>${s.pill}</li><li class="piano">Incluso per la tua scuola</li></ul>
+      <h2>${s.titolo}</h2>
+      <p class="descr">${s.descr}</p>
+      <div class="azioni">
+        <button class="btn vai"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Entra nel laboratorio</button>
+      </div>
+    </div>
+    <button class="copia" title="Crea una copia da modificare" aria-label="Crea una copia da modificare">
+      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>
+    </button>`;
+  pista.appendChild(c);
   const b = document.createElement('button');
+  b.setAttribute('role', 'tab');
   b.setAttribute('aria-label', s.titolo);
   b.onclick = () => { mostra(i); riparti(); };
-  passi.appendChild(b);
+  puntini.appendChild(b);
   new Image().src = s.img;   // precarica
 });
 function mostra(i) {
   corrente = i;
-  const s = EVIDENZA[i];
-  lato = 1 - lato;
-  sfondi[lato].style.backgroundImage = `url('${s.img}')`;
-  sfondi[lato].classList.add('viva');
-  sfondi[1 - lato].classList.remove('viva');
-  document.getElementById('h-pill').textContent = s.pill;
-  document.getElementById('h-titolo').textContent = s.titolo;
-  document.getElementById('h-descr').textContent = s.descr;
-  [...passi.children].forEach((b, j) => {
-    b.removeAttribute('aria-current');
-    if (j === i) { b.style.setProperty('--giro', GIRO + 'ms'); b.setAttribute('aria-current', 'true'); }
+  const carte = pista.children;
+  const passo = carte.length > 1 ? carte[1].offsetLeft - carte[0].offsetLeft : 0;
+  pista.style.transform = `translateX(${-i * passo}px)`;
+  [...puntini.children].forEach((b, j) => {
+    if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   });
 }
 function riparti() {
@@ -441,6 +418,7 @@ function riparti() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     timer = setInterval(() => mostra((corrente + 1) % EVIDENZA.length), GIRO);
 }
+addEventListener('resize', () => mostra(corrente));
 mostra(0); riparti();
 
 // barra alta piena dopo il primo scroll
