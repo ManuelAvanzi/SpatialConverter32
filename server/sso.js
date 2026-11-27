@@ -186,13 +186,10 @@ async function callback(req, res) {
         '| claims id_token:', nomi(claims), '| claims access_token:', nomi(pat),
         '| claims userinfo:', infoUtente ? nomi(infoUtente) : 'assente',
         '| ruoli visti:', ruoliVisti(pat) || ruoliVisti(infoUtente) || ruoliVisti(claims) || '(nessuno)');
-      // ⚠️ DIAGNOSTICA TEMPORANEA per il collaudo del 27/11: nell'URL della
-      // pagina di rifiuto finiscono i NOMI dei campi di token e userinfo e i
-      // NOMI dei ruoli trovati (mai altri valori). Da togliere a collaudo chiuso.
-      return negato(res, 'non-abilitato', 'ruolo',
-        ('ruoli:' + (ruoliVisti(pat) || ruoliVisti(infoUtente) || ruoliVisti(claims) || 'nessuno')
-          + '|ui:' + (infoUtente ? nomi(infoUtente) : 'assente')
-          + '|id:' + nomi(claims) + '|at:' + nomi(pat)).slice(0, 900));
+      // La spia temporanea nell'URL (dettaglio=...) è stata tolta a collaudo
+      // chiuso (27/11 sera: login utente.test OK, i dati arrivano dalla
+      // userinfo). La diagnosi completa resta nel log del server qui sopra.
+      return negato(res, 'non-abilitato', 'ruolo');
     }
     const organizzazione = claims.organization_code || (pat && pat.organization_code)
       || (infoUtente && infoUtente.organization_code) || undefined;
