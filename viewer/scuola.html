@@ -50,11 +50,13 @@
   /* ── giostra in evidenza: card che SCORRONO coi puntini (riferimento
         Disney+ scelto da Manuel, 28/11): bordo bianco sulla card, le card
         vicine che sbucano ai lati, scorrimento orizzontale ──────────── */
-  .giostra { margin-top:76px; overflow:hidden; }
-  .pista { display:flex; gap:clamp(10px, 1.2vw, 16px); padding:0 var(--pad);
+  .giostra { margin-top:76px; overflow:hidden; --sbuco:clamp(22px, 2.6vw, 44px); }
+  .pista { display:flex; gap:clamp(8px, .9vw, 12px); padding:0 var(--sbuco);
     transition:transform .65s cubic-bezier(.25,.72,.3,1); will-change:transform; }
-  .card { position:relative; flex:none; width:calc(100% - 2 * var(--pad));
-    height:min(72svh, 680px); border-radius:24px; overflow:hidden; background:#0d1119;
+  /* larghezza = 100% dello spazio interno della pista (i margini li fa già
+     il padding della pista): così dei vicini si intravede solo una fettina */
+  .card { position:relative; flex:none; width:100%;
+    height:clamp(360px, 30vw, 540px); border-radius:24px; overflow:hidden; background:#0d1119;
     display:flex; align-items:flex-end; border:2px solid rgba(255,255,255,.85);
     box-shadow:0 44px 70px -44px #000; }
   .card .fondo { position:absolute; inset:0; background-size:cover; background-position:62% 35%;
@@ -64,13 +66,19 @@
     background:linear-gradient(to right, rgba(13,17,25,.86) 16%, rgba(13,17,25,.38) 46%, rgba(13,17,25,0) 66%),
                linear-gradient(to top, rgba(13,17,25,.75) 0%, rgba(13,17,25,0) 36%); }
   @media (prefers-reduced-motion:reduce) { .card .fondo { animation:none; } .pista { transition:none; } }
-  .scheda { position:relative; z-index:2; width:min(36rem, 100%);
-    padding:0 clamp(22px, 3.4vw, 52px) clamp(26px, 5vh, 48px); }
+  .scheda { position:relative; z-index:2; width:min(34rem, 100%);
+    padding:0 clamp(22px, 3.4vw, 52px) clamp(22px, 4vh, 40px); }
   .generi { list-style:none; padding:0; display:flex; gap:8px; font-size:14px; font-weight:600; margin-bottom:14px; }
   .generi li { padding:4px 10px; border-radius:999px; background:rgba(255,89,0,.16); color:#ffb48a; }
   .generi li.piano { background:rgba(238,241,248,.12); color:var(--luce); }
-  .scheda h2 { font-weight:800; font-size:clamp(2rem, 4.6vw, 3.4rem); line-height:1.02; letter-spacing:-.02em; margin-bottom:12px; text-wrap:balance; }
-  .scheda .descr { color:var(--nebbia); font-size:clamp(15px, 1.3vw, 17px); max-width:46ch; margin-bottom:22px; }
+  /* stessa impaginazione su ogni slide: titolo in casella fissa da 2 righe
+     (appoggiato in basso), descrizione sempre alta 2 righe → pillole, titoli
+     e bottoni cadono alla stessa altezza su tutte le card */
+  .scheda h2 { font-weight:800; font-size:clamp(1.5rem, 2.5vw, 2.4rem); line-height:1.08; letter-spacing:-.02em;
+    margin-bottom:10px; min-height:2.16em; align-content:end; text-wrap:balance; }
+  .scheda .descr { color:var(--nebbia); font-size:clamp(14px, 1.2vw, 16px); line-height:1.45; max-width:46ch;
+    margin-bottom:18px; min-height:2.9em; display:-webkit-box; -webkit-box-orient:vertical;
+    -webkit-line-clamp:2; overflow:hidden; }
   .azioni { display:flex; gap:12px; flex-wrap:wrap; }
   .btn { font:650 16px/1 var(--font); display:inline-flex; align-items:center; gap:10px;
     padding:15px 24px; border-radius:10px; border:1px solid transparent; background:rgba(238,241,248,.16); }
@@ -175,7 +183,7 @@
   @media (max-width:640px) {
     .scuola-nome { display:none; }
     .utente { display:none; }
-    .card { height:min(62svh, 540px); border-radius:16px; }
+    .card { border-radius:16px; }
   }
 
   /* ── patina: velo lattiginoso + grana finissima su tutta la pagina, bordi di
