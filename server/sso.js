@@ -135,11 +135,11 @@ async function login(req, res) {
 async function callback(req, res) {
   const c = config();
   if (!c) return res.status(503).json({ error: 'Login SSO non configurato' });
-  let claims, tokenSet;
+  let claims, tokenSet, client;
   try {
     const cookies = parseCookies(req);
     const tmp = jwt.verify(cookies[COOKIE_LOGIN] || '', SSO_SECRET); // scaduto/assente → ricominciare
-    const client = await getClient();
+    client = await getClient();
     tokenSet = await client.callback(c.redirectUri, client.callbackParams(req), {
       code_verifier: tmp.v, state: tmp.s, nonce: tmp.n,
     });
@@ -160,7 +160,14 @@ async function callback(req, res) {
     // Regola di autorizzazione (sez. 4.4): ruolo ammesso E licenza valida oggi.
     // In caso negativo: niente upsert, nessuna cancellazione di record esistenti.
     const pat = payloadToken(tokenSet.access_token);   // claims anche dall'access token
-    const ruolo = estraiRuolo([claims, pat]);
+    // La specifica (sez. 4.3) dice "nei claim dell'ID token O nella risposta di
+    // userinfo": si interroga anche la userinfo (i mapper di Keycloak possono
+    // mettere i dati extra solo lì). Se l'endpoint manca o fallisce, si
+    // prosegue con quello che c'è nei token.
+    let infoUtente = null;
+    try { infoUtente = await client.userinfo(tokenSet); }
+    catch (e) { console.warn('sso: userinfo non disponibile:', e.message); }
+    const ruolo = estraiRuolo([claims, pat, infoUtente]);
     const sub = String(claims.sub || '');
     if (!ruolo || !SUB_RE.test(sub)) {
       const nomi = t => (t ? Object.keys(t).join('.') : 'opaco');
@@ -177,15 +184,18 @@ async function callback(req, res) {
       };
       console.warn('sso: accesso negato (ruolo)', claims.preferred_username,
         '| claims id_token:', nomi(claims), '| claims access_token:', nomi(pat),
-        '| ruoli visti:', ruoliVisti(pat) || ruoliVisti(claims) || '(nessuno)');
+        '| claims userinfo:', infoUtente ? nomi(infoUtente) : 'assente',
+        '| ruoli visti:', ruoliVisti(pat) || ruoliVisti(infoUtente) || ruoliVisti(claims) || '(nessuno)');
       // ⚠️ DIAGNOSTICA TEMPORANEA per il collaudo del 27/11: nell'URL della
-      // pagina di rifiuto finiscono i NOMI dei campi dei due token e i NOMI
-      // dei ruoli trovati (mai altri valori). Da togliere a collaudo chiuso.
+      // pagina di rifiuto finiscono i NOMI dei campi di token e userinfo e i
+      // NOMI dei ruoli trovati (mai altri valori). Da togliere a collaudo chiuso.
       return negato(res, 'non-abilitato', 'ruolo',
-        ('ruoli:' + (ruoliVisti(pat) || ruoliVisti(claims) || 'nessuno')
-          + '|id:' + nomi(claims) + '|at:' + nomi(pat)).slice(0, 800));
+        ('ruoli:' + (ruoliVisti(pat) || ruoliVisti(infoUtente) || ruoliVisti(claims) || 'nessuno')
+          + '|ui:' + (infoUtente ? nomi(infoUtente) : 'assente')
+          + '|id:' + nomi(claims) + '|at:' + nomi(pat)).slice(0, 900));
     }
-    const organizzazione = claims.organization_code || (pat && pat.organization_code) || undefined;
+    const organizzazione = claims.organization_code || (pat && pat.organization_code)
+      || (infoUtente && infoUtente.organization_code) || undefined;
     // ⚠️ APERTURA TEMPORANEA (richiesta di F. Facchetti via mail, 27/11/2026):
     // Nexus non riesce ancora a inviarci le organizzazioni, quindi il controllo
     // della licenza è SOSPESO e entra qualunque organizzazione. Il controllo dei

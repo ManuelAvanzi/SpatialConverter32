@@ -19,6 +19,7 @@ function avvia(porta) {
 
   let prossimoUtente = {};     // claims del prossimo "login", impostati dal test
   const codici = new Map();    // authorization code → { nonce, challenge, utente }
+  const sessioni = new Map();  // access token → claims per la userinfo
   let logoutRicevuti = 0;
 
   const server = http.createServer((req, res) => {
@@ -30,6 +31,7 @@ function avvia(porta) {
         issuer,
         authorization_endpoint: issuer + '/protocol/openid-connect/auth',
         token_endpoint: issuer + '/protocol/openid-connect/token',
+        userinfo_endpoint: issuer + '/protocol/openid-connect/userinfo',
         jwks_uri: issuer + '/protocol/openid-connect/certs',
         end_session_endpoint: issuer + '/protocol/openid-connect/logout',
         response_types_supported: ['code'],
@@ -73,15 +75,26 @@ function avvia(porta) {
         // Verifica PKCE come farebbe il Keycloak vero (S256 sul code_verifier).
         const atteso = crypto.createHash('sha256').update(p.get('code_verifier') || '').digest('base64url');
         if (atteso !== dati.challenge) return json(400, { error: 'invalid_grant', error_description: 'PKCE' });
-        const { _firmaSbagliata, _azp, ...claims } = dati.utente;
+        // _soloUserinfo: claims che NON finiscono nell'id_token ma solo nella
+        // risposta della userinfo (come i mapper Keycloak "solo userinfo").
+        const { _firmaSbagliata, _azp, _soloUserinfo, ...claims } = dati.utente;
         const idToken = jwt.sign(
           { iss: issuer, aud: 'portale-collaudo', azp: _azp || 'portale-collaudo', nonce: dati.nonce, ...claims },
           _firmaSbagliata ? privataEstranea : privateKey,
           { algorithm: 'RS256', keyid: KID, expiresIn: '5m' },
         );
-        return json(200, { access_token: 'finto-' + crypto.randomBytes(8).toString('hex'), token_type: 'Bearer', expires_in: 300, id_token: idToken });
+        const accessToken = 'finto-' + crypto.randomBytes(8).toString('hex');
+        sessioni.set(accessToken, { ...claims, ...(_soloUserinfo || {}) });
+        return json(200, { access_token: accessToken, token_type: 'Bearer', expires_in: 300, id_token: idToken });
       });
       return;
+    }
+
+    if (u.pathname === P + '/userinfo') {
+      const grezzo = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      const dati = sessioni.get(grezzo);
+      if (!dati) return json(401, { error: 'invalid_token' });
+      return json(200, dati);
     }
 
     if (u.pathname === P + '/logout') {

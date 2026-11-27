@@ -156,6 +156,10 @@ async function attendiServer(url) {
     esito = await giroDiLogin(idp, utente(15, { role: '', groups: ['/scuole', '/teacher'] }));
     check('extra ruolo nei gruppi → entra',
       esito.me.authed === true && esito.me.role === 'teacher', esito.me);
+    // sez. 4.3: "nei claim dell'ID token O nella risposta di userinfo"
+    esito = await giroDiLogin(idp, utente(17, { role: '', _soloUserinfo: { role: 'teacher' } }));
+    check('extra ruolo solo nella userinfo → entra',
+      esito.me.authed === true && esito.me.role === 'teacher', esito.me);
 
     // B4 — organizzazione mai ricevuta da Nexus → fuori
     esito = await giroDiLogin(idp, utente(5, { organization_code: ORG_FANTASMA }));
