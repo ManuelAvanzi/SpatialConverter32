@@ -69,8 +69,9 @@ const httpsAttivo = req => req.secure || req.headers['x-forwarded-proto'] === 'h
 function setCookie(req, res, nome, valore, maxAgeMs) {
   res.cookie(nome, valore, { httpOnly: true, sameSite: 'lax', secure: httpsAttivo(req), maxAge: maxAgeMs });
 }
-const negato = (res, motivo, perche) => res.redirect('/accesso-negato.html'
-  + (motivo ? '?m=' + motivo : '') + (perche ? (motivo ? '&' : '?') + 'perche=' + perche : ''));
+const negato = (res, motivo, perche, dettaglio) => res.redirect('/accesso-negato.html'
+  + (motivo ? '?m=' + motivo : '') + (perche ? (motivo ? '&' : '?') + 'perche=' + perche : '')
+  + (dettaglio ? '&dettaglio=' + encodeURIComponent(dettaglio) : ''));
 
 // ── Dove cercare ruolo e organizzazione (27/11/2026) ────────────────────────
 // La specifica prevede i claim piatti `role` e `organization_code` nell'id_token,
@@ -83,14 +84,24 @@ function payloadToken(grezzo) {
   try { return JSON.parse(Buffer.from(String(grezzo).split('.')[1], 'base64url').toString('utf8')); }
   catch { return null; }
 }
-function estraiRuolo(fonti, clientId) {
-  const inElenco = l => (Array.isArray(l) ? l.map(String).find(r => RUOLI_AUTORIZZATI.includes(r)) : undefined);
+function estraiRuolo(fonti) {
+  // i gruppi arrivano come "/redazione": si toglie la barra iniziale
+  const inElenco = l => (Array.isArray(l)
+    ? l.map(v => String(v).replace(/^\//, '')).find(r => RUOLI_AUTORIZZATI.includes(r)) : undefined);
   for (const f of fonti) {
     if (!f) continue;
     if (RUOLI_AUTORIZZATI.includes(String(f.role || ''))) return String(f.role);
-    const trovato = inElenco(f.roles)
-      || inElenco(f.realm_access && f.realm_access.roles)
-      || inElenco(f.resource_access && f.resource_access[clientId] && f.resource_access[clientId].roles);
+    let trovato = inElenco(f.role) || inElenco(f.roles)
+      || inElenco(f.realm_access && f.realm_access.roles) || inElenco(f.groups);
+    if (!trovato && f.resource_access && typeof f.resource_access === 'object') {
+      // "È letteralmente lo stesso utente, vale in tutti i sistemi" (Facchetti,
+      // 27/11): i ruoli possono stare sotto il client di un'ALTRA piattaforma
+      // (XR Edulab, Immersive Academia...) → si guardano tutti i client.
+      for (const voce of Object.values(f.resource_access)) {
+        trovato = inElenco(voce && voce.roles);
+        if (trovato) break;
+      }
+    }
     if (trovato) return trovato;
   }
   return '';
@@ -149,13 +160,17 @@ async function callback(req, res) {
     // Regola di autorizzazione (sez. 4.4): ruolo ammesso E licenza valida oggi.
     // In caso negativo: niente upsert, nessuna cancellazione di record esistenti.
     const pat = payloadToken(tokenSet.access_token);   // claims anche dall'access token
-    const ruolo = estraiRuolo([claims, pat], c.clientId);
+    const ruolo = estraiRuolo([claims, pat]);
     const sub = String(claims.sub || '');
     if (!ruolo || !SUB_RE.test(sub)) {
+      const nomi = t => (t ? Object.keys(t).join('.') : 'opaco');
       console.warn('sso: accesso negato (ruolo)', claims.preferred_username,
-        '| claims id_token:', Object.keys(claims).join(','),
-        '| claims access_token:', pat ? Object.keys(pat).join(',') : '(opaco)');
-      return negato(res, 'non-abilitato', 'ruolo');
+        '| claims id_token:', nomi(claims), '| claims access_token:', nomi(pat));
+      // ⚠️ DIAGNOSTICA TEMPORANEA per il collaudo del 27/11: nell'URL della
+      // pagina di rifiuto finiscono i NOMI dei campi dei due token (mai i
+      // valori), così si vede dallo screenshot cosa manca. Da togliere a
+      // collaudo chiuso.
+      return negato(res, 'non-abilitato', 'ruolo', 'id:' + nomi(claims) + '|at:' + nomi(pat));
     }
     const organizzazione = claims.organization_code || (pat && pat.organization_code) || undefined;
     // ⚠️ APERTURA TEMPORANEA (richiesta di F. Facchetti via mail, 27/11/2026):

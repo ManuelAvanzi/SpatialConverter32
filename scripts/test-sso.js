@@ -150,6 +150,12 @@ async function attendiServer(url) {
     esito = await giroDiLogin(idp, utente(10, { role: '', realm_access: { roles: ['uma_authorization', 'teacher'] } }));
     check('extra ruolo in realm_access.roles → entra',
       esito.me.authed === true && esito.me.role === 'teacher', esito.me);
+    esito = await giroDiLogin(idp, utente(11, { role: '', resource_access: { 'xr-edulab': { roles: ['redazione'] } } }));
+    check('extra ruolo sotto il client di un\'altra piattaforma → entra',
+      esito.me.authed === true && esito.me.role === 'redazione', esito.me);
+    esito = await giroDiLogin(idp, utente(15, { role: '', groups: ['/scuole', '/teacher'] }));
+    check('extra ruolo nei gruppi → entra',
+      esito.me.authed === true && esito.me.role === 'teacher', esito.me);
 
     // B4 — organizzazione mai ricevuta da Nexus → fuori
     esito = await giroDiLogin(idp, utente(5, { organization_code: ORG_FANTASMA }));
