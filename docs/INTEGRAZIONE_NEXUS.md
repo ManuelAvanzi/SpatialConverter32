@@ -171,6 +171,15 @@ Li trovi nei claim dell'ID token o nella risposta di `userinfo`:
 
 ### 4.4 Regola di autorizzazione
 
+> **Nota di attuazione (27/11/2026)** — su richiesta dell'Ing. Facchetti via
+> mail ("Non riesco ad attivare l'API per l'attivazione delle organizzazioni,
+> apri temporaneamente l'accesso a tutte le organizzazioni, valuteremo poi se
+> implementare questo controllo"), la condizione **2** (licenza
+> dell'organizzazione) è **temporaneamente sospesa** nel server: entra qualunque
+> organizzazione. La condizione **1** (ruoli ammessi: `user`, `teacher`,
+> `redazione` — mai `admin`) resta attiva. Per ripristinare il regime completo:
+> variabile d'ambiente `NEXUS_CONTROLLO_LICENZE=1`.
+
 Un utente autenticato può entrare **solo se entrambe** queste condizioni sono vere:
 
 1. `role` vale `user` oppure `teacher`;

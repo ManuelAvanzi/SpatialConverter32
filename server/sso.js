@@ -8,6 +8,8 @@
 //   entra chi ha role 'user', 'teacher' o 'redazione' E la cui organizzazione ha
 //   almeno una licenza valida oggi. 'admin' è un ruolo DIVERSO dei sistemi
 //   Carraro Lab e NON va autorizzato.
+//   27/11/2026: su richiesta di Facchetti il controllo LICENZA è sospeso
+//   (vedi il blocco NEXUS_CONTROLLO_LICENZE nel callback); i ruoli restano.
 //
 // Regole fisse (sez. 2): mai creare/modificare utenti su Keycloak; mai salvare
 // access/refresh token; l'id_token resta solo in un cookie httpOnly perché serve
@@ -127,10 +129,20 @@ async function callback(req, res) {
       console.warn('sso: accesso negato (ruolo)', claims.preferred_username, ruolo);
       return negato(res, 'non-abilitato');
     }
-    const org = await nexus.getOrganizzazione(claims.organization_code);
-    if (!org || !nexus.haLicenzaValida(org)) {
-      console.warn('sso: accesso negato (licenza)', claims.preferred_username, claims.organization_code);
-      return negato(res, 'non-abilitato');
+    // ⚠️ APERTURA TEMPORANEA (richiesta di F. Facchetti via mail, 27/11/2026):
+    // Nexus non riesce ancora a inviarci le organizzazioni, quindi il controllo
+    // della licenza è SOSPESO e entra qualunque organizzazione. Il controllo dei
+    // RUOLI qui sopra resta attivo (user/teacher/redazione, mai admin).
+    // Per riattivare la verifica: NEXUS_CONTROLLO_LICENZE=1 nell'ambiente.
+    if (process.env.NEXUS_CONTROLLO_LICENZE === '1') {
+      const org = await nexus.getOrganizzazione(claims.organization_code);
+      if (!org || !nexus.haLicenzaValida(org)) {
+        console.warn('sso: accesso negato (licenza)', claims.preferred_username, claims.organization_code);
+        return negato(res, 'non-abilitato');
+      }
+    } else {
+      console.log('sso: controllo licenza sospeso (apertura temporanea), org:',
+        claims.organization_code || '(nessuna)');
     }
 
     // Upsert dell'utente per sub (sez. 4.5): ruolo e organizzazione si aggiornano

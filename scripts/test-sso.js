@@ -15,6 +15,9 @@ process.env.KEYCLOAK_CLIENT_ID = 'portale-collaudo';
 process.env.KEYCLOAK_CLIENT_SECRET = 'segreto-finto-collaudo';
 process.env.KEYCLOAK_REDIRECT_URI = `http://127.0.0.1:${PORTA_APP}/api/sso/callback`;
 process.env.KEYCLOAK_POST_LOGOUT_REDIRECT_URI = `http://127.0.0.1:${PORTA_APP}/`;
+// Il collaudo del cap. 6 verifica il regime COMPLETO (ruoli + licenza): si attiva
+// il controllo licenza, sospeso di default dall'apertura temporanea del 27/11.
+process.env.NEXUS_CONTROLLO_LICENZE = '1';
 require('dotenv').config();
 
 const mock = require('./mock-idp');
@@ -152,6 +155,18 @@ async function attendiServer(url) {
     doc = await leggiUtente(SUB(6));
     check('B5 licenza scaduta → accesso negato, nessun record',
       esito.dove.includes('accesso-negato') && esito.me.authed === false && !doc, { esito, doc });
+
+    // extra — APERTURA TEMPORANEA (richiesta Facchetti 27/11/2026): senza
+    // NEXUS_CONTROLLO_LICENZE il controllo licenza è sospeso → entra anche
+    // un'organizzazione mai ricevuta da Nexus; i RUOLI restano vincolanti.
+    delete process.env.NEXUS_CONTROLLO_LICENZE;
+    esito = await giroDiLogin(idp, utente(12, { organization_code: ORG_FANTASMA }));
+    check('extra apertura temporanea → org sconosciuta entra',
+      esito.dove === '/' && esito.me.authed === true, esito.me);
+    esito = await giroDiLogin(idp, utente(13, { role: 'admin' }));
+    check('extra apertura temporanea → admin resta comunque fuori',
+      esito.me.authed === false, esito.me);
+    process.env.NEXUS_CONTROLLO_LICENZE = '1';
 
     // B6 — tesserini truccati: azp di un altro client / firma non valida → rifiutati
     esito = await giroDiLogin(idp, utente(7, { _azp: 'un-altro-client' }));
