@@ -13,8 +13,9 @@
      il CONCEPT della piattaforma, non i laboratori; niente citazioni del
      costruire (non in tutti i piani), niente bambini (solo studenti adulti).
      ⚠️ NON ANCORA PUBBLICATA: va online insieme alle altre pagine nuove.
-     ⚠️ Il marchio in alto (cubo + scritta) è PROVVISORIO: in attesa del
-     logo finale da CarraroLab, poi va sostituito qui e nel piè di pagina.
+     Il marchio in alto è il LOGO UFFICIALE deciso da CarraroLab (27/11),
+     per ora come PNG ricavato dallo screen (viewer/logo-metareality.png):
+     da sostituire col VETTORIALE appena arriva.
      27/11 sera: CABLATA — è la porta d'ingresso vera del portale: "/" la
      serve a chi non ha sessione, il bottone Entra va a /api/sso/login
      (le credenziali si digitano sulla pagina Keycloak, mai qui). La
@@ -51,9 +52,9 @@
 
   /* ── colonna del modulo ──────────────────────────────────────── */
   .colonna { display:flex; flex-direction:column; padding:clamp(22px, 3.2vw, 44px) clamp(26px, 3.6vw, 60px); }
-  .marca { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.1em; font-size:15px; }
-  .marca i { width:22px; height:22px; border-radius:7px; flex:none;
-    background:linear-gradient(135deg, #DD6227, #B5447F 55%, #4B87DB); }
+  /* logo ufficiale (anteprima PNG dallo screen del 27/11; sostituire col
+     vettoriale appena arriva) */
+  img.marca { height:26px; width:auto; display:block; }
 
   .modulo { margin:auto 0; padding:clamp(24px, 4vh, 44px) 0; width:100%; max-width:21.5rem; }
   .modulo h1 { font-family:var(--font-titoli); font-weight:800; letter-spacing:-.02em;
@@ -118,7 +119,7 @@
 <div class="pagina">
 
   <div class="colonna">
-    <div class="marca"><i></i>MET&Lambda;RE&Lambda;LITY</div>
+    <img class="marca" src="logo-metareality.png" alt="MetaReality">
 
     <div class="modulo">
       <h1>Bentornati.</h1>

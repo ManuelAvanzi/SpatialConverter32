@@ -34,9 +34,9 @@
     gap:clamp(12px, 2.4vw, 30px); padding:14px var(--pad); transition:background .25s;
     background:linear-gradient(rgba(11,14,19,.85), rgba(11,14,19,0)); }
   .top.piena { background:rgba(11,14,19,.96); box-shadow:0 1px 0 var(--riga); }
-  .marca { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.1em; font-size:15px; white-space:nowrap; }
-  .marca i { width:22px; height:22px; border-radius:7px; flex:none;
-    background:linear-gradient(135deg, #DD6227, #B5447F 55%, #4B87DB); }
+  /* logo ufficiale (anteprima PNG dallo screen del 27/11; sostituire col
+     vettoriale appena arriva) */
+  img.marca { height:22px; width:auto; display:block; flex:none; }
   .scuola-nome { color:var(--nebbia); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .top .destra { margin-left:auto; display:flex; align-items:center; gap:10px; flex:none; }
   .utente { font-size:14px; padding:8px 14px; border:1px solid var(--riga); border-radius:999px;
@@ -196,7 +196,7 @@
 <body>
 
 <header class="top" id="top">
-  <div class="marca"><i></i>MET&Lambda;RE&Lambda;LITY</div>
+  <img class="marca" src="logo-metareality.png" alt="MetaReality">
   <div class="scuola-nome">ITS Alessandro Volta</div>
   <div class="destra">
     <span class="utente">Prof.ssa Elena Bianchi</span>
