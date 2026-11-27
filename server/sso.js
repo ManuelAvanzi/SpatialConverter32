@@ -69,7 +69,32 @@ const httpsAttivo = req => req.secure || req.headers['x-forwarded-proto'] === 'h
 function setCookie(req, res, nome, valore, maxAgeMs) {
   res.cookie(nome, valore, { httpOnly: true, sameSite: 'lax', secure: httpsAttivo(req), maxAge: maxAgeMs });
 }
-const negato = (res, motivo) => res.redirect('/accesso-negato.html' + (motivo ? '?m=' + motivo : ''));
+const negato = (res, motivo, perche) => res.redirect('/accesso-negato.html'
+  + (motivo ? '?m=' + motivo : '') + (perche ? (motivo ? '&' : '?') + 'perche=' + perche : ''));
+
+// ── Dove cercare ruolo e organizzazione (27/11/2026) ────────────────────────
+// La specifica prevede i claim piatti `role` e `organization_code` nell'id_token,
+// ma nei Keycloak reali i ruoli stanno spesso in realm_access.roles o
+// resource_access.<client>.roles, e certi claim SOLO nell'access token.
+// L'access token arriva a noi direttamente dal token endpoint via TLS nello
+// scambio del code, quindi leggerne il payload senza riverificare la firma è
+// sicuro (non lo accettiamo da terzi).
+function payloadToken(grezzo) {
+  try { return JSON.parse(Buffer.from(String(grezzo).split('.')[1], 'base64url').toString('utf8')); }
+  catch { return null; }
+}
+function estraiRuolo(fonti, clientId) {
+  const inElenco = l => (Array.isArray(l) ? l.map(String).find(r => RUOLI_AUTORIZZATI.includes(r)) : undefined);
+  for (const f of fonti) {
+    if (!f) continue;
+    if (RUOLI_AUTORIZZATI.includes(String(f.role || ''))) return String(f.role);
+    const trovato = inElenco(f.roles)
+      || inElenco(f.realm_access && f.realm_access.roles)
+      || inElenco(f.resource_access && f.resource_access[clientId] && f.resource_access[clientId].roles);
+    if (trovato) return trovato;
+  }
+  return '';
+}
 
 // ── GET /api/sso/login — spedisce l'utente alla pagina di login Keycloak ────
 async function login(req, res) {
@@ -123,26 +148,30 @@ async function callback(req, res) {
     }
     // Regola di autorizzazione (sez. 4.4): ruolo ammesso E licenza valida oggi.
     // In caso negativo: niente upsert, nessuna cancellazione di record esistenti.
-    const ruolo = String(claims.role || '');
+    const pat = payloadToken(tokenSet.access_token);   // claims anche dall'access token
+    const ruolo = estraiRuolo([claims, pat], c.clientId);
     const sub = String(claims.sub || '');
-    if (!RUOLI_AUTORIZZATI.includes(ruolo) || !SUB_RE.test(sub)) {
-      console.warn('sso: accesso negato (ruolo)', claims.preferred_username, ruolo);
-      return negato(res, 'non-abilitato');
+    if (!ruolo || !SUB_RE.test(sub)) {
+      console.warn('sso: accesso negato (ruolo)', claims.preferred_username,
+        '| claims id_token:', Object.keys(claims).join(','),
+        '| claims access_token:', pat ? Object.keys(pat).join(',') : '(opaco)');
+      return negato(res, 'non-abilitato', 'ruolo');
     }
+    const organizzazione = claims.organization_code || (pat && pat.organization_code) || undefined;
     // ⚠️ APERTURA TEMPORANEA (richiesta di F. Facchetti via mail, 27/11/2026):
     // Nexus non riesce ancora a inviarci le organizzazioni, quindi il controllo
     // della licenza è SOSPESO e entra qualunque organizzazione. Il controllo dei
     // RUOLI qui sopra resta attivo (user/teacher/redazione, mai admin).
     // Per riattivare la verifica: NEXUS_CONTROLLO_LICENZE=1 nell'ambiente.
     if (process.env.NEXUS_CONTROLLO_LICENZE === '1') {
-      const org = await nexus.getOrganizzazione(claims.organization_code);
+      const org = await nexus.getOrganizzazione(organizzazione);
       if (!org || !nexus.haLicenzaValida(org)) {
-        console.warn('sso: accesso negato (licenza)', claims.preferred_username, claims.organization_code);
-        return negato(res, 'non-abilitato');
+        console.warn('sso: accesso negato (licenza)', claims.preferred_username, organizzazione);
+        return negato(res, 'non-abilitato', 'licenza');
       }
     } else {
       console.log('sso: controllo licenza sospeso (apertura temporanea), org:',
-        claims.organization_code || '(nessuna)');
+        organizzazione || '(nessuna)');
     }
 
     // Upsert dell'utente per sub (sez. 4.5): ruolo e organizzazione si aggiornano
@@ -157,7 +186,7 @@ async function callback(req, res) {
       first_name: claims.given_name || null,
       last_name: claims.family_name || null,
       role: ruolo,
-      organization_code: claims.organization_code,
+      organization_code: organizzazione,
       first_login_at: (prima && prima.first_login_at) || adesso,
       last_login_at: adesso,
     }, null, 2)), 'application/json');
@@ -165,7 +194,7 @@ async function callback(req, res) {
     // Sessione nostra: JWT firmato in cookie httpOnly (8 ore). Niente access/refresh
     // token da nessuna parte; l'id_token va in un cookie a parte per il logout.
     setCookie(req, res, COOKIE_SESSIONE, jwt.sign({
-      sub, username: claims.preferred_username, role: ruolo, organization_code: claims.organization_code,
+      sub, username: claims.preferred_username, role: ruolo, organization_code: organizzazione,
     }, SSO_SECRET, { expiresIn: '8h' }), 8 * 3600 * 1000);
     if (tokenSet.id_token) setCookie(req, res, COOKIE_IDT, tokenSet.id_token, 8 * 3600 * 1000);
     res.redirect('/');

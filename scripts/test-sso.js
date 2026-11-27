@@ -145,6 +145,12 @@ async function attendiServer(url) {
     esito = await giroDiLogin(idp, utente(4, { role: 'redazione' }));
     check('extra role redazione → entra', esito.me.authed === true && esito.me.role === 'redazione', esito.me);
 
+    // extra — ruolo nei posti standard di Keycloak (scoperto col test vero del
+    // 27/11: il claim piatto `role` della specifica non c'era, utente respinto).
+    esito = await giroDiLogin(idp, utente(10, { role: '', realm_access: { roles: ['uma_authorization', 'teacher'] } }));
+    check('extra ruolo in realm_access.roles → entra',
+      esito.me.authed === true && esito.me.role === 'teacher', esito.me);
+
     // B4 — organizzazione mai ricevuta da Nexus → fuori
     esito = await giroDiLogin(idp, utente(5, { organization_code: ORG_FANTASMA }));
     check('B4 organizzazione sconosciuta → accesso negato',
