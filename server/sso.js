@@ -85,12 +85,12 @@ function payloadToken(grezzo) {
   catch { return null; }
 }
 function estraiRuolo(fonti) {
-  // i gruppi arrivano come "/redazione": si toglie la barra iniziale
+  // i gruppi arrivano come "/redazione" (via la barra); maiuscole ignorate
   const inElenco = l => (Array.isArray(l)
-    ? l.map(v => String(v).replace(/^\//, '')).find(r => RUOLI_AUTORIZZATI.includes(r)) : undefined);
+    ? l.map(v => String(v).replace(/^\//, '').toLowerCase()).find(r => RUOLI_AUTORIZZATI.includes(r)) : undefined);
   for (const f of fonti) {
     if (!f) continue;
-    if (RUOLI_AUTORIZZATI.includes(String(f.role || ''))) return String(f.role);
+    if (RUOLI_AUTORIZZATI.includes(String(f.role || '').toLowerCase())) return String(f.role).toLowerCase();
     let trovato = inElenco(f.role) || inElenco(f.roles)
       || inElenco(f.realm_access && f.realm_access.roles) || inElenco(f.groups);
     if (!trovato && f.resource_access && typeof f.resource_access === 'object') {
@@ -164,13 +164,26 @@ async function callback(req, res) {
     const sub = String(claims.sub || '');
     if (!ruolo || !SUB_RE.test(sub)) {
       const nomi = t => (t ? Object.keys(t).join('.') : 'opaco');
+      // Quali ruoli ci sono davvero nei contenitori standard (nomi di ruolo:
+      // non sono dati sensibili; mai altri valori).
+      const ruoliVisti = t => {
+        if (!t) return '';
+        const pezzi = [];
+        if (t.realm_access && Array.isArray(t.realm_access.roles)) pezzi.push('realm=' + t.realm_access.roles.join('+'));
+        if (t.resource_access && typeof t.resource_access === 'object')
+          for (const [cl, v] of Object.entries(t.resource_access)) pezzi.push(cl + '=' + ((v && v.roles) || []).join('+'));
+        if (Array.isArray(t.groups)) pezzi.push('groups=' + t.groups.join('+'));
+        return pezzi.join(';');
+      };
       console.warn('sso: accesso negato (ruolo)', claims.preferred_username,
-        '| claims id_token:', nomi(claims), '| claims access_token:', nomi(pat));
+        '| claims id_token:', nomi(claims), '| claims access_token:', nomi(pat),
+        '| ruoli visti:', ruoliVisti(pat) || ruoliVisti(claims) || '(nessuno)');
       // ⚠️ DIAGNOSTICA TEMPORANEA per il collaudo del 27/11: nell'URL della
-      // pagina di rifiuto finiscono i NOMI dei campi dei due token (mai i
-      // valori), così si vede dallo screenshot cosa manca. Da togliere a
-      // collaudo chiuso.
-      return negato(res, 'non-abilitato', 'ruolo', 'id:' + nomi(claims) + '|at:' + nomi(pat));
+      // pagina di rifiuto finiscono i NOMI dei campi dei due token e i NOMI
+      // dei ruoli trovati (mai altri valori). Da togliere a collaudo chiuso.
+      return negato(res, 'non-abilitato', 'ruolo',
+        ('ruoli:' + (ruoliVisti(pat) || ruoliVisti(claims) || 'nessuno')
+          + '|id:' + nomi(claims) + '|at:' + nomi(pat)).slice(0, 800));
     }
     const organizzazione = claims.organization_code || (pat && pat.organization_code) || undefined;
     // ⚠️ APERTURA TEMPORANEA (richiesta di F. Facchetti via mail, 27/11/2026):
