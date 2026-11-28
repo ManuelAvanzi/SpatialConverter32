@@ -142,6 +142,24 @@
     stroke-linecap:round; opacity:.8; }
   .vuota:hover .foto { transform:none; outline:1.5px dashed rgba(154,167,186,.4); }
 
+  /* tessera video (tutorial): titolo sotto la miniatura, cerchio play e durata */
+  .video .play { position:absolute; z-index:1; inset:0; display:grid; place-items:center; }
+  .video .play span { width:52px; height:52px; border-radius:50%; display:grid; place-items:center;
+    background:rgba(11,14,19,.55); border:1.5px solid rgba(255,255,255,.75);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); transition:transform .18s, background .18s; }
+  .video .play svg { width:20px; height:20px; fill:#fff; margin-left:3px; }
+  .video:hover .play span { transform:scale(1.1); background:rgba(255,89,0,.75); }
+  .video .durata { position:absolute; z-index:1; right:10px; bottom:10px; font-size:12px; font-weight:700;
+    padding:3px 7px; border-radius:6px; background:rgba(11,14,19,.78); color:var(--luce); }
+
+  /* scorciatoia Editor nella barra alta (solo licenza laboratori) */
+  .btn-editor { display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:14px;
+    padding:8px 14px; border-radius:999px; border:1px solid rgba(255,89,0,.55); color:#ffb48a;
+    transition:background .15s, color .15s; }
+  .btn-editor svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+  .btn-editor:hover { background:var(--accento); color:#fff; border-color:var(--accento); }
+  @media (max-width:640px) { .btn-editor { display:none; } }
+
   .freccia { position:absolute; z-index:5; top:calc(50% + 4px); translate:0 -50%; width:44px; height:44px;
     border-radius:50%; border:1px solid var(--riga); background:rgba(11,14,19,.88); display:grid; place-items:center;
     opacity:0; transition:opacity .15s; }
@@ -229,6 +247,19 @@
 
 <section class="fila" id="fila-mestieri">
   <h2>Il catalogo MetaReality <small>5 laboratori — e altri in arrivo</small></h2>
+  <div class="nastro"></div>
+</section>
+
+<!-- Mostre immersive: ambienti già pronti, la scuola li allestisce con
+     immagini e contenuti multimediali propri -->
+<section class="fila" id="fila-mostre">
+  <h2>Mostre immersive <small>ambienti pronti — li allestite con le vostre immagini e i vostri contenuti</small></h2>
+  <div class="nastro"></div>
+</section>
+
+<!-- Tutorial: brevi video guida (li produrremo con l'AI; per ora segnaposto) -->
+<section class="fila" id="fila-tutorial">
+  <h2>Tutorial <small>video brevi per partire subito</small></h2>
   <div class="nastro"></div>
 </section>
 
@@ -332,11 +363,36 @@ const CATALOGO = [
   { vuoto:true }, { vuoto:true }, { vuoto:true },
 ];
 
+// ── mostre immersive: ambienti pronti, si allestiscono con immagini e
+//    contenuti multimediali della scuola ──
+const MOSTRE = [
+  { t:"Galleria d'arte", img:'covers-starter/mostra-arte.webp', sigla:'Da allestire',
+    chi:'<b>Ambiente pronto</b> · le vostre immagini nelle cornici delle sale' },
+  { t:'Museo della scienza', img:'covers-starter/mostra-scienza.webp', sigla:'Da allestire',
+    chi:'<b>Ambiente pronto</b> · teche e schermi per video e contenuti interattivi' },
+  { t:'Open day della scuola', img:'covers-starter/mostra-openday.webp', sigla:'Da allestire',
+    chi:'<b>Ambiente pronto</b> · i lavori dei ragazzi esposti a famiglie e visitatori' },
+];
+
+// ── tutorial: video brevi (li produrremo con l'AI; durate segnaposto).
+//    Quello sull'editor si mostra solo alla licenza laboratori. ──
+const TUTORIAL = [
+  { video:true, t:'Primi passi sulla piattaforma', img:'covers-starter/tut-primi.webp', durata:'3 min' },
+  { video:true, t:'Entrare col visore VR', img:'covers-starter/tut-visore.webp', durata:'4 min' },
+  { video:true, t:'Allestire una mostra', img:'covers-starter/tut-mostra.webp', durata:'5 min' },
+  { video:true, t:"Usare l'editor", img:'covers-starter/tut-editor.webp', durata:'6 min', soloAvanzato:true },
+];
+
 // ── card ─────────────────────────────────────────────────────
 function tessera(c) {
   if (c.vuoto) return `<span class="tessera vuota"><span class="foto">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 4"/><path d="M12 8v8M8 12h8"/></svg>
       In arrivo</span><span class="chi">Nuovo laboratorio in preparazione</span></span>`;
+  if (c.video) return `<a class="tessera video" href="#"><span class="foto">
+      <img src="${c.img}" alt="" loading="lazy">
+      <span class="play"><span><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg></span></span>
+      <span class="durata">${c.durata}</span></span>
+    <span class="chi"><b>${c.t}</b></span></a>`;
   if (c.nuovo) return `<a class="tessera nuovo" href="#"><span class="foto">
       <svg viewBox="0 0 64 64"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M32 32l24-13M32 32L8 19M32 32v26"/><path d="M32 22v12M26 28h12" stroke-width="2.2"/></svg>
     </span><span class="chi">${(CONF[LIVELLO] || CONF.base).nuovoTesto}</span></a>`;
@@ -376,12 +432,24 @@ if (LIVELLO === 'free') {
   const chip = document.createElement('span');
   chip.className = 'chip-livello'; chip.textContent = C.etichetta;
   document.querySelector('.scuola-nome').after(chip);
+  // l'editor è della sola licenza laboratori: scorciatoia nella barra alta
+  if (LIVELLO === 'avanzato') {
+    const e = document.createElement('a');
+    e.className = 'btn-editor'; e.href = '#';
+    e.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg>Editor';
+    document.querySelector('.destra').prepend(e);
+  }
 }
 document.querySelectorAll('.selettore a').forEach(a =>
   a.classList.toggle('attivo', a.dataset.liv === LIVELLO));
 
 riempi('fila-scuola', SCUOLA);
 riempi('fila-mestieri', CATALOGO);
+riempi('fila-mostre', MOSTRE);
+const TUT = TUTORIAL.filter(c => !c.soloAvanzato || LIVELLO === 'avanzato');
+riempi('fila-tutorial', TUT);
+document.querySelector('#fila-tutorial h2 small').textContent =
+  TUT.length + ' video brevi per partire subito';
 
 // ── giostra a card (riferimento Disney+): le card scorrono, i puntini guidano ──
 const GIRO = 7000;
