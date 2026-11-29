@@ -456,30 +456,41 @@ const GIRO = 7000;
 let corrente = 0, timer = null;
 const pista = document.getElementById('pista');
 const puntini = document.getElementById('puntini');
-EVIDENZA.forEach((s, i) => {
-  const c = document.createElement('article');
-  c.className = 'card';
-  c.innerHTML = `
-    <div class="fondo" style="background-image:url('${s.img}')"></div>
-    <div class="scheda">
-      <ul class="generi"><li>${s.pill}</li><li class="piano">Incluso per la tua scuola</li></ul>
-      <h2>${s.titolo}</h2>
-      <p class="descr">${s.descr}</p>
-      <div class="azioni">
-        <button class="btn vai"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Entra nel laboratorio</button>
+function costruisciGiostra(slides) {
+  pista.innerHTML = ''; puntini.innerHTML = '';
+  slides.forEach((s, i) => {
+    const c = document.createElement('article');
+    c.className = 'card';
+    // i progetti veri (s.slug) aprono il viewer; le card demo restano inerte
+    const vai = s.slug
+      ? `<a class="btn vai" href="/?project=${encodeURIComponent(s.slug)}"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Entra nel laboratorio</a>`
+      : `<button class="btn vai"><svg viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></svg>Entra nel laboratorio</button>`;
+    c.innerHTML = `
+      <div class="fondo"></div>
+      <div class="scheda">
+        <ul class="generi"><li class="pill"></li><li class="piano">Incluso per la tua scuola</li></ul>
+        <h2></h2>
+        <p class="descr"></p>
+        <div class="azioni">${vai}</div>
       </div>
-    </div>
-    <button class="copia" title="Crea una copia da modificare" aria-label="Crea una copia da modificare">
-      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>
-    </button>`;
-  pista.appendChild(c);
-  const b = document.createElement('button');
-  b.setAttribute('role', 'tab');
-  b.setAttribute('aria-label', s.titolo);
-  b.onclick = () => { mostra(i); riparti(); };
-  puntini.appendChild(b);
-  new Image().src = s.img;   // precarica
-});
+      <button class="copia" title="Crea una copia da modificare" aria-label="Crea una copia da modificare">
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>
+      </button>`;
+    // testi via textContent: nomi e descrizioni arrivano dalla redazione
+    c.querySelector('.fondo').style.backgroundImage = `url("${encodeURI(s.img)}")`;
+    c.querySelector('.pill').textContent = s.pill;
+    c.querySelector('h2').textContent = s.titolo;
+    c.querySelector('.descr').textContent = s.descr;
+    pista.appendChild(c);
+    const b = document.createElement('button');
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-label', s.titolo);
+    b.onclick = () => { mostra(i); riparti(); };
+    puntini.appendChild(b);
+    new Image().src = s.img;   // precarica
+  });
+  mostra(0); riparti();
+}
 function mostra(i) {
   corrente = i;
   const carte = pista.children;
@@ -491,11 +502,25 @@ function mostra(i) {
 }
 function riparti() {
   clearInterval(timer);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-    timer = setInterval(() => mostra((corrente + 1) % EVIDENZA.length), GIRO);
+  const n = puntini.children.length;
+  if (n > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    timer = setInterval(() => mostra((corrente + 1) % n), GIRO);
 }
 addEventListener('resize', () => mostra(corrente));
-mostra(0); riparti();
+costruisciGiostra(EVIDENZA);
+
+// ── vetrina VERA: se la redazione ha scelto i laboratori dal pannello
+//    (bottone "Vetrina" sulla dashboard), la giostra mostra quelli ──
+fetch('/api/vetrina').then(r => r.ok ? r.json() : []).then(v => {
+  if (!Array.isArray(v) || !v.length) return;
+  costruisciGiostra(v.map(p => ({
+    img: p.cover || 'covers-starter/sole.webp',
+    pill: (p.tags && p.tags[0]) || 'Laboratorio',
+    titolo: p.name,
+    descr: p.description || '',
+    slug: p.slug,
+  })));
+}).catch(() => {});
 
 // barra alta piena dopo il primo scroll
 addEventListener('scroll', () => document.getElementById('top').classList.toggle('piena', scrollY > 24), { passive: true });

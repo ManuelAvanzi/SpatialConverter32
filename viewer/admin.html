@@ -68,16 +68,17 @@
     display:flex; flex-direction:column; padding:22px 16px; }
   .sidebar .logo { font-size:1.18rem; font-weight:800; margin-bottom:28px; letter-spacing:-.01em; }
   .sidebar .logo span { color:var(--accent); }
-  .sidebar nav { flex:1; }
-  .nav-item { display:flex; align-items:center; gap:9px; padding:10px 12px; border-radius:10px;
-    color:var(--muted); text-decoration:none; font-size:.88rem; font-weight:600; }
-  .nav-item svg { width:16px; height:16px; }
-  .nav-item.active { background:var(--panel); color:var(--text); border:1px solid var(--line); box-shadow:var(--shadow); }
+  /* logo ufficiale (PNG provvisorio, poi vettoriale): bianco di suo → nel tema chiaro diventa nero */
+  .logo img { height:22px; display:block; }
+  html:not([data-theme="dark"]) .logo img { filter:brightness(0); }
+  .sidebar nav { flex:1; display:flex; flex-direction:column; gap:3px; }
+  .nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px;
+    color:var(--muted); text-decoration:none; font-size:.88rem; font-weight:600; cursor:pointer;
+    border:1px solid transparent; transition:background .15s, color .15s; }
+  .nav-item svg { width:16px; height:16px; flex-shrink:0; }
+  .nav-item:hover { background:var(--panel); color:var(--text); }
+  .nav-item.active { background:var(--panel); color:var(--text); border-color:var(--line); box-shadow:var(--shadow); }
   .nav-item.active svg { color:var(--accent); }
-  /* Pulsante "Aggiornamenti": verde (novità positiva) con badge rosso finché non aperto */
-  .nav-item.updates { color:var(--green); font-weight:600; }
-  .nav-item.updates svg { color:var(--green); }
-  .nav-item.updates:hover { background:var(--green-soft); }
   /* Pulsante "Kit Vibecoding": azzurro luminoso, da pulsante vero (cursore a manina) */
   .nav-item.kit { color:#5fc9f5; font-weight:600; cursor:pointer;
     text-shadow:0 0 14px rgba(95,201,245,.45); }
@@ -213,6 +214,30 @@
     .grid.list .card .status { display:inline-flex; }
     .grid.list .card .acts { justify-content:flex-start; }
   }
+  /* ── Vista "Aggiornamenti": il diario delle novità della piattaforma ── */
+  .upd-form { background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    padding:18px; box-shadow:var(--shadow); margin-bottom:22px; max-width:640px; }
+  .upd-form label { display:block; font-size:.76rem; color:var(--muted); margin:10px 0 5px; }
+  .upd-form input, .upd-form textarea { width:100%; background:var(--bg); border:1px solid var(--line);
+    color:var(--text); border-radius:9px; padding:9px 12px; font-size:.9rem; font-family:inherit; box-sizing:border-box; }
+  .upd-form input:focus, .upd-form textarea:focus { outline:none; border-color:var(--accent); }
+  .upd-form textarea { resize:vertical; min-height:72px; }
+  .upd-form .riga { display:flex; gap:10px; align-items:flex-end; margin-top:14px; }
+  .upd-form .riga > div { flex:1; }
+  .upd-form .riga label { margin-top:0; }
+  .upd-card { background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; box-shadow:var(--shadow); max-width:640px; margin-bottom:12px; }
+  .upd-card .testata { display:flex; align-items:baseline; gap:10px; }
+  .upd-card h3 { font-size:.98rem; letter-spacing:-.01em; flex:1; }
+  .upd-card .quando { font-size:.72rem; color:var(--muted); white-space:nowrap; }
+  .upd-card .testo { font-size:.86rem; color:var(--text); line-height:1.55; margin-top:8px; white-space:pre-wrap; }
+  .upd-card .firma { font-size:.74rem; color:var(--muted); margin-top:10px; display:flex; align-items:center; gap:8px; }
+  .upd-card .firma .del { margin-left:auto; border:none; background:none; color:var(--muted);
+    cursor:pointer; padding:4px; border-radius:6px; display:inline-flex; opacity:.6; }
+  .upd-card .firma .del:hover { color:var(--danger); background:var(--danger-soft); opacity:1; }
+  .upd-card .firma .del svg { width:13px; height:13px; }
+  .upd-card.nuovo-upd { border-color:rgba(249,115,22,.5); }
+
   .cover-edit { display:flex; gap:10px; align-items:flex-start; }
   .cover-prev { width:96px; height:54px; border-radius:7px; background:var(--thumb-bg) center/cover no-repeat;
     border:1px solid var(--line); flex-shrink:0; }
@@ -254,7 +279,7 @@
 
 <!-- LOGIN -->
 <section id="login" style="display:none">
-  <div class="logo">Meta<span>Reality</span></div>
+  <div class="logo"><img src="logo-metareality.png" alt="MetaReality" style="height:26px;margin:0 auto 4px"></div>
   <h2>Accesso redazione</h2>
   <p>Inserisci la password per gestire i progetti.</p>
   <input id="pw" type="password" placeholder="Password" autocomplete="current-password" />
@@ -265,14 +290,16 @@
 <!-- APP -->
 <div class="app-shell" id="app" style="display:none">
   <aside class="sidebar">
-    <div class="logo">Meta<span>Reality</span></div>
+    <div class="logo"><img src="logo-metareality.png" alt="MetaReality"></div>
     <nav>
-      <a class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg> Progetti</a>
+      <a class="nav-item active" id="nav-progetti" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg> Progetti</a>
+      <!-- Aggiornamenti: il diario delle novità della piattaforma scritto dalla
+           redazione; il badge conta le voci non ancora lette su questo browser -->
+      <a class="nav-item" id="nav-upd" role="button" title="Le novità della piattaforma, scritte dalla redazione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> Aggiornamenti <span class="nav-badge" id="updBadge" style="display:none">0</span></a>
       <a class="nav-item" href="https://docs.google.com/spreadsheets/d/1YbjHEbzBi-A7ICTouh2NWJLKOkbaz2G6431N6Wh7MF4/edit?gid=794443154#gid=794443154" target="_blank" rel="noopener" title="Apri la tabella delle segnalazioni (Google Sheets)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M18 11a4 4 0 0 0-4-4h-4a4 4 0 0 0-4 4v3a6 6 0 0 0 12 0z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.8 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.2 3.8 1.9 3.8 4"/></svg> Bug e segnalazioni</a>
-      <!-- Manuale della piattaforma (ex "Aggiornamenti"). Per ora apre il PDF servito dal
-           portale; quando il manuale vive come Documento Google editabile, basta sostituire
-           l'href col link del Doc. -->
-      <a class="nav-item updates" id="nav-manual" href="manuale.pdf?v=20260904" target="_blank" rel="noopener" title="Il manuale della piattaforma: guida per visitatori e redazione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Manuale</a>
+      <!-- Manuale della piattaforma. Per ora apre il PDF servito dal portale; quando il
+           manuale vive come Documento Google editabile, basta sostituire l'href col link del Doc. -->
+      <a class="nav-item" id="nav-manual" href="manuale.pdf?v=20260904" target="_blank" rel="noopener" title="Il manuale della piattaforma: guida per visitatori e redazione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg> Manuale</a>
       <!-- Kit Vibecoding: apre una finestrella con la spiegazione e il link Google Drive -->
       <a class="nav-item kit" id="nav-kit" role="button" title="Crea laboratori descrivendoli a Claude: il kit con editor locale e istruzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg> Kit Vibecoding</a>
     </nav>
@@ -282,20 +309,41 @@
     </div>
   </aside>
   <main class="main">
-    <div class="topbar">
-      <div><h1>Dashboard</h1><p id="sub">…</p></div>
-      <div class="topbar-actions">
-        <div class="view-toggle" title="Vista griglia / elenco">
-          <button id="viewGridBtn" title="Griglia"></button>
-          <button id="viewListBtn" title="Elenco"></button>
+    <!-- VISTA PROGETTI (la dashboard di sempre) -->
+    <div id="view-progetti">
+      <div class="topbar">
+        <div><h1>Dashboard</h1><p id="sub">…</p></div>
+        <div class="topbar-actions">
+          <div class="view-toggle" title="Vista griglia / elenco">
+            <button id="viewGridBtn" title="Griglia"></button>
+            <button id="viewListBtn" title="Elenco"></button>
+          </div>
+          <button id="themeBtn" title="Tema chiaro / scuro"></button>
+          <button class="btn primary" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg> Nuovo progetto</button>
         </div>
-        <button id="themeBtn" title="Tema chiaro / scuro"></button>
-        <button class="btn primary" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg> Nuovo progetto</button>
       </div>
+      <div class="searchbar"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input id="search" type="text" placeholder="Cerca progetto…" autocomplete="off"></div>
+      <div class="filter-row" id="filterRow"></div>
+      <div class="grid" id="grid"></div>
     </div>
-    <div class="searchbar"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input id="search" type="text" placeholder="Cerca progetto…" autocomplete="off"></div>
-    <div class="filter-row" id="filterRow"></div>
-    <div class="grid" id="grid"></div>
+
+    <!-- VISTA AGGIORNAMENTI: le novità della piattaforma, scritte dalla redazione -->
+    <div id="view-aggiornamenti" style="display:none">
+      <div class="topbar">
+        <div><h1>Aggiornamenti</h1><p>Le novità della piattaforma: quando esce una funzione nuova, scrivilo qui e i colleghi vedono il pallino.</p></div>
+      </div>
+      <div class="upd-form">
+        <label>Titolo della novità</label>
+        <input id="aTitolo" type="text" placeholder="es. Nell'editor ora si duplica con Ctrl+D" maxlength="140">
+        <label>Cosa è cambiato</label>
+        <textarea id="aTesto" rows="3" placeholder="Due righe per i colleghi: cosa c'è di nuovo e dove trovarlo" maxlength="4000"></textarea>
+        <div class="riga">
+          <div><label>Firma</label><input id="aFirma" type="text" placeholder="Il tuo nome" maxlength="60"></div>
+          <button class="btn primary" id="aPubblica">Pubblica</button>
+        </div>
+      </div>
+      <div id="updList"></div>
+    </div>
   </main>
 </div>
 
@@ -400,10 +448,15 @@ const I = {
   moon:     SVG('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>'),
   box:      SVG('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>'),
   grid:     SVG('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'),
+  star:     SVG('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'),
+  chevL:    SVG('<path d="M15 5l-7 7 7 7"/>'),
+  chevR:    SVG('<path d="M9 5l7 7-7 7"/>'),
   list:     SVG('<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>'),
 };
 
 let PROJECTS = [];
+let VETRINA = [];   // slug in vetrina (il carosello della home scuola), in ordine
+let AGG = [];       // aggiornamenti della piattaforma (diario della redazione)
 let activeTag = null;
 let tagsExpanded = false;   // i tag partono CHIUSI (occupavano troppo spazio): si aprono col pulsante "Filtra per tag"
 let editingSlug = null;     // null = nuovo progetto (o duplica)
@@ -449,7 +502,23 @@ async function refresh() {
   const me = await (await api('/api/me')).json();
   if (!me.authed) { $('#login').style.display = 'block'; $('#app').style.display = 'none'; $('#pw').focus(); return; }
   $('#login').style.display = 'none'; $('#app').style.display = 'flex';
+  await caricaVetrina();
   await load();
+  caricaAggiornamenti();
+}
+
+/* ── Vetrina: il carosello "in evidenza" della home scuola (max 8, ordinato) ── */
+const VETRINA_MAX = 8;
+async function caricaVetrina() {
+  try {
+    const r = await api('/api/vetrina');
+    VETRINA = r.ok ? (await r.json()).map(v => v.slug) : [];
+  } catch { VETRINA = []; }
+}
+async function salvaVetrina() {
+  const r = await api('/api/vetrina', { method: 'PUT', body: JSON.stringify({ slugs: VETRINA }) });
+  if (!r.ok) { alert('Vetrina non salvata: riprova'); await caricaVetrina(); }
+  render();
 }
 
 async function load() {
@@ -570,6 +639,7 @@ function render() {
     // Tre stati di visibilità: draft = Privato (default), published = Pubblico,
     // construction = In costruzione (i visitatori vedono la pagina di cortesia)
     const stLabel = p.status === 'published' ? 'Pubblico' : p.status === 'construction' ? 'In costruzione' : 'Privato';
+    const vi = VETRINA.indexOf(p.slug);   // posizione nel carosello della home (-1 = fuori)
     card.innerHTML = `<span class="stdot ${p.status}" title="${stLabel}"></span>`
       + coverHtml
       + `<div class="info">`
@@ -587,6 +657,15 @@ function render() {
       +     `<a class="btn sm" href="/api/projects/${encodeURIComponent(p.slug)}/download">${I.download} Scarica</a>`
       +     `<button class="btn sm" data-a="edit">${I.sliders} Modifica</button>`
       +   `</div>`
+      // Vetrina: questo laboratorio compare nel carosello della home scuola?
+      // Il numero è la posizione (1ª = prima card); le frecce la cambiano.
+      +   `<div class="actions mid">`
+      +     (vi >= 0
+            ? `<button class="btn sm accent" data-a="vet" title="Togli dal carosello della home scuola">${I.star} In vetrina · ${vi + 1}ª di ${VETRINA.length}</button>`
+            + `<button class="btn sm" data-a="vsx" title="Sposta prima nel carosello"${vi === 0 ? ' disabled style="opacity:.4"' : ''}>${I.chevL}</button>`
+            + `<button class="btn sm" data-a="vdx" title="Sposta dopo nel carosello"${vi === VETRINA.length - 1 ? ' disabled style="opacity:.4"' : ''}>${I.chevR}</button>`
+            : `<button class="btn sm" data-a="vet" title="Mostra nel carosello in cima alla home scuola">${I.star} Vetrina</button>`)
+      +   `</div>`
       +   `<div class="actions last">`
       +     `<select class="stsel st-${p.status}" data-a="status" title="Visibilità: chi può aprire il progetto">`
       +       `<option value="draft"${p.status !== 'published' && p.status !== 'construction' ? ' selected' : ''}>Privato</option>`
@@ -603,6 +682,23 @@ function render() {
         body: JSON.stringify({ status: e.target.value }) });
       load();
     };
+    card.querySelector('[data-a="vet"]').onclick = async () => {
+      const i = VETRINA.indexOf(p.slug);
+      if (i >= 0) VETRINA.splice(i, 1);
+      else {
+        if (VETRINA.length >= VETRINA_MAX) { alert(`La vetrina è piena (${VETRINA_MAX} posti): togli prima un altro laboratorio.`); return; }
+        VETRINA.push(p.slug);
+      }
+      await salvaVetrina();
+    };
+    const sposta = async d => {
+      const i = VETRINA.indexOf(p.slug), j = i + d;
+      if (i < 0 || j < 0 || j >= VETRINA.length) return;
+      [VETRINA[i], VETRINA[j]] = [VETRINA[j], VETRINA[i]];
+      await salvaVetrina();
+    };
+    const vsx = card.querySelector('[data-a="vsx"]'); if (vsx) vsx.onclick = () => sposta(-1);
+    const vdx = card.querySelector('[data-a="vdx"]'); if (vdx) vdx.onclick = () => sposta(1);
     card.querySelector('[data-a="dup"]').onclick = () => openModal(p, { duplicate: true });
     card.querySelector('[data-a="edit"]').onclick = () => openModal(p);
     card.querySelector('[data-a="del"]').onclick = () => { deletingSlug = p.slug; $('#delMsg').textContent = `"${p.name}" — i modelli su R2 restano.`; $('#delModal').classList.add('show'); };
@@ -812,7 +908,76 @@ async function doLogin() {
 $('#logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }); refresh(); };
 $('#search').addEventListener('input', render);
 
-// (il pulsante "Aggiornamenti" col badge è diventato "Manuale": link diretto, niente badge)
+/* ── Viste: Progetti / Aggiornamenti ── */
+function mostraVista(v) {
+  $('#view-progetti').style.display = v === 'progetti' ? '' : 'none';
+  $('#view-aggiornamenti').style.display = v === 'aggiornamenti' ? '' : 'none';
+  $('#nav-progetti').classList.toggle('active', v === 'progetti');
+  $('#nav-upd').classList.toggle('active', v === 'aggiornamenti');
+  if (v === 'aggiornamenti') segnaLetti();
+}
+$('#nav-progetti').onclick = () => mostraVista('progetti');
+$('#nav-upd').onclick = () => mostraVista('aggiornamenti');
+
+/* ── Aggiornamenti: il diario delle novità della piattaforma.
+   Il badge conta le voci mai viste da QUESTO browser (ultimo id letto in
+   localStorage: il login redazione è condiviso, non ci sono account singoli). ── */
+const vistoId = () => +(localStorage.getItem('sc-admin-upd-visto') || 0);
+function aggiornaBadge() {
+  const n = AGG.filter(v => v.id > vistoId()).length;
+  const b = $('#updBadge');
+  b.style.display = n ? '' : 'none';
+  b.textContent = n > 9 ? '9+' : n;
+}
+function segnaLetti() {
+  if (AGG.length) localStorage.setItem('sc-admin-upd-visto', String(Math.max(...AGG.map(v => v.id))));
+  aggiornaBadge();
+  renderAggiornamenti();
+}
+async function caricaAggiornamenti() {
+  try {
+    const r = await api('/api/aggiornamenti');
+    AGG = r.ok ? await r.json() : [];
+  } catch { AGG = []; }
+  aggiornaBadge();
+  renderAggiornamenti();
+}
+function renderAggiornamenti() {
+  const box = $('#updList');
+  if (!AGG.length) { box.innerHTML = '<div class="empty">Ancora nessun aggiornamento: quando esce una novità della piattaforma, raccontala qui.</div>'; return; }
+  box.innerHTML = '';
+  const visto = vistoId();
+  for (const v of AGG) {
+    const quando = new Date(v.ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+    const card = document.createElement('div');
+    card.className = 'upd-card' + (v.id > visto ? ' nuovo-upd' : '');
+    card.innerHTML = `<div class="testata"><h3></h3><span class="quando">${quando}</span></div>`
+      + `<div class="testo"></div>`
+      + `<div class="firma"><span class="chi"></span><button class="del" title="Elimina questa voce">${I.trash}</button></div>`;
+    card.querySelector('h3').textContent = v.titolo;
+    card.querySelector('.testo').textContent = v.testo || '';
+    card.querySelector('.chi').textContent = v.autore ? '— ' + v.autore : '';
+    card.querySelector('.del').onclick = async () => {
+      if (!confirm(`Eliminare "${v.titolo}" dal diario degli aggiornamenti?`)) return;
+      await api('/api/aggiornamenti/' + v.id, { method: 'DELETE' });
+      caricaAggiornamenti();
+    };
+    box.appendChild(card);
+  }
+}
+$('#aFirma').value = localStorage.getItem('sc-admin-firma') || '';
+$('#aPubblica').onclick = async () => {
+  const titolo = $('#aTitolo').value.trim();
+  if (!titolo) { $('#aTitolo').focus(); return; }
+  const autore = $('#aFirma').value.trim();
+  localStorage.setItem('sc-admin-firma', autore);
+  const r = await api('/api/aggiornamenti', { method: 'POST',
+    body: JSON.stringify({ titolo, testo: $('#aTesto').value.trim(), autore }) });
+  if (!r.ok) { alert('Aggiornamento non pubblicato: riprova'); return; }
+  $('#aTitolo').value = ''; $('#aTesto').value = '';
+  await caricaAggiornamenti();
+  segnaLetti();   // chi lo scrive l'ha ovviamente già letto
+};
 
 refresh();
 </script>

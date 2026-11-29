@@ -292,6 +292,76 @@ function README(slug, name) {
   ].join('\n');
 }
 
+// ─── Vetrina e Aggiornamenti (dati di piattaforma sotto _platform/) ──────────
+// Stesso posto del token Sketchfab: piccoli JSON nel bucket, niente DB.
+async function platformJson(nome, fallback) {
+  try {
+    const buf = await store.getAssetBuffer('_platform/' + nome);
+    return buf ? JSON.parse(buf.toString('utf8')) : fallback;
+  } catch { return fallback; }
+}
+
+// VETRINA: gli slug scelti dalla redazione per il carosello della home scuola,
+// in ordine. Lettura pubblica (la home la mostra agli utenti loggati via SSO),
+// ma espone SOLO i campi da vetrina — mai la scena.
+const VETRINA_MAX = 8;
+app.get('/api/vetrina', async (req, res) => {
+  try {
+    const slugs = await platformJson('vetrina.json', []);
+    const out = [];
+    for (const slug of (Array.isArray(slugs) ? slugs : []).slice(0, VETRINA_MAX)) {
+      const p = await store.getProject(slug);
+      if (p) out.push({ slug: p.slug, name: p.name, cover: p.cover || '',
+        description: p.description || '', tags: Array.isArray(p.tags) ? p.tags : [], status: p.status });
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/vetrina', requireAuth, async (req, res) => {
+  try {
+    let slugs = req.body && req.body.slugs;
+    if (!Array.isArray(slugs) || slugs.some(s => typeof s !== 'string')) {
+      return res.status(400).json({ error: 'slugs mancanti' });
+    }
+    slugs = [...new Set(slugs.map(s => s.slice(0, 80)))].slice(0, VETRINA_MAX);
+    await store.putAsset('_platform/vetrina.json', Buffer.from(JSON.stringify(slugs)), 'application/json');
+    res.json({ ok: true, slugs });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// AGGIORNAMENTI: il diario interno della redazione sulle novità della
+// piattaforma (nuove funzioni dell'editor, cambi al portale...), NON i singoli
+// laboratori. Solo redazione, anche in lettura.
+app.get('/api/aggiornamenti', requireAuth, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const list = await platformJson('aggiornamenti.json', []);
+    res.json(Array.isArray(list) ? list : []);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/aggiornamenti', requireAuth, async (req, res) => {
+  try {
+    const titolo = String((req.body && req.body.titolo) || '').trim().slice(0, 140);
+    const testo = String((req.body && req.body.testo) || '').trim().slice(0, 4000);
+    const autore = String((req.body && req.body.autore) || '').trim().slice(0, 60);
+    if (!titolo) return res.status(400).json({ error: 'Titolo richiesto' });
+    const list = await platformJson('aggiornamenti.json', []);
+    const voce = { id: Date.now(), ts: new Date().toISOString(), autore, titolo, testo };
+    const out = [voce, ...(Array.isArray(list) ? list : [])].slice(0, 200);
+    await store.putAsset('_platform/aggiornamenti.json', Buffer.from(JSON.stringify(out)), 'application/json');
+    res.status(201).json(voce);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/aggiornamenti/:id', requireAuth, async (req, res) => {
+  try {
+    const list = await platformJson('aggiornamenti.json', []);
+    const out = (Array.isArray(list) ? list : []).filter(v => String(v.id) !== String(req.params.id));
+    await store.putAsset('_platform/aggiornamenti.json', Buffer.from(JSON.stringify(out)), 'application/json');
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ─── Sketchfab: ponte per API e archivi (il browser non può per CORS) ─────────
 // Il menu ＋ cerca/scarica modelli Creative Commons passando da qui. Il token è
 // UNICO per la piattaforma: lo imposta la redazione una volta (endpoint sotto),
