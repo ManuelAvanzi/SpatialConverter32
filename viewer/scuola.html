@@ -53,22 +53,54 @@
   /* ── giostra in evidenza: card che SCORRONO coi puntini (riferimento
         Disney+ scelto da Manuel, 28/11): bordo bianco sulla card, le card
         vicine che sbucano ai lati, scorrimento orizzontale ──────────── */
-  .giostra { margin-top:76px; overflow:hidden; --sbuco:clamp(22px, 2.6vw, 44px); }
+  .giostra { position:relative; margin-top:76px; overflow:hidden; --sbuco:clamp(22px, 2.6vw, 44px);
+    --alta:clamp(360px, 30vw, 540px); }
   .pista { display:flex; gap:clamp(8px, .9vw, 12px); padding:0 var(--sbuco);
     transition:transform .65s cubic-bezier(.25,.72,.3,1); will-change:transform; }
   /* larghezza = 100% dello spazio interno della pista (i margini li fa già
      il padding della pista): così dei vicini si intravede solo una fettina */
   .card { position:relative; flex:none; width:100%;
-    height:clamp(360px, 30vw, 540px); border-radius:24px; overflow:hidden; background:#0d1119;
+    height:var(--alta); border-radius:24px; overflow:hidden; background:#0d1119;
     display:flex; align-items:flex-end; border:2px solid rgba(255,255,255,.85);
-    box-shadow:0 44px 70px -44px #000; }
+    box-shadow:0 44px 70px -44px #000; transition:border-color .2s; }
+  /* l'immagine compare in dissolvenza quando è arrivata (classe .in-arrivo tolta al caricamento) */
   .card .fondo { position:absolute; inset:0; background-size:cover; background-position:62% 35%;
-    will-change:transform; animation:respiro 18s ease-in-out infinite alternate; }
+    will-change:transform; animation:respiro 18s ease-in-out infinite alternate;
+    transition:scale .6s cubic-bezier(.25,.72,.3,1), opacity .5s; }
+  .card .fondo.in-arrivo { opacity:0; }
   @keyframes respiro { from { transform:scale(1); } to { transform:scale(1.08); } }
   .card::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    transition:box-shadow .2s;
     background:linear-gradient(to right, rgba(13,17,25,.86) 16%, rgba(13,17,25,.38) 46%, rgba(13,17,25,0) 66%),
                linear-gradient(to top, rgba(13,17,25,.75) 0%, rgba(13,17,25,0) 36%); }
-  @media (prefers-reduced-motion:reduce) { .card .fondo { animation:none; } .pista { transition:none; } }
+  /* al passaggio del mouse: bordo bianco un filo più spesso (un anello interno, così
+     la card non si sposta) e l'immagine che si avvicina appena. `scale` è una proprietà
+     a sé e si somma al respiro, che lavora su `transform`. */
+  @media (hover:hover) {
+    .card:hover { border-color:#fff; }
+    .card:hover::after { box-shadow:inset 0 0 0 1.5px #fff; }
+    .card:hover .fondo { scale:1.045; }
+  }
+  /* card in attesa: finché la vetrina vera non ha risposto si vede solo la sagoma,
+     mai i titoli di esempio (prima comparivano per un attimo le immagini vecchie) */
+  .card.attesa::after { background:none; }
+  .card.attesa, .tessera.attesa .foto { background:linear-gradient(100deg, #0d1119 35%, #161d2a 50%, #0d1119 65%) 0 0 / 220% 100%;
+    animation:attesa 1.5s linear infinite; }
+  @keyframes attesa { to { background-position:-220% 0; } }
+  .tessera.attesa { cursor:default; pointer-events:none; }
+  .tessera.attesa .foto::after { content:none; }
+  /* frecce della giostra: a cavallo del bordo della card, sopra la fettina delle vicine */
+  .g-freccia { position:absolute; z-index:6; top:calc(var(--alta) / 2); translate:0 -50%; width:40px; height:40px;
+    border-radius:50%; border:1px solid rgba(255,255,255,.28); background:rgba(11,14,19,.82); display:grid; place-items:center;
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); opacity:.85;
+    transition:opacity .15s, background .15s, border-color .15s, scale .15s; }
+  .g-freccia svg { width:18px; height:18px; fill:none; stroke:var(--luce); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .g-freccia.sx { left:calc(var(--sbuco) - 22px); } .g-freccia.dx { right:calc(var(--sbuco) - 22px); }
+  .g-freccia:hover, .g-freccia:focus-visible { opacity:1; background:rgba(11,14,19,.95); border-color:#fff; scale:1.08; }
+  .g-freccia[hidden] { display:none; }
+  @media (hover:none) { .g-freccia { display:none; } }
+  @media (prefers-reduced-motion:reduce) { .card .fondo { animation:none; transition:opacity .5s; } .pista { transition:none; }
+    .card.attesa, .tessera.attesa .foto { animation:none; } }
   .scheda { position:relative; z-index:2; width:min(34rem, 100%);
     padding:0 clamp(22px, 3.4vw, 52px) clamp(22px, 4vh, 40px); }
   .generi { list-style:none; padding:0; display:flex; gap:8px; font-size:14px; font-weight:600; margin-bottom:14px; }
@@ -239,7 +271,9 @@
 
 <!-- Giostra in evidenza: card scorrevoli coi puntini (riferimento Disney+) -->
 <section class="giostra" id="giostra" aria-label="Laboratori in evidenza">
-  <div class="pista" id="pista"></div>
+  <div class="pista" id="pista"><article class="card attesa" aria-hidden="true"></article></div>
+  <button class="g-freccia sx" id="gPrima" type="button" aria-label="Laboratorio precedente" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="g-freccia dx" id="gDopo" type="button" aria-label="Laboratorio successivo" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div class="puntini" id="puntini" role="tablist" aria-label="Laboratorio in evidenza"></div>
 </section>
 
@@ -392,6 +426,7 @@ const TUTORIAL = [
 
 // ── card ─────────────────────────────────────────────────────
 function tessera(c) {
+  if (c.attesa) return '<span class="tessera attesa" aria-hidden="true"><span class="foto"></span><span class="chi">&nbsp;</span></span>';
   if (c.vuoto) return `<span class="tessera vuota"><span class="foto">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 4"/><path d="M12 8v8M8 12h8"/></svg>
       In arrivo</span><span class="chi">Nuovo laboratorio in preparazione</span></span>`;
@@ -460,8 +495,11 @@ function mostraDisponibili(lista) {
     lista.length + ' laboratori ' + C.disponibiliSotto;
 }
 const mostraVostri = () => riempi('fila-vostri', C.nuovoTesto ? [{ nuovo:true }, ...VOSTRI] : VOSTRI);
-mostraDisponibili(DISPONIBILI);
-mostraVostri();
+// finché il portale non ha risposto le due file mostrano solo sagome vuote: niente titoli
+// di esempio che compaiono per un attimo prima di quelli veri
+const ATTESA = [{ attesa:true }, { attesa:true }, { attesa:true }, { attesa:true }];
+riempi('fila-disponibili', ATTESA);
+riempi('fila-vostri', ATTESA);
 riempi('fila-mostre', MOSTRE);
 const TUT = TUTORIAL.filter(c => !c.soloAvanzato || LIVELLO === 'avanzato');
 riempi('fila-tutorial', TUT);
@@ -494,7 +532,12 @@ function costruisciGiostra(slides) {
         <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5H5v10"/></svg>
       </button>`;
     // testi via textContent: nomi e descrizioni arrivano dalla redazione
-    c.querySelector('.fondo').style.backgroundImage = `url("${encodeURI(s.img)}")`;
+    // l'immagine si mostra in dissolvenza solo quando è arrivata tutta
+    const fondo = c.querySelector('.fondo'), foto = new Image();
+    fondo.classList.add('in-arrivo');
+    foto.onload = foto.onerror = () => fondo.classList.remove('in-arrivo');
+    foto.src = s.img;
+    fondo.style.backgroundImage = `url("${encodeURI(s.img)}")`;
     c.querySelector('.pill').textContent = s.pill;
     c.querySelector('h2').textContent = s.titolo;
     c.querySelector('.descr').textContent = s.descr;
@@ -504,8 +547,9 @@ function costruisciGiostra(slides) {
     b.setAttribute('aria-label', s.titolo);
     b.onclick = () => { mostra(i); riparti(); };
     puntini.appendChild(b);
-    new Image().src = s.img;   // precarica
   });
+  // le frecce servono solo se c'è più di una card
+  document.getElementById('gPrima').hidden = document.getElementById('gDopo').hidden = slides.length < 2;
   mostra(0); riparti();
 }
 function mostra(i) {
@@ -517,36 +561,44 @@ function mostra(i) {
     if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   });
 }
+let mouseSopra = false;   // col mouse sopra la giostra le card non cambiano da sole
 function riparti() {
   clearInterval(timer);
   const n = puntini.children.length;
-  if (n > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  if (n > 1 && !mouseSopra && !matchMedia('(prefers-reduced-motion: reduce)').matches)
     timer = setInterval(() => mostra((corrente + 1) % n), GIRO);
 }
 addEventListener('resize', () => mostra(corrente));
-costruisciGiostra(EVIDENZA);
+// frecce della giostra (oltre ai puntini): avanti e indietro, in tondo
+const passoGiostra = d => { const n = puntini.children.length; if (n > 1) { mostra((corrente + d + n) % n); riparti(); } };
+document.getElementById('gPrima').onclick = () => passoGiostra(-1);
+document.getElementById('gDopo').onclick = () => passoGiostra(1);
+// col mouse sopra la giostra non si cambia card da sola: si sta leggendo
+const giostra = document.getElementById('giostra');
+giostra.addEventListener('mouseenter', () => { mouseSopra = true; clearInterval(timer); });
+giostra.addEventListener('mouseleave', () => { mouseSopra = false; riparti(); });
 
-// ── vetrina VERA: se la redazione ha scelto i laboratori dal pannello
-//    (bottone "Vetrina" sulla dashboard), la giostra mostra quelli ──
-fetch('/api/vetrina').then(r => r.ok ? r.json() : []).then(v => {
-  if (!Array.isArray(v) || !v.length) return;
-  costruisciGiostra(v.map(p => ({
-    img: p.cover || 'covers-starter/sole.webp',
-    pill: (p.tags && p.tags[0]) || 'Laboratorio',
-    titolo: p.name,
-    descr: p.description || '',
-    slug: p.slug,
-  })));
-}).catch(() => {});
+// ── vetrina VERA: la giostra mostra i laboratori scelti dalla redazione
+//    (spunta "In vetrina" nella finestra Modifica). Si costruisce UNA volta
+//    sola, quando il portale ha risposto: i titoli di esempio compaiono solo
+//    se la vetrina è vuota o il portale non risponde. ──
+const elenco = url => fetch(url).then(r => r.ok ? r.json() : []).then(v => Array.isArray(v) ? v : []).catch(() => []);
+const vetrinaVera = elenco('/api/vetrina');
+vetrinaVera.then(v => costruisciGiostra(!v.length ? EVIDENZA : v.map(p => ({
+  img: p.cover || 'covers-starter/sole.webp',
+  pill: (p.tags && p.tags[0]) || 'Laboratorio',
+  titolo: p.name,
+  descr: p.description || '',
+  slug: p.slug,
+}))));
 
 // ── fila "Disponibili per la vostra scuola": la vetrina ha otto posti, questo
 //    elenco no. Arriva da /api/disponibili: prima i titoli in vetrina (nel loro
 //    ordine), poi gli altri che la redazione ha spuntato in Modifica
 //    ("Disponibile per le scuole"). Se la rotta non c'è ancora si usa la vetrina. ──
 if (LIVELLO !== 'free') {
-  const elenco = url => fetch(url).then(r => r.ok ? r.json() : []).then(v => Array.isArray(v) ? v : []).catch(() => []);
-  elenco('/api/disponibili').then(v => v.length ? v : elenco('/api/vetrina')).then(v => {
-    if (!v.length) return;   // niente di vero: restano i titoli di esempio
+  elenco('/api/disponibili').then(v => v.length ? v : vetrinaVera).then(v => {
+    if (!v.length) { mostraDisponibili(DISPONIBILI); mostraVostri(); return; }   // niente di vero: i titoli di esempio
     mostraDisponibili(v.map(p => ({
       t: pulito(p.name),
       img: pulito(p.cover || 'covers-starter/sole.webp'),
