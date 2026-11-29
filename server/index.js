@@ -330,6 +330,42 @@ app.put('/api/vetrina', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// DISPONIBILI: la fila "Disponibili per la vostra scuola" della home. La
+// vetrina ha otto posti e basta; qui la redazione spunta TUTTI gli altri
+// titoli che una scuola può aprire. In lettura escono prima quelli in vetrina
+// (nel loro ordine: ci sono sempre, senza spunta), poi gli altri spuntati.
+// Stessi campi della vetrina, più `vetrina` (è nel carosello) ed `elenco`
+// (ha la spunta): servono al pannello della redazione.
+const DISPONIBILI_MAX = 300;
+app.get('/api/disponibili', async (req, res) => {
+  try {
+    const lista = v => (Array.isArray(v) ? v.filter(s => typeof s === 'string') : []);
+    const vet = lista(await platformJson('vetrina.json', [])).slice(0, VETRINA_MAX);
+    const spuntati = lista(await platformJson('disponibili.json', [])).slice(0, DISPONIBILI_MAX);
+    const slugs = [...new Set([...vet, ...spuntati])];
+    const progetti = await Promise.all(slugs.map(s => store.getProject(s).catch(() => null)));
+    const out = [];
+    progetti.forEach((p, i) => {
+      if (p) out.push({ slug: p.slug, name: p.name, cover: p.cover || '',
+        description: p.description || '', tags: Array.isArray(p.tags) ? p.tags : [], status: p.status,
+        vetrina: vet.includes(slugs[i]), elenco: spuntati.includes(slugs[i]) });
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/disponibili', requireAuth, async (req, res) => {
+  try {
+    let slugs = req.body && req.body.slugs;
+    if (!Array.isArray(slugs) || slugs.some(s => typeof s !== 'string')) {
+      return res.status(400).json({ error: 'slugs mancanti' });
+    }
+    slugs = [...new Set(slugs.map(s => s.slice(0, 80)))].slice(0, DISPONIBILI_MAX);
+    await store.putAsset('_platform/disponibili.json', Buffer.from(JSON.stringify(slugs)), 'application/json');
+    res.json({ ok: true, slugs });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // AGGIORNAMENTI: il diario interno della redazione sulle novità della
 // piattaforma (nuove funzioni dell'editor, cambi al portale...), NON i singoli
 // laboratori. Solo redazione, anche in lettura.

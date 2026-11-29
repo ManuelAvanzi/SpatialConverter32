@@ -402,7 +402,9 @@
         <button class="btn sm" id="mVetSx" type="button" title="Sposta prima nel carosello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button class="btn sm" id="mVetDx" type="button" title="Sposta dopo nel carosello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
-      <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px">Le modifiche alla vetrina si applicano col pulsante Salva.</div>
+      <!-- Elenco della home scuola: senza limite di posti; chi è in vetrina c'è già -->
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px"><input type="checkbox" id="mDisp" style="margin:0;width:auto"> Disponibile per le scuole: nell'elenco della home scuola</label>
+      <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px"><span id="mDispNota">La vetrina ha otto posti; l'elenco «Disponibili per la vostra scuola» non ha limite.</span> Vetrina ed elenco si applicano col pulsante Salva.</div>
     </div>
     <label>Copertina (mostrata durante il caricamento in play)</label>
     <div class="cover-edit">
@@ -411,6 +413,7 @@
         <label class="btn ghost sm" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Carica immagine
           <input type="file" id="mCoverFile" accept="image/*" style="display:none">
         </label>
+        <div id="mCoverNota" style="font-size:.7rem;color:var(--muted)"></div>
       </div>
     </div>
     <label>Logo partner (a sinistra nella schermata di caricamento; opzionale)</label>
@@ -536,6 +539,7 @@ async function refresh() {
   if (!me.authed) { $('#login').style.display = 'block'; $('#app').style.display = 'none'; $('#pw').focus(); return; }
   $('#login').style.display = 'none'; $('#app').style.display = 'flex';
   await caricaVetrina();
+  await caricaDisponibili();
   await load();
   caricaAggiornamenti();
 }
@@ -554,12 +558,43 @@ async function salvaVetrina() {
   render();
 }
 
+/* ── Disponibili: l'elenco "Disponibili per la vostra scuola" della home.
+   Senza limite di posti; i titoli in vetrina ci sono sempre, senza spunta.
+   DISPONIBILI tiene solo gli slug con la spunta. ── */
+let DISPONIBILI = [];
+async function caricaDisponibili() {
+  try {
+    const r = await api('/api/disponibili');
+    DISPONIBILI = r.ok ? (await r.json()).filter(v => v.elenco).map(v => v.slug) : [];
+  } catch { DISPONIBILI = []; }
+}
+async function salvaDisponibili() {
+  const r = await api('/api/disponibili', { method: 'PUT', body: JSON.stringify({ slugs: DISPONIBILI }) });
+  if (!r.ok) { alert('Elenco per le scuole non salvato: riprova'); await caricaDisponibili(); }
+  render();
+}
+let dispTmp = [];
+function dispUI() {
+  const inVetrina = vetTmp.includes(editingSlug);
+  $('#mDisp').checked = inVetrina || dispTmp.includes(editingSlug);
+  $('#mDisp').disabled = inVetrina;
+  $('#mDispNota').textContent = inVetrina
+    ? 'Un titolo in vetrina compare già nell\'elenco, per primo.'
+    : 'La vetrina ha otto posti; l\'elenco «Disponibili per la vostra scuola» non ha limite.';
+}
+$('#mDisp').onchange = () => {
+  const i = dispTmp.indexOf(editingSlug);
+  if ($('#mDisp').checked && i < 0) dispTmp.push(editingSlug);
+  else if (!$('#mDisp').checked && i >= 0) dispTmp.splice(i, 1);
+};
+
 /* ── Vetrina dentro la modale Modifica: si lavora su una COPIA (vetTmp),
    che diventa vera solo col pulsante Salva ── */
 let vetTmp = [];
 function vetUI() {
   const slug = editingSlug;
   const i = vetTmp.indexOf(slug);
+  dispUI();
   $('#mVet').checked = i >= 0;
   $('#mVetPos').style.display = i >= 0 ? 'flex' : 'none';
   if (i >= 0) {
@@ -709,7 +744,8 @@ function render() {
       + `<div class="info">`
       +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}`
       // in vetrina: solo una scritta discreta (la si cambia da Modifica)
-      +     (vi >= 0 ? ` · <span class="vetmeta" title="Nel carosello della home scuola: si cambia dal pulsante Modifica">${I.star} in vetrina · ${vi + 1}ª</span>` : '')
+      +     (vi >= 0 ? ` · <span class="vetmeta" title="Nel carosello della home scuola: si cambia dal pulsante Modifica">${I.star} in vetrina · ${vi + 1}ª</span>`
+              : DISPONIBILI.includes(p.slug) ? ` · <span class="vetmeta" style="color:inherit" title="Nella fila «Disponibili per la vostra scuola» della home: si cambia dal pulsante Modifica">nell'elenco scuole</span>` : '')
       +     `${p.guestEdit ? ' <span class=\"guestbadge\" title=\"Chiunque abbia il link può aggiungere e modificare i contenuti del ＋\">＋ Ospiti</span>' : ''}</div></div>`
       +     `<span class="status ${p.status}">${stLabel}</span></div>`
       +   `<div class="tags">${tagsHtml}</div>`
@@ -755,6 +791,7 @@ function openModal(project, opts) {
   dupSrcName = dup ? (project.name || '') : '';
   modalSrcSlug = project ? project.slug : null;   // da chi pre-carichiamo logo/descrizione
   coverFile = null;
+  $('#mCoverNota').textContent = '';
   logoData = undefined;
   $('#modalTitle').textContent = dup ? 'Duplica progetto' : (project ? 'Modifica progetto' : 'Nuovo progetto');
   // In duplica il nome e' pre-riempito come suggerimento ma DEVE essere cambiato (dev'essere
@@ -772,6 +809,7 @@ function openModal(project, opts) {
   $('#mGuest').checked = false;   // il valore vero arriva col record completo (la lista non lo include)
   // Vetrina: solo in MODIFICA di un progetto esistente; si lavora sulla copia
   vetTmp = [...VETRINA];
+  dispTmp = [...DISPONIBILI];
   $('#mVetrina').style.display = (project && !dup) ? '' : 'none';
   if (project && !dup) vetUI();
   $('#mCoverPrev').style.backgroundImage = (!dup && project && project.cover) ? `url('${project.cover}')` : 'none';
@@ -853,13 +891,44 @@ function wireTagSugg() {
 }
 $('#newBtn').onclick = () => openModal(null);
 $('#mCancel').onclick = closeModal;
-$('#mCoverFile').addEventListener('change', e => {
-  coverFile = e.target.files[0] || null;
-  if (coverFile) {
-    const reader = new FileReader();
-    reader.onload = () => $('#mCoverPrev').style.backgroundImage = `url('${reader.result}')`;
-    reader.readAsDataURL(coverFile);
-  }
+// Copertina leggera: una copertina finisce nel carosello e nelle file della home
+// scuola, quindi un PNG da 20 MB rallenta la pagina a tutti. Prima dell'invio la
+// si riduce nel browser: lato lungo al massimo COVER_LATO px, WebP a qualità alta
+// (JPEG se il browser non scrive WebP). Se il risultato non è più piccolo
+// dell'originale si tiene l'originale. Niente dipendenze sul server.
+const COVER_LATO = 2560, COVER_QUALITA = 0.9;
+async function alleggerisciCopertina(file) {
+  if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, COVER_LATO / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close && bmp.close();
+    let blob = await new Promise(ok => c.toBlob(ok, 'image/webp', COVER_QUALITA));
+    let ext = '.webp';
+    if (!blob || blob.type !== 'image/webp') {   // browser senza scrittura WebP
+      blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', COVER_QUALITA)); ext = '.jpg';
+    }
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], 'cover' + ext, { type: blob.type });
+  } catch { return file; }
+}
+const peso = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+$('#mCoverFile').addEventListener('change', async e => {
+  const scelto = e.target.files[0] || null;
+  coverFile = scelto;
+  if (!scelto) return;
+  coverFile = await alleggerisciCopertina(scelto);
+  const nota = $('#mCoverNota');
+  if (nota) nota.textContent = coverFile === scelto ? ''
+    : `Alleggerita prima dell'invio: da ${peso(scelto.size)} a ${peso(coverFile.size)}.`;
+  const reader = new FileReader();
+  reader.onload = () => $('#mCoverPrev').style.backgroundImage = `url('${reader.result}')`;
+  reader.readAsDataURL(coverFile);
 });
 $('#mLogoFile').addEventListener('change', e => {
   const f = e.target.files[0];
@@ -910,6 +979,11 @@ $('#mSave').onclick = async () => {
     if (JSON.stringify(vetTmp) !== JSON.stringify(VETRINA)) {
       VETRINA = [...vetTmp];
       await salvaVetrina();
+    }
+    // elenco per le scuole: stessa regola, si applica solo col Salva
+    if (JSON.stringify(dispTmp) !== JSON.stringify(DISPONIBILI)) {
+      DISPONIBILI = [...dispTmp];
+      await salvaDisponibili();
     }
   }
   // Copertina: solo se hai caricato un'immagine (niente campo URL/percorso).
