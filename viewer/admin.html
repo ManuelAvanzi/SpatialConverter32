@@ -114,6 +114,22 @@
     color:var(--muted); opacity:.7; display:inline-flex; transition:all .15s; }
   #themeBtn:hover { opacity:1; color:var(--accent); background:var(--accent-soft); }
   #themeBtn svg { width:16px; height:16px; }
+  /* Chi è entrato: cerchietto con le iniziali in alto a destra; premuto apre il menu (Home delle scuole, Esci) */
+  .chi { position:relative; }
+  .chi-tondo { width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--accent-soft);
+    color:var(--accent); font:700 .8rem/1 Manrope,Inter,'Segoe UI',system-ui,sans-serif; letter-spacing:.02em;
+    cursor:pointer; display:grid; place-items:center; transition:border-color .15s, box-shadow .15s; }
+  .chi-tondo:hover, .chi-tondo[aria-expanded="true"] { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .chi-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:40; min-width:230px; padding:6px;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow), 0 18px 40px -18px rgba(0,0,0,.45); }
+  .chi-menu[hidden] { display:none; }
+  .chi-testa { padding:9px 10px 10px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .chi-nome { font-weight:700; font-size:.88rem; color:var(--text); overflow-wrap:anywhere; }
+  .chi-ruolo { font-size:.74rem; color:var(--muted); margin-top:2px; overflow-wrap:anywhere; }
+  .chi-voce { display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px; border:none; background:none;
+    border-radius:8px; color:var(--text); font:inherit; font-size:.84rem; text-align:left; text-decoration:none; cursor:pointer; }
+  .chi-voce:hover, .chi-voce:focus-visible { background:var(--accent-soft); color:var(--accent); outline:none; }
+  .chi-voce svg { width:15px; height:15px; flex:none; }
 
   /* Toggle vista griglia/elenco */
   .view-toggle { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
@@ -327,10 +343,6 @@
       <!-- Kit Vibecoding: apre una finestrella con la spiegazione e il link Google Drive -->
       <a class="nav-item kit" id="nav-kit" role="button" title="Crea laboratori descrivendoli a Claude: il kit con editor locale e istruzioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg> Kit Vibecoding</a>
     </nav>
-    <div class="user">
-      <div class="role">Redazione</div>
-      <button class="btn ghost sm" id="logoutBtn">Esci</button>
-    </div>
   </aside>
   <main class="main">
     <!-- VISTA PROGETTI (la dashboard di sempre) -->
@@ -344,6 +356,15 @@
           </div>
           <button id="themeBtn" title="Tema chiaro / scuro"></button>
           <button class="btn primary" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg> Nuovo progetto</button>
+          <!-- Chi è entrato: iniziali dell'account personale (R con la password comune) e menu -->
+          <div class="chi" id="chi">
+            <button class="chi-tondo" id="chiBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Redazione">R</button>
+            <div class="chi-menu" id="chiMenu" role="menu" hidden>
+              <div class="chi-testa"><div class="chi-nome" id="chiNome">Redazione</div><div class="chi-ruolo" id="chiRuolo">Accesso con la password comune</div></div>
+              <a class="chi-voce" id="chiHome" role="menuitem" href="/scuola.html" target="_blank" rel="noopener"></a>
+              <button class="chi-voce" id="chiEsci" role="menuitem" type="button"></button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="searchbar"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input id="search" type="text" placeholder="Cerca progetto…" autocomplete="off"></div>
@@ -357,6 +378,7 @@
     <div id="view-aggiornamenti" style="display:none">
       <div class="topbar">
         <div><h1>Aggiornamenti</h1><p>Cosa è cambiato sulla piattaforma.</p></div>
+        <div class="topbar-actions" id="chiPostoUpd"></div>
       </div>
       <div class="upd-form" id="updForm" style="display:none">
         <label>Titolo della novità</label>
@@ -485,6 +507,8 @@ const I = {
   trash:    SVG('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
   sun:      SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
   moon:     SVG('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>'),
+  casa:     SVG('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'),
+  esci:     SVG('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>'),
   box:      SVG('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/>'),
   grid:     SVG('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'),
   star:     SVG('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'),
@@ -541,6 +565,7 @@ async function refresh() {
   const me = await (await api('/api/me')).json();
   if (!me.authed) { $('#login').style.display = 'block'; $('#app').style.display = 'none'; $('#pw').focus(); return; }
   $('#login').style.display = 'none'; $('#app').style.display = 'flex';
+  caricaChi();
   await caricaVetrina();
   await caricaDisponibili();
   await load();
@@ -1032,7 +1057,41 @@ async function doLogin() {
   const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) });
   if (r.ok) { $('#pw').value = ''; refresh(); } else $('#loginErr').textContent = 'Password errata';
 }
-$('#logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }); refresh(); };
+/* ── Chi è entrato: cerchietto con le iniziali + menu (Home delle scuole, Esci).
+   Il nome arriva dalla sessione dell'account personale (/api/sso/me); con la sola
+   password comune il portale non sa chi c'è, e il cerchietto mostra una R. ── */
+let CHI = null;   // { username, name, role } dell'account personale, se c'è
+const chiIniziali = io => {
+  const base = (io.name && io.name.trim()) || String(io.username || '').replace(/^redazione[._-]+/i, '').replace(/@.*$/, '');
+  const pezzi = base.split(/[._\- ]+/).filter(Boolean);
+  return (pezzi.length > 1 ? pezzi[0][0] + pezzi[pezzi.length - 1][0] : (pezzi[0] || 'R').slice(0, 2)).toUpperCase();
+};
+async function caricaChi() {
+  try {
+    const io = await (await api('/api/sso/me')).json();
+    CHI = io && io.authed ? io : null;
+  } catch { CHI = null; }
+  $('#chiBtn').textContent = CHI ? chiIniziali(CHI) : 'R';
+  $('#chiBtn').title = CHI ? (CHI.name || CHI.username || 'Account personale') : 'Redazione';
+  $('#chiNome').textContent = CHI ? (CHI.name || CHI.username || 'Account personale') : 'Redazione';
+  $('#chiRuolo').textContent = CHI
+    ? (CHI.name && CHI.username ? CHI.username + ' · ' : '') + (CHI.role === 'redazione' ? 'Redazione' : (CHI.role || 'Account personale'))
+    : 'Accesso con la password comune';
+}
+$('#chiHome').innerHTML = I.casa + '<span>Home delle scuole</span>';
+$('#chiEsci').innerHTML = I.esci + '<span>Esci</span>';
+const chiApri = si => { $('#chiMenu').hidden = !si; $('#chiBtn').setAttribute('aria-expanded', si ? 'true' : 'false'); };
+$('#chiBtn').onclick = e => { e.stopPropagation(); chiApri($('#chiMenu').hidden); };
+document.addEventListener('click', e => { if (!$('#chi').contains(e.target)) chiApri(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#chiMenu').hidden) { chiApri(false); $('#chiBtn').focus(); } });
+$('#chiHome').onclick = () => chiApri(false);
+// Esci chiude tutte e due le porte: la password comune e, se c'è, l'account personale (anche su Keycloak)
+$('#chiEsci').onclick = async () => {
+  chiApri(false);
+  await api('/api/logout', { method: 'POST' });
+  if (CHI) { location.href = '/api/sso/logout'; return; }
+  refresh();
+};
 $('#search').addEventListener('input', render);
 
 /* ── Viste: Progetti / Aggiornamenti ── */
@@ -1041,6 +1100,8 @@ function mostraVista(v) {
   $('#view-aggiornamenti').style.display = v === 'aggiornamenti' ? '' : 'none';
   $('#nav-progetti').classList.toggle('active', v === 'progetti');
   $('#nav-upd').classList.toggle('active', v === 'aggiornamenti');
+  // il cerchietto segue la vista: sta sempre in alto a destra
+  (v === 'aggiornamenti' ? $('#chiPostoUpd') : $('#view-progetti .topbar-actions')).appendChild($('#chi'));
   if (v === 'aggiornamenti') segnaLetti();
 }
 $('#nav-progetti').onclick = () => mostraVista('progetti');
