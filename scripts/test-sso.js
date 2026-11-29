@@ -158,6 +158,35 @@ async function attendiServer(url) {
     home = await (await fetch(BASE + '/', { headers: { cookie: esito.jar.header() } })).text();
     check('extra "/" con sessione redazione → pannello redazione',
       home.includes('MetaReality — Redazione'), home.slice(0, 120));
+    check('extra la sessione porta nome e cognome (iniziali del cerchietto)',
+      esito.me.name === 'Utente Collaudo', esito.me);
+
+    // extra — L'ACCOUNT PERSONALE APRE IL PANNELLO (30/11/2026): solo con
+    // REDAZIONE_CON_ACCOUNT=1, solo col ruolo redazione, e se c'è l'elenco
+    // REDAZIONE_ACCOUNT_AMMESSI solo per i nomi utente scritti lì.
+    const pannello = async jar => ({
+      me: (await (await fetch(BASE + '/api/me', { headers: { cookie: jar.header() } })).json()).authed,
+      progetti: (await fetch(BASE + '/api/projects', { headers: { cookie: jar.header() } })).status,
+    });
+    const redaz = esito.jar;
+    delete process.env.REDAZIONE_CON_ACCOUNT; delete process.env.REDAZIONE_ACCOUNT_AMMESSI;
+    let p = await pannello(redaz);
+    check('extra account redazione, interruttore spento → pannello chiuso', p.me === false && p.progetti === 401, p);
+    process.env.REDAZIONE_CON_ACCOUNT = '1';
+    p = await pannello(redaz);
+    check('extra account redazione, interruttore acceso → pannello aperto', p.me === true && p.progetti === 200, p);
+    const docente = await giroDiLogin(idp, utente(18, { role: 'teacher' }));
+    p = await pannello(docente.jar);
+    check('extra account docente, interruttore acceso → pannello chiuso', p.me === false && p.progetti === 401, p);
+    p = await pannello(barattolo());
+    check('extra nessuna sessione, interruttore acceso → pannello chiuso', p.me === false && p.progetti === 401, p);
+    process.env.REDAZIONE_ACCOUNT_AMMESSI = 'qualcun.altro, altro.ancora';
+    p = await pannello(redaz);
+    check('extra elenco degli ammessi senza questo utente → pannello chiuso', p.me === false && p.progetti === 401, p);
+    process.env.REDAZIONE_ACCOUNT_AMMESSI = 'qualcun.altro, Collaudo.4';
+    p = await pannello(redaz);
+    check('extra elenco degli ammessi con questo utente → pannello aperto', p.me === true && p.progetti === 200, p);
+    delete process.env.REDAZIONE_CON_ACCOUNT; delete process.env.REDAZIONE_ACCOUNT_AMMESSI;
 
     // extra — ruolo nei posti standard di Keycloak (scoperto col test vero del
     // 27/11: il claim piatto `role` della specifica non c'era, utente respinto).

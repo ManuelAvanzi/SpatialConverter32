@@ -180,6 +180,19 @@ Li trovi nei claim dell'ID token o nella risposta di `userinfo`:
 > `redazione` — mai `admin`) resta attiva. Per ripristinare il regime completo:
 > variabile d'ambiente `NEXUS_CONTROLLO_LICENZE=1`.
 
+> **Nota di attuazione (30/11/2026) — l'account personale e il pannello della
+> redazione.** Il pannello si apre ancora con la password comune. Il server sa
+> già aprirlo anche a chi è entrato con Keycloak e ha il ruolo `redazione`, ma
+> la cosa è **spenta di default**: si accende con `REDAZIONE_CON_ACCOUNT=1` e,
+> volendo, si restringe ai soli nomi utente elencati in
+> `REDAZIONE_ACCOUNT_AMMESSI` (separati da virgola). Motivo della prudenza: il
+> ruolo viene cercato in tutti i client di Keycloak, anche quelli delle altre
+> piattaforme, quindi prima di accendere va deciso con Carraro Lab chi ha quel
+> ruolo. Con l'interruttore spento il ruolo `redazione` porta solo alla pagina
+> del pannello, che chiede comunque la password. Il cerchietto in alto a destra
+> del pannello mostra le iniziali dell'account personale (una R se si è entrati
+> con la sola password comune). Collaudo: `node scripts/test-sso.js`.
+
 Un utente autenticato può entrare **solo se entrambe** queste condizioni sono vere:
 
 1. `role` vale `user` oppure `teacher`;

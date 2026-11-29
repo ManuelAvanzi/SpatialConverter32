@@ -228,8 +228,10 @@ async function callback(req, res) {
 
     // Sessione nostra: JWT firmato in cookie httpOnly (8 ore). Niente access/refresh
     // token da nessuna parte; l'id_token va in un cookie a parte per il logout.
+    // `name` (nome e cognome) serve solo a salutare: iniziali nel cerchietto del pannello
+    const nome = [claims.given_name, claims.family_name].filter(Boolean).join(' ').slice(0, 80) || undefined;
     setCookie(req, res, COOKIE_SESSIONE, jwt.sign({
-      sub, username: claims.preferred_username, role: ruolo, organization_code: organizzazione,
+      sub, username: claims.preferred_username, name: nome, role: ruolo, organization_code: organizzazione,
     }, SSO_SECRET, { expiresIn: '8h' }), 8 * 3600 * 1000);
     if (tokenSet.id_token) setCookie(req, res, COOKIE_IDT, tokenSet.id_token, 8 * 3600 * 1000);
     res.redirect('/');
@@ -268,7 +270,7 @@ function sessione(req) {
 function me(req, res) {
   const s = sessione(req);
   if (!s) return res.json({ authed: false });
-  res.json({ authed: true, username: s.username, role: s.role, organization_code: s.organization_code });
+  res.json({ authed: true, username: s.username, name: s.name, role: s.role, organization_code: s.organization_code });
 }
 
 function parseCookies(req) {

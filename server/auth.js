@@ -30,13 +30,31 @@ function parseCookies(req) {
   return out;
 }
 
+// L'ACCOUNT PERSONALE apre il pannello (30/11/2026): chi è entrato con Keycloak
+// e ha il ruolo `redazione` vale come chi ha digitato la password comune.
+// SPENTO di default, perché il ruolo si cerca in tutti i client di Keycloak
+// (anche quelli delle altre piattaforme Carraro Lab): prima di accenderlo va
+// deciso con loro CHI ha quel ruolo.
+//   REDAZIONE_CON_ACCOUNT=1          accende
+//   REDAZIONE_ACCOUNT_AMMESSI=a,b,c  (facoltativo) solo questi nomi utente
+// Le variabili si leggono a ogni richiesta: i collaudi le cambiano al volo.
+function accountRedazione(req) {
+  if (process.env.REDAZIONE_CON_ACCOUNT !== '1') return false;
+  try {
+    const s = require('./sso').sessione(req);
+    if (!s || s.role !== 'redazione') return false;
+    const ammessi = (process.env.REDAZIONE_ACCOUNT_AMMESSI || '').split(',')
+      .map(v => v.trim().toLowerCase()).filter(Boolean);
+    return !ammessi.length || ammessi.includes(String(s.username || '').toLowerCase());
+  } catch { return false; }
+}
+
 function isAuthed(req) {
   try {
     const t = parseCookies(req)[COOKIE];
-    if (!t) return false;
-    jwt.verify(t, SECRET);
-    return true;
-  } catch { return false; }
+    if (t) { jwt.verify(t, SECRET); return true; }
+  } catch { /* cookie della password comune non valido: si guarda l'account */ }
+  return accountRedazione(req);
 }
 
 function requireAuth(req, res, next) {
