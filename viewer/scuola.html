@@ -240,13 +240,16 @@
   <div class="puntini" id="puntini" role="tablist" aria-label="Laboratorio in evidenza"></div>
 </section>
 
-<section class="fila" id="fila-scuola">
-  <h2>I vostri ambienti <small>3 personalizzati</small></h2>
+<!-- Prima fila: i laboratori che la scuola può aprire subito (gli stessi della
+     vetrina, tutti in elenco). Sotto: le versioni personalizzate dalla scuola;
+     "Nuovo ambiente" sta lì ed è della sola licenza laboratori (apre l'editor). -->
+<section class="fila" id="fila-disponibili">
+  <h2>Disponibili per la vostra scuola <small>laboratori pronti da aprire</small></h2>
   <div class="nastro"></div>
 </section>
 
-<section class="fila" id="fila-mestieri">
-  <h2>Il catalogo MetaReality <small>5 laboratori — e altri in arrivo</small></h2>
+<section class="fila" id="fila-vostri">
+  <h2>I vostri ambienti <small>personalizzati e salvati dalla vostra scuola</small></h2>
   <div class="nastro"></div>
 </section>
 
@@ -305,10 +308,9 @@ const LIVELLO = new URLSearchParams(location.search).get('livello') || 'base';
 const CONF = {
   base: {
     etichetta: 'Licenza base',
-    scuolaTitolo: 'I vostri ambienti', scuolaSotto: 'personalizzati e salvati dalla vostra scuola',
-    siglaScuola: 'Personalizzato',
-    nuovoTesto: '<b>Nuovo ambiente</b> · parti da un ambiente editabile',
-    mestieriTitolo: 'Il catalogo MetaReality', mestieriSotto: '5 laboratori — e altri in arrivo', siglaMestieri: null,
+    disponibiliSotto: 'pronti da aprire — e altri in arrivo', siglaDisponibili: null,
+    vostriSotto: 'personalizzati e salvati dalla vostra scuola', siglaVostri: 'Personalizzato',
+    nuovoTesto: null,   // creare un ambiente nuovo apre l'editor: non è del livello base
     creaTitolo: 'Fateli vostri',
     creaTesto: 'Ogni ambiente editabile si può personalizzare: si entra, si preme + e si aggiungono ' +
       'modelli 3D dalla libreria, immagini, video e schede. La vostra versione resta salvata per la scuola.',
@@ -316,11 +318,9 @@ const CONF = {
   },
   avanzato: {
     etichetta: 'Licenza laboratori',
-    scuolaTitolo: 'I laboratori della tua scuola', scuolaSotto: 'creati e modificati con l\'editor completo',
-    siglaScuola: 'Editor',
-    nuovoTesto: '<b>Nuovo laboratorio</b> · parti da una scena vuota',
-    mestieriTitolo: 'I laboratori del vostro istituto', mestieriSotto: 'acquistati — con editor completo e import di ambienti',
-    siglaMestieri: 'Editor',
+    disponibiliSotto: 'pronti da aprire — e da modificare con l\'editor', siglaDisponibili: 'Editor',
+    vostriSotto: 'creati e modificati con l\'editor completo', siglaVostri: 'Editor',
+    nuovoTesto: '<b>Nuovo ambiente</b> · parti da una scena vuota',
     creaTitolo: 'Il bello è costruirli',
     creaTesto: 'La licenza laboratori include l\'editor completo: ogni laboratorio acquistato si apre, ' +
       'si modifica e si ricostruisce da zero, con la classe. Si possono anche importare ambienti propri.',
@@ -345,22 +345,26 @@ const EVIDENZA = [
     descr:'Una rete neurale grande come una sala: come un modello linguistico impara, prevede e qualche volta sbaglia.' },
 ];
 
-const SCUOLA = [
-  { nuovo:true },
-  { t:"La fabbrica dell'AI — la nostra inchiesta", img:'covers-starter/motore.webp',
-    sigla:'Modificabile', chi:'<b>5ªA</b> · copia con il dibattito della classe' },
-  { t:'Osservatorio planetario — versione nostra', img:'covers-starter/sole.webp',
-    sigla:'Modificabile', chi:'<b>Prof. Riva</b> · con le schede dei ragazzi' },
-  { t:'Dentro la cellula — ripasso di verifica', img:'covers-starter/cellula.webp',
-    sigla:'Modificabile', chi:'<b>4ªB</b> · copia con i quiz della classe' },
+// ── "I vostri ambienti": le versioni personalizzate dalla scuola (esempi).
+//    `di` dice da quale laboratorio viene la copia: quando la vetrina vera
+//    risponde, la copia ne prende la copertina. La tessera "Nuovo ambiente"
+//    si aggiunge in testa solo alla licenza laboratori (vedi sotto). ──
+const VOSTRI = [
+  { t:"La fabbrica dell'AI — la nostra inchiesta", img:'covers-starter/motore.webp', di:/fabbrica|data center/i,
+    chi:'<b>5ªA</b> · copia con il dibattito della classe' },
+  { t:'Il sistema solare — versione nostra', img:'covers-starter/sole.webp', di:/sistema solare|osservatorio/i,
+    chi:'<b>Prof. Riva</b> · con le schede dei ragazzi' },
+  { t:'Le cellule — ripasso di verifica', img:'covers-starter/cellula.webp', di:/cellul/i,
+    chi:'<b>4ªB</b> · copia con i quiz della classe' },
 ];
-const CATALOGO = [
+// ── "Disponibili per la vostra scuola": riempimento di esempio, usato solo se
+//    la vetrina vera non risponde o è vuota ──
+const DISPONIBILI = [
   { t:'Osservatorio planetario', img:'covers-starter/sole.webp', chi:'<b>MetaReality</b> · il sistema solare in scala vera' },
   { t:"La fabbrica dell'AI", img:'covers-starter/motore.webp', chi:'<b>MetaReality</b> · dentro un data center, pro e contro' },
   { t:'Dentro la cellula: animale e vegetale', img:'covers-starter/cellula.webp', chi:'<b>MetaReality</b> · ingrandita un milione di volte' },
   { t:'La macchina umana: il corpo umano', img:'covers-starter/corpo.webp', chi:'<b>MetaReality</b> · apparati e organi in prima persona' },
   { t:"Dentro l'AI: come funziona un LLM", img:'covers-starter/ia.webp', chi:'<b>MetaReality</b> · una rete neurale camminabile' },
-  { vuoto:true }, { vuoto:true }, { vuoto:true },
 ];
 
 // ── mostre immersive: ambienti pronti, si allestiscono con immagini e
@@ -396,13 +400,16 @@ function tessera(c) {
   if (c.nuovo) return `<a class="tessera nuovo" href="#"><span class="foto">
       <svg viewBox="0 0 64 64"><path d="M32 6l24 13v26L32 58 8 45V19z"/><path d="M32 32l24-13M32 32L8 19M32 32v26"/><path d="M32 22v12M26 28h12" stroke-width="2.2"/></svg>
     </span><span class="chi">${(CONF[LIVELLO] || CONF.base).nuovoTesto}</span></a>`;
-  return `<a class="tessera" href="#"><span class="foto"><img src="${c.img}" alt="" loading="lazy">
+  return `<a class="tessera" href="${c.href || '#'}"><span class="foto"><img src="${c.img}" alt="" loading="lazy">
       ${c.sigla ? `<span class="sigla">${c.sigla}</span>` : ''}<span class="titolo">${c.t}</span></span>
     <span class="chi">${c.chi}</span></a>`;
 }
+// nomi, descrizioni e copertine dei laboratori veri arrivano dalla redazione: vanno resi inerti prima di finire nell'HTML
+const pulito = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
 function riempi(id, dati) {
   const fila = document.getElementById(id);
   fila.querySelector('.nastro').innerHTML = dati.map(tessera).join('');
+  if (fila.querySelector('.freccia')) return;   // fila già montata: si cambiano solo le tessere
   // frecce di scorrimento (compaiono al passaggio, come nel catalogo)
   for (const [cls, dir, d] of [['sx','Indietro',-1], ['dx','Avanti',1]]) {
     const b = document.createElement('button');
@@ -421,10 +428,9 @@ if (LIVELLO === 'free') {
     document.querySelectorAll(sel).forEach(e => { e.style.display = 'none'; });
   document.getElementById('libero').hidden = false;
 } else {
-  SCUOLA.forEach(c => { if (!c.nuovo) c.sigla = C.siglaScuola; });
-  CATALOGO.forEach(c => { if (!c.vuoto) c.sigla = C.siglaMestieri; });
-  document.querySelector('#fila-scuola h2').innerHTML = `${C.scuolaTitolo} <small>${C.scuolaSotto}</small>`;
-  document.querySelector('#fila-mestieri h2').innerHTML = `${C.mestieriTitolo} <small>${C.mestieriSotto}</small>`;
+  VOSTRI.forEach(c => { c.sigla = C.siglaVostri; });
+  DISPONIBILI.forEach(c => { c.sigla = C.siglaDisponibili; });
+  document.querySelector('#fila-vostri h2 small').textContent = C.vostriSotto;
   document.getElementById('crea-titolo').textContent = C.creaTitolo;
   document.getElementById('crea-testo').textContent = C.creaTesto;
   document.getElementById('crea-btn').textContent = C.creaBtn;
@@ -443,8 +449,16 @@ if (LIVELLO === 'free') {
 document.querySelectorAll('.selettore a').forEach(a =>
   a.classList.toggle('attivo', a.dataset.liv === LIVELLO));
 
-riempi('fila-scuola', SCUOLA);
-riempi('fila-mestieri', CATALOGO);
+// le due file dei laboratori: la prima coi disponibili, la seconda con le versioni della scuola.
+// "Nuovo ambiente" apre l'editor, quindi compare (in testa alla seconda fila) solo alla licenza laboratori.
+function mostraDisponibili(lista) {
+  riempi('fila-disponibili', lista);
+  document.querySelector('#fila-disponibili h2 small').textContent =
+    lista.length + ' laboratori ' + C.disponibiliSotto;
+}
+const mostraVostri = () => riempi('fila-vostri', C.nuovoTesto ? [{ nuovo:true }, ...VOSTRI] : VOSTRI);
+mostraDisponibili(DISPONIBILI);
+mostraVostri();
 riempi('fila-mostre', MOSTRE);
 const TUT = TUTORIAL.filter(c => !c.soloAvanzato || LIVELLO === 'avanzato');
 riempi('fila-tutorial', TUT);
@@ -521,6 +535,27 @@ fetch('/api/vetrina').then(r => r.ok ? r.json() : []).then(v => {
     slug: p.slug,
   })));
 }).catch(() => {});
+
+// ── fila "Disponibili per la vostra scuola": la vetrina ha otto posti, questo
+//    elenco no. Arriva da /api/disponibili: prima i titoli in vetrina (nel loro
+//    ordine), poi gli altri che la redazione ha spuntato in Modifica
+//    ("Disponibile per le scuole"). Se la rotta non c'è ancora si usa la vetrina. ──
+if (LIVELLO !== 'free') {
+  const elenco = url => fetch(url).then(r => r.ok ? r.json() : []).then(v => Array.isArray(v) ? v : []).catch(() => []);
+  elenco('/api/disponibili').then(v => v.length ? v : elenco('/api/vetrina')).then(v => {
+    if (!v.length) return;   // niente di vero: restano i titoli di esempio
+    mostraDisponibili(v.map(p => ({
+      t: pulito(p.name),
+      img: pulito(p.cover || 'covers-starter/sole.webp'),
+      href: '/?project=' + encodeURIComponent(p.slug),
+      sigla: C.siglaDisponibili,
+      chi: `<b>${pulito((p.tags && p.tags[0]) || 'Laboratorio')}</b>${p.description ? ' · ' + pulito(p.description) : ''}`,
+    })));
+    // le copie della scuola prendono la copertina del laboratorio da cui vengono
+    VOSTRI.forEach(c => { const o = v.find(p => c.di.test(p.name)); if (o && o.cover) c.img = pulito(o.cover); });
+    mostraVostri();
+  });
+}
 
 // barra alta piena dopo il primo scroll
 addEventListener('scroll', () => document.getElementById('top').classList.toggle('piena', scrollY > 24), { passive: true });
