@@ -4,6 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MetaReality — Redazione</title>
+<!-- Manrope: lo stesso font dei titoli dei laboratori (home scuola), usato qui per i titoli -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap">
 <script>
   // Tema prima del paint (niente flash): salvato, altrimenti SCURO di default
   document.documentElement.dataset.theme =
@@ -69,9 +73,10 @@
   .sidebar .logo { font-size:1.18rem; font-weight:800; margin-bottom:28px; letter-spacing:-.01em; }
   .sidebar .logo span { color:var(--accent); }
   /* logo ufficiale (PNG provvisorio, poi vettoriale): bianco di suo → nel tema chiaro diventa nero */
-  .logo img { height:22px; display:block; }
+  .logo img { height:17px; display:block; }
   html:not([data-theme="dark"]) .logo img { filter:brightness(0); }
-  .sidebar nav { flex:1; display:flex; flex-direction:column; gap:3px; }
+  /* le voci partono più in basso: aria tra il marchio e i pulsanti */
+  .sidebar nav { flex:1; display:flex; flex-direction:column; gap:3px; margin-top:34px; }
   .nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px;
     color:var(--muted); text-decoration:none; font-size:.88rem; font-weight:600; cursor:pointer;
     border:1px solid transparent; transition:background .15s, color .15s; }
@@ -93,7 +98,9 @@
 
   .main { flex:1; min-width:0; padding:28px 36px; }
   .topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; gap:12px; }
-  .topbar h1 { font-size:1.5rem; letter-spacing:-.02em; }
+  /* titolo nello stesso font dei titoli dei laboratori (Manrope), in maiuscolo */
+  .topbar h1 { font-family:Manrope,Inter,'Segoe UI',system-ui,sans-serif; font-weight:800;
+    font-size:1.08rem; text-transform:uppercase; letter-spacing:.05em; }
   .topbar p { font-size:.82rem; color:var(--muted); margin-top:3px; }
   .topbar-actions { display:flex; align-items:center; gap:9px; flex-shrink:0; }
   #themeBtn { border:none; background:none; padding:6px; border-radius:8px; cursor:pointer;
@@ -322,7 +329,7 @@
     <!-- VISTA PROGETTI (la dashboard di sempre) -->
     <div id="view-progetti">
       <div class="topbar">
-        <div><h1>Dashboard</h1><p id="sub">…</p></div>
+        <div><h1>Area redazione</h1><p id="sub">…</p></div>
         <div class="topbar-actions">
           <div class="view-toggle" title="Vista griglia / elenco">
             <button id="viewGridBtn" title="Griglia"></button>
@@ -337,12 +344,14 @@
       <div class="grid" id="grid"></div>
     </div>
 
-    <!-- VISTA AGGIORNAMENTI: le novità della piattaforma, scritte dalla redazione -->
+    <!-- VISTA AGGIORNAMENTI: per la redazione è SOLO lettura (una schermata
+         semplice col testo delle novità). Il modulo per scrivere compare
+         soltanto aprendo /admin?scrivi — lo usiamo noi quando c'è una novità. -->
     <div id="view-aggiornamenti" style="display:none">
       <div class="topbar">
-        <div><h1>Aggiornamenti</h1><p>Le novità della piattaforma: quando esce una funzione nuova, scrivilo qui e i colleghi vedono il pallino.</p></div>
+        <div><h1>Aggiornamenti</h1><p>Cosa è cambiato sulla piattaforma.</p></div>
       </div>
-      <div class="upd-form">
+      <div class="upd-form" id="updForm" style="display:none">
         <label>Titolo della novità</label>
         <input id="aTitolo" type="text" placeholder="es. Nell'editor ora si duplica con Ctrl+D" maxlength="140">
         <label>Cosa è cambiato</label>
@@ -979,9 +988,12 @@ async function caricaAggiornamenti() {
   aggiornaBadge();
   renderAggiornamenti();
 }
+// Il modulo di scrittura è nostro: compare solo con /admin?scrivi
+const SCRIVI = new URLSearchParams(location.search).has('scrivi');
 function renderAggiornamenti() {
   const box = $('#updList');
-  if (!AGG.length) { box.innerHTML = '<div class="empty">Ancora nessun aggiornamento: quando esce una novità della piattaforma, raccontala qui.</div>'; return; }
+  $('#updForm').style.display = SCRIVI ? '' : 'none';
+  if (!AGG.length) { box.innerHTML = '<div class="empty">Nessun aggiornamento per ora.</div>'; return; }
   box.innerHTML = '';
   const visto = vistoId();
   for (const v of AGG) {
@@ -990,11 +1002,12 @@ function renderAggiornamenti() {
     card.className = 'upd-card' + (v.id > visto ? ' nuovo-upd' : '');
     card.innerHTML = `<div class="testata"><h3></h3><span class="quando">${quando}</span></div>`
       + `<div class="testo"></div>`
-      + `<div class="firma"><span class="chi"></span><button class="del" title="Elimina questa voce">${I.trash}</button></div>`;
+      + `<div class="firma"><span class="chi"></span>${SCRIVI ? `<button class="del" title="Elimina questa voce">${I.trash}</button>` : ''}</div>`;
     card.querySelector('h3').textContent = v.titolo;
     card.querySelector('.testo').textContent = v.testo || '';
     card.querySelector('.chi').textContent = v.autore ? '— ' + v.autore : '';
-    card.querySelector('.del').onclick = async () => {
+    const del = card.querySelector('.del');
+    if (del) del.onclick = async () => {
       if (!confirm(`Eliminare "${v.titolo}" dal diario degli aggiornamenti?`)) return;
       await api('/api/aggiornamenti/' + v.id, { method: 'DELETE' });
       caricaAggiornamenti();
