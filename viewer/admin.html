@@ -71,8 +71,10 @@
 
   /* SHELL */
   .app-shell { display:flex; min-height:100vh; }
+  /* la barra laterale resta ferma mentre l'elenco scorre (prima era alta quanto tutta la pagina) */
   .sidebar { width:228px; flex-shrink:0; background:var(--sidebar); border-right:1px solid var(--line);
-    display:flex; flex-direction:column; padding:22px 16px; }
+    display:flex; flex-direction:column; padding:22px 16px;
+    position:sticky; top:0; align-self:flex-start; height:100vh; overflow-y:auto; }
   .sidebar .logo { font-size:1.18rem; font-weight:800; margin-bottom:28px; letter-spacing:-.01em; }
   .sidebar .logo span { color:var(--accent); }
   /* logo ufficiale (PNG provvisorio, poi vettoriale): i colori NON si toccano
@@ -104,7 +106,12 @@
   .sidebar .user .role { font-size:.78rem; color:var(--muted); flex:1; }
 
   .main { flex:1; min-width:0; padding:28px 36px; }
-  .topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; gap:12px; }
+  /* la barra alta (titolo, Nuovo progetto, cerchietto con Home ed Esci) resta SEMPRE in vista:
+     si attacca in cima mentre l'elenco dei progetti scorre sotto */
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px;
+    position:sticky; top:0; z-index:30; margin:-28px -36px 14px; padding:22px 36px 12px;
+    background:var(--bg); background:color-mix(in srgb, var(--bg) 86%, transparent);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
   /* titolo nello stesso font dei titoli dei laboratori (Manrope), in maiuscolo */
   .topbar h1 { font-family:Manrope,Inter,'Segoe UI',system-ui,sans-serif; font-weight:800;
     font-size:1.08rem; text-transform:uppercase; letter-spacing:.05em; }
@@ -116,10 +123,11 @@
   #themeBtn svg { width:16px; height:16px; }
   /* Chi è entrato: cerchietto con le iniziali in alto a destra; premuto apre il menu (Home delle scuole, Esci) */
   .chi { position:relative; }
-  .chi-tondo { width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--accent-soft);
-    color:var(--accent); font:700 .8rem/1 Manrope,Inter,'Segoe UI',system-ui,sans-serif; letter-spacing:.02em;
+  /* verde (richiesta di Manuel, 30/11): l'arancione resta a «Nuovo progetto», il cerchietto dice "sei dentro" */
+  .chi-tondo { width:36px; height:36px; border-radius:50%; border:1px solid var(--green); background:var(--green-soft);
+    color:var(--green); font:700 .8rem/1 Manrope,Inter,'Segoe UI',system-ui,sans-serif; letter-spacing:.02em;
     cursor:pointer; display:grid; place-items:center; transition:border-color .15s, box-shadow .15s; }
-  .chi-tondo:hover, .chi-tondo[aria-expanded="true"] { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .chi-tondo:hover, .chi-tondo[aria-expanded="true"] { box-shadow:0 0 0 3px var(--green-soft); }
   .chi-menu { position:absolute; right:0; top:calc(100% + 8px); z-index:40; min-width:230px; padding:6px;
     background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow), 0 18px 40px -18px rgba(0,0,0,.45); }
   .chi-menu[hidden] { display:none; }
@@ -305,7 +313,9 @@
   @media (max-width: 760px) {
     .app-shell { flex-direction:column; }
     .sidebar { width:100%; flex-direction:row; align-items:center; gap:12px;
-      padding:12px 16px; border-right:none; border-bottom:1px solid var(--line); }
+      padding:12px 16px; border-right:none; border-bottom:1px solid var(--line);
+      position:static; height:auto; overflow:visible; }
+    .topbar { margin:-18px -16px 12px; padding:12px 16px 10px; }
     .sidebar .logo { margin-bottom:0; }
     .sidebar nav { display:flex; }
     .nav-item { padding:7px 11px; }
