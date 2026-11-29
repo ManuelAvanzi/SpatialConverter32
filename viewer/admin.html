@@ -214,6 +214,16 @@
     .grid.list .card .status { display:inline-flex; }
     .grid.list .card .acts { justify-content:flex-start; }
   }
+  /* "in vetrina" sulla scheda: solo una scritta discreta nel sottotitolo */
+  .vetmeta { color:var(--amber); white-space:nowrap; }
+  .vetmeta svg { width:11px; height:11px; vertical-align:-1px; fill:none; stroke:currentColor;
+    stroke-width:2; stroke-linejoin:round; }
+  /* riga "posizione nel carosello" dentro la modale Modifica */
+  .vetpos { display:flex; align-items:center; gap:8px; font-size:.78rem; color:var(--muted);
+    margin:8px 0 2px; padding-left:24px; }
+  .vetpos .btn { padding:5px 7px; }
+  .vetpos .btn svg { width:12px; height:12px; }
+
   /* ── Vista "Aggiornamenti": il diario delle novità della piattaforma ── */
   .upd-form { background:var(--panel); border:1px solid var(--line); border-radius:16px;
     padding:18px; box-shadow:var(--shadow); margin-bottom:22px; max-width:640px; }
@@ -371,6 +381,16 @@
     </div>
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mGuest" style="margin:0;width:auto"> Permetti a utenti ospiti di modificare (tasto ＋)</label>
     <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px"><b>Attiva:</b> chiunque abbia il link aggiunge e modifica i contenuti del ＋, per tutti. <b>Spenta:</b> il ＋ condiviso resta alla redazione. L'editor è comunque riservato; il lucchetto protegge i singoli oggetti.</div>
+    <!-- Vetrina: il carosello in cima alla home scuola (solo in Modifica, max 8 posti) -->
+    <div id="mVetrina" style="display:none">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="mVet" style="margin:0;width:auto"> In vetrina: nel carosello della home scuola</label>
+      <div class="vetpos" id="mVetPos" style="display:none">
+        <span id="mVetLabel">Posizione 1ª di 1</span>
+        <button class="btn sm" id="mVetSx" type="button" title="Sposta prima nel carosello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="btn sm" id="mVetDx" type="button" title="Sposta dopo nel carosello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div style="font-size:.7rem;color:var(--muted);margin:2px 0 8px">Le modifiche alla vetrina si applicano col pulsante Salva.</div>
+    </div>
     <label>Copertina (mostrata durante il caricamento in play)</label>
     <div class="cover-edit">
       <div class="cover-prev" id="mCoverPrev"></div>
@@ -521,6 +541,37 @@ async function salvaVetrina() {
   render();
 }
 
+/* ── Vetrina dentro la modale Modifica: si lavora su una COPIA (vetTmp),
+   che diventa vera solo col pulsante Salva ── */
+let vetTmp = [];
+function vetUI() {
+  const slug = editingSlug;
+  const i = vetTmp.indexOf(slug);
+  $('#mVet').checked = i >= 0;
+  $('#mVetPos').style.display = i >= 0 ? 'flex' : 'none';
+  if (i >= 0) {
+    $('#mVetLabel').textContent = `Posizione ${i + 1}ª di ${vetTmp.length}`;
+    $('#mVetSx').disabled = i === 0; $('#mVetSx').style.opacity = i === 0 ? .4 : 1;
+    $('#mVetDx').disabled = i === vetTmp.length - 1; $('#mVetDx').style.opacity = i === vetTmp.length - 1 ? .4 : 1;
+  }
+}
+$('#mVet').onchange = () => {
+  const slug = editingSlug, i = vetTmp.indexOf(slug);
+  if ($('#mVet').checked && i < 0) {
+    if (vetTmp.length >= VETRINA_MAX) { alert(`La vetrina è piena (${VETRINA_MAX} posti): togli prima un altro laboratorio.`); $('#mVet').checked = false; return; }
+    vetTmp.push(slug);
+  } else if (!$('#mVet').checked && i >= 0) vetTmp.splice(i, 1);
+  vetUI();
+};
+function vetSposta(d) {
+  const i = vetTmp.indexOf(editingSlug), j = i + d;
+  if (i < 0 || j < 0 || j >= vetTmp.length) return;
+  [vetTmp[i], vetTmp[j]] = [vetTmp[j], vetTmp[i]];
+  vetUI();
+}
+$('#mVetSx').onclick = () => vetSposta(-1);
+$('#mVetDx').onclick = () => vetSposta(1);
+
 async function load() {
   const r = await api('/api/projects');
   PROJECTS = r.ok ? await r.json() : [];
@@ -643,7 +694,10 @@ function render() {
     card.innerHTML = `<span class="stdot ${p.status}" title="${stLabel}"></span>`
       + coverHtml
       + `<div class="info">`
-      +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}${p.guestEdit ? ' <span class=\"guestbadge\" title=\"Chiunque abbia il link può aggiungere e modificare i contenuti del ＋\">＋ Ospiti</span>' : ''}</div></div>`
+      +   `<div class="top"><div><div class="name"></div><div class="meta">${p.slug} · ${date}${p.custom ? ' · custom' : ''}`
+      // in vetrina: solo una scritta discreta (la si cambia da Modifica)
+      +     (vi >= 0 ? ` · <span class="vetmeta" title="Nel carosello della home scuola: si cambia dal pulsante Modifica">${I.star} in vetrina · ${vi + 1}ª</span>` : '')
+      +     `${p.guestEdit ? ' <span class=\"guestbadge\" title=\"Chiunque abbia il link può aggiungere e modificare i contenuti del ＋\">＋ Ospiti</span>' : ''}</div></div>`
       +     `<span class="status ${p.status}">${stLabel}</span></div>`
       +   `<div class="tags">${tagsHtml}</div>`
       + `</div>`
@@ -656,15 +710,6 @@ function render() {
       +     `<button class="btn sm" data-a="dup">${I.copy} Duplica</button>`
       +     `<a class="btn sm" href="/api/projects/${encodeURIComponent(p.slug)}/download">${I.download} Scarica</a>`
       +     `<button class="btn sm" data-a="edit">${I.sliders} Modifica</button>`
-      +   `</div>`
-      // Vetrina: questo laboratorio compare nel carosello della home scuola?
-      // Il numero è la posizione (1ª = prima card); le frecce la cambiano.
-      +   `<div class="actions mid">`
-      +     (vi >= 0
-            ? `<button class="btn sm accent" data-a="vet" title="Togli dal carosello della home scuola">${I.star} In vetrina · ${vi + 1}ª di ${VETRINA.length}</button>`
-            + `<button class="btn sm" data-a="vsx" title="Sposta prima nel carosello"${vi === 0 ? ' disabled style="opacity:.4"' : ''}>${I.chevL}</button>`
-            + `<button class="btn sm" data-a="vdx" title="Sposta dopo nel carosello"${vi === VETRINA.length - 1 ? ' disabled style="opacity:.4"' : ''}>${I.chevR}</button>`
-            : `<button class="btn sm" data-a="vet" title="Mostra nel carosello in cima alla home scuola">${I.star} Vetrina</button>`)
       +   `</div>`
       +   `<div class="actions last">`
       +     `<select class="stsel st-${p.status}" data-a="status" title="Visibilità: chi può aprire il progetto">`
@@ -682,23 +727,6 @@ function render() {
         body: JSON.stringify({ status: e.target.value }) });
       load();
     };
-    card.querySelector('[data-a="vet"]').onclick = async () => {
-      const i = VETRINA.indexOf(p.slug);
-      if (i >= 0) VETRINA.splice(i, 1);
-      else {
-        if (VETRINA.length >= VETRINA_MAX) { alert(`La vetrina è piena (${VETRINA_MAX} posti): togli prima un altro laboratorio.`); return; }
-        VETRINA.push(p.slug);
-      }
-      await salvaVetrina();
-    };
-    const sposta = async d => {
-      const i = VETRINA.indexOf(p.slug), j = i + d;
-      if (i < 0 || j < 0 || j >= VETRINA.length) return;
-      [VETRINA[i], VETRINA[j]] = [VETRINA[j], VETRINA[i]];
-      await salvaVetrina();
-    };
-    const vsx = card.querySelector('[data-a="vsx"]'); if (vsx) vsx.onclick = () => sposta(-1);
-    const vdx = card.querySelector('[data-a="vdx"]'); if (vdx) vdx.onclick = () => sposta(1);
     card.querySelector('[data-a="dup"]').onclick = () => openModal(p, { duplicate: true });
     card.querySelector('[data-a="edit"]').onclick = () => openModal(p);
     card.querySelector('[data-a="del"]').onclick = () => { deletingSlug = p.slug; $('#delMsg').textContent = `"${p.name}" — i modelli su R2 restano.`; $('#delModal').classList.add('show'); };
@@ -729,6 +757,10 @@ function openModal(project, opts) {
   $('#mDupLink').checked = false;
   $('#mDesc').value = project ? (project.description || '') : '';
   $('#mGuest').checked = false;   // il valore vero arriva col record completo (la lista non lo include)
+  // Vetrina: solo in MODIFICA di un progetto esistente; si lavora sulla copia
+  vetTmp = [...VETRINA];
+  $('#mVetrina').style.display = (project && !dup) ? '' : 'none';
+  if (project && !dup) vetUI();
   $('#mCoverPrev').style.backgroundImage = (!dup && project && project.cover) ? `url('${project.cover}')` : 'none';
   $('#mLogoPrev').style.backgroundImage = 'none';
   $('#mLogoClear').style.display = 'none';
@@ -861,6 +893,11 @@ $('#mSave').onclick = async () => {
     if (description || $('#mGuest').checked) await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ description, guestEdit: $('#mGuest').checked }) });
   } else {
     await api('/api/projects/' + encodeURIComponent(slug), { method: 'PUT', body: JSON.stringify({ name, tags, description, guestEdit: $('#mGuest').checked }) });
+    // vetrina: si applica solo qui (Salva), se è cambiata rispetto a quella vera
+    if (JSON.stringify(vetTmp) !== JSON.stringify(VETRINA)) {
+      VETRINA = [...vetTmp];
+      await salvaVetrina();
+    }
   }
   // Copertina: solo se hai caricato un'immagine (niente campo URL/percorso).
   if (coverFile) {
