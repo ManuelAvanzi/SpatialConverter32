@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Consegna ELETTROLAB — CarraroLab</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root { --testo:#1c222b; --muted:#5b6572; --linea:#e3e7ec; --fondo:#f7f8fa;
+          --arancio:#e8641c; --blu:#1668c7; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#fff; color:var(--testo); font:16px/1.65 Georgia, "Times New Roman", serif; }
+  .sans { font-family:"Segoe UI", system-ui, sans-serif; }
+  .foglio { max-width:960px; margin:0 auto; padding:0 24px; }
+
+  /* testata tipo carta intestata */
+  .intestazione { display:flex; align-items:center; justify-content:space-between;
+                  gap:20px; padding:30px 0 22px; }
+  .intestazione img.cl { height:46px; }
+  .marchio { font-family:"Segoe UI", system-ui, sans-serif; font-weight:800; letter-spacing:.16em;
+             font-size:1.05rem; color:#fff; background:#0e1115; padding:12px 18px; border-radius:6px; }
+  .riga-doppia { border:0; border-top:3px solid var(--testo); margin:0; }
+  .riga-doppia + hr { border:0; border-top:1px solid var(--testo); margin:2px 0 0; }
+
+  .titolo { padding:40px 0 8px; }
+  .occhiello { font-family:"Segoe UI", system-ui, sans-serif; font-size:.74rem; letter-spacing:.22em;
+               color:var(--arancio); font-weight:700; text-transform:uppercase; }
+  h1 { font-size:1.9rem; line-height:1.25; font-weight:600; margin-top:10px; max-width:760px; }
+  .sub { color:var(--muted); margin-top:12px; max-width:720px; font-size:1.02rem; }
+
+  h2 { font-family:"Segoe UI", system-ui, sans-serif; font-size:.82rem; letter-spacing:.18em;
+       text-transform:uppercase; color:var(--muted); font-weight:700;
+       margin:44px 0 16px; padding-bottom:8px; border-bottom:1px solid var(--linea); }
+
+  .griglia { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:18px; }
+  .scheda { border:1px solid var(--linea); border-radius:10px; background:#fff;
+            display:flex; flex-direction:column; overflow:hidden;
+            box-shadow:0 1px 3px rgba(28,34,43,.05); }
+  .scheda .copertina { width:100%; height:150px; object-fit:cover; display:block;
+                       border-bottom:1px solid var(--linea); background:var(--fondo); }
+  .scheda .corpo { padding:18px 18px 16px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .scheda h3 { font-size:1.05rem; line-height:1.35; font-weight:600; }
+  .scheda p { font-size:.9rem; color:var(--muted); flex:1; font-family:"Segoe UI", system-ui, sans-serif; }
+  .meta { font-family:"Segoe UI", system-ui, sans-serif; font-size:.74rem; letter-spacing:.06em;
+          text-transform:uppercase; color:var(--muted); }
+  .azioni { display:flex; gap:10px; margin-top:8px; flex-wrap:wrap; }
+  .btn { font-family:"Segoe UI", system-ui, sans-serif; display:inline-flex; align-items:center; gap:7px;
+         padding:9px 16px; border-radius:7px; font-size:.86rem; font-weight:600; text-decoration:none; }
+  .btn svg { width:15px; height:15px; }
+  .btn.pieno { background:var(--arancio); color:#fff; }
+  .btn.pieno:hover { filter:brightness(1.07); }
+  .btn.vuoto { color:var(--blu); border:1px solid var(--linea); }
+  .btn.vuoto:hover { background:var(--fondo); }
+
+  .elenco { font-family:"Segoe UI", system-ui, sans-serif; font-size:.95rem; color:var(--muted);
+            display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px 24px; padding-left:18px; }
+  .nota { background:var(--fondo); border-left:3px solid var(--arancio); border-radius:0 8px 8px 0;
+          padding:16px 20px; font-size:.95rem; color:var(--muted); margin:46px 0 0; }
+  .nota b { color:var(--testo); }
+
+  footer { margin-top:50px; border-top:1px solid var(--linea); }
+  .pie { display:flex; align-items:center; justify-content:space-between; gap:16px;
+         flex-wrap:wrap; padding:22px 0 40px; }
+  .pie .mr { display:flex; align-items:center; gap:10px; }
+  .pie span { font-family:"Segoe UI", system-ui, sans-serif; font-size:.78rem; color:var(--muted); }
+  @media (max-width:620px){ h1{font-size:1.5rem} .marchio{font-size:.9rem; padding:10px 14px} }
+</style>
+</head>
+<body>
+
+<div class="foglio">
+  <div class="intestazione">
+    <img class="cl" src="/carrarolab.webp" alt="CarraroLab — innovation design">
+    <div class="marchio">ELETTROLAB</div>
+  </div>
+  <hr class="riga-doppia"><hr>
+
+  <div class="titolo">
+    <div class="occhiello">Consegna ufficiale · 30 novembre 2026 · versione 1.0.0</div>
+    <h1>Dispositivi elettrotecnici: configuratore 3D</h1>
+    <div class="sub">Consegna del laboratorio immersivo della scheda catalogo CarraroLab per gli istituti tecnici a
+    indirizzo <b>Elettronica ed Elettrotecnica</b>: sorgenti, sito pubblicato, documentazione tecnica, manuale
+    del docente e scheda di conformità al catalogo, con i moduli <b>impianti di bordo</b> e <b>media tensione</b>
+    realizzati su richiesta.</div>
+  </div>
+
+  <h2>Il laboratorio online</h2>
+  <div class="griglia">
+    <div class="scheda">
+      <img class="copertina" src="https://elettro-lab.metareality.it/img/classe-hero.jpg" alt="">
+      <div class="corpo">
+        <h3>elettro-lab.metareality.it</h3>
+        <p>Il laboratorio pubblicato: homepage, tutorial guidato in nove lezioni e laboratorio completo. Funziona nel browser, su LIM e in realtà virtuale dal visore Meta Quest.</p>
+        <div class="meta">Sito · nessuna installazione</div>
+        <div class="azioni">
+          <a class="btn pieno" href="https://elettro-lab.metareality.it/" target="_blank" rel="noopener">Apri il laboratorio</a>
+          <a class="btn vuoto" href="https://elettro-lab.metareality.it/tutorial.html" target="_blank" rel="noopener">Tutorial</a>
+        </div>
+      </div>
+    </div>
+    <div class="scheda">
+      <img class="copertina" src="https://elettro-lab.metareality.it/img/nave-hero.jpg" alt="">
+      <div class="corpo">
+        <h3>Impianti di bordo</h3>
+        <p>La sala quadri di una nave: gruppi elettrogeni in parallelo, neutro isolato, presa di banchina, black-out con gruppo di emergenza. Tre lezioni, quattro esercitazioni, tre impianti pronti.</p>
+        <div class="meta">Modulo realizzato su richiesta</div>
+        <div class="azioni">
+          <a class="btn vuoto" href="https://elettro-lab.metareality.it/laboratorio.html?modello=nave" target="_blank" rel="noopener">Centrale di bordo</a>
+          <a class="btn vuoto" href="https://elettro-lab.metareality.it/tutorial.html?lezione=centrale-bordo" target="_blank" rel="noopener">Lezione 6</a>
+        </div>
+      </div>
+    </div>
+    <div class="scheda">
+      <img class="copertina" src="https://elettro-lab.metareality.it/img/cabina-hero.jpg" alt="">
+      <div class="corpo">
+        <h3>Media tensione</h3>
+        <p>La cabina MT/BT a 20 kV: celle con interblocchi e relè di protezione, trasformatore in resina, quadro di bassa tensione, verifiche CEI 0-16; il quadro MT di bordo a 6,6 kV.</p>
+        <div class="meta">Modulo realizzato su richiesta</div>
+        <div class="azioni">
+          <a class="btn vuoto" href="https://elettro-lab.metareality.it/laboratorio.html?modello=cabina" target="_blank" rel="noopener">Cabina MT/BT</a>
+          <a class="btn vuoto" href="https://elettro-lab.metareality.it/tutorial.html?lezione=cabina-mt" target="_blank" rel="noopener">Lezione 9</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Documenti</h2>
+  <div class="griglia">
+    <div class="scheda"><div class="corpo">
+      <h3>Leggimi della consegna</h3>
+      <p>L'indice della consegna: che cosa contiene ogni file, dove si trova online, come aprirlo in locale, perimetro e passaggi da completare.</p>
+      <div class="meta">PDF · 2 pagine</div>
+      <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/LEGGIMI-CONSEGNA.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div></div>
+    <div class="scheda"><div class="corpo">
+      <h3>Documentazione tecnica</h3>
+      <p>Architettura, struttura del codice, formati dei file, dipendenze e licenze, istruzioni di build, pubblicazione e collaudo, backend facoltativo delle classi.</p>
+      <div class="meta">PDF · 4 pagine</div>
+      <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/DOCUMENTAZIONE-TECNICA.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div></div>
+    <div class="scheda"><div class="corpo">
+      <h3>Manuale del docente</h3>
+      <p>La guida illustrata all'uso in classe: le quattro fasi, il tutorial, il laboratorio, le esercitazioni della scheda, la modalità docente, gli scenari, le classi, la realtà virtuale.</p>
+      <div class="meta">PDF · 12 pagine</div>
+      <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/MANUALE-DOCENTE.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div></div>
+    <div class="scheda"><div class="corpo">
+      <h3>Scheda di conformità al catalogo</h3>
+      <p>La scheda «Dispositivi elettrotecnici: configuratore 3D» voce per voce, con dove e come ogni punto è realizzato, più le estensioni nautica e media tensione.</p>
+      <div class="meta">PDF · 3 pagine</div>
+      <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/SCHEDA-DI-CONFORMITA.pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div></div>
+    <div class="scheda"><div class="corpo">
+      <h3>Licenze di terze parti</h3>
+      <p>Le librerie usate dal laboratorio e le loro licenze: tutte libere (MIT, ISC, SIL Open Font License). Nessuna dipendenza a licenza chiusa.</p>
+      <div class="meta">TXT · 1 pagina</div>
+      <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/LICENZE-TERZE-PARTI.txt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+    </div></div>
+  </div>
+
+  <h2>Sorgenti e sito</h2>
+  <div class="griglia">
+    <div class="scheda">
+      <img class="copertina" src="https://elettro-lab.metareality.it/img/quadro.jpg" alt="">
+      <div class="corpo">
+        <h3>Codice sorgente</h3>
+        <p>Il codice completo del laboratorio alla versione 1.0.0: sito, simulatore, contenuti didattici, backend facoltativo delle classi, collaudi automatici (613 prove) e documentazione interna. Si costruisce con Node.js 20.</p>
+        <div class="meta">ZIP · 5 MB · tag v1.0.0</div>
+        <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/elettrolab-sorgenti-v1.0.0.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+      </div>
+    </div>
+    <div class="scheda">
+      <img class="copertina" src="https://elettro-lab.metareality.it/img/hero.jpg" alt="">
+      <div class="corpo">
+        <h3>Sito pubblicato</h3>
+        <p>Il sito già costruito: si copia su un qualunque hosting HTTPS e funziona così com'è, senza installare nulla. È la stessa versione in linea su elettro-lab.metareality.it.</p>
+        <div class="meta">ZIP · 4,5 MB</div>
+        <div class="azioni"><a class="btn pieno" href="https://pub-65bfcfd457cf478aa6e918c9a86eb10b.r2.dev/_consegne/elettrolab/elettrolab-sito-v1.0.0.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Scarica</a></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>In cifre</h2>
+  <ul class="elenco">
+    <li>39 componenti da montare e cablare</li>
+    <li>9 lezioni guidate in tre ambienti</li>
+    <li>16 esercitazioni con prove di funzionamento</li>
+    <li>10 impianti pronti, dall'appartamento alla cabina MT</li>
+    <li>simulazione elettrica reale, trifase inclusa</li>
+    <li>verifiche automatiche secondo le norme</li>
+    <li>scheda tecnica in PDF e presentazione per LIM</li>
+    <li>scenari del docente con consegna e correzione</li>
+  </ul>
+
+  <div class="nota">La consegna comprende <b>tutto il laboratorio</b>: codice sorgente, modelli 3D, simulatore, contenuti
+  didattici, immagini e documentazione, senza componenti a licenza chiusa né servizi esterni necessari al funzionamento.
+  Il laboratorio è un sito a sé, indipendente dalla piattaforma MetaReality. Le immagini con gli studenti sono illustrative,
+  generate con l'AI e dichiarate come tali.</div>
+
+  <footer><div class="pie">
+    <div class="mr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="364 143 1162 100" width="210" height="18"><g transform="translate(364,143)"><g transform="translate(0.0,0)" fill="#0B0B0A"><polygon points="0.0,100.0 0.0,0.0 17.0,0.0 51.5,42.0 86.0,0.0 103.0,0.0 103.0,100.0 86.0,100.0 86.0,34.0 51.5,76.0 17.0,34.0 17.0,100.0"/></g><g transform="translate(140.5,0)" fill="#0B0B0A"><rect x="0.0" y="0.0" width="77.0" height="17.0"/><rect x="0.0" y="41.5" width="71.0" height="17.0"/><rect x="0.0" y="83.0" width="77.0" height="17.0"/></g><g transform="translate(253.5,0)" fill="#0B0B0A"><rect x="0.0" y="0.0" width="83.0" height="17.0"/><rect x="33.0" y="0.0" width="17.0" height="100.0"/></g><g transform="translate(349.0,0)" fill="#0B0B0A"><polygon points="39.5,0.0 59.5,0.0 99.0,100.0 81.0,100.0 49.5,21.0 18.0,100.0 0.0,100.0"/></g><g transform="translate(478.5,0)" fill="#D5521F"><rect x="0.0" y="0.0" width="17.0" height="100.0"/><path d="M0 0 H52 C74 0 79 13 79 27 C79 41 74 54 52 54 H0 V37 H50 C60 37 62 31 62 27 C62 22 60 17 50 17 H0 Z"/><polygon points="34.5,54.0 51.5,54.0 82.0,100.0 65.0,100.0"/></g><g transform="translate(596.5,0)" fill="#BC4839"><rect x="0.0" y="0.0" width="77.0" height="17.0"/><rect x="0.0" y="41.5" width="71.0" height="17.0"/><rect x="0.0" y="83.0" width="77.0" height="17.0"/></g><g transform="translate(704.0,0)" fill="#A44966"><polygon points="39.5,0.0 59.5,0.0 99.0,100.0 81.0,100.0 49.5,21.0 18.0,100.0 0.0,100.0"/></g><g transform="translate(835.0,0)" fill="#6E509B"><rect x="0.0" y="0.0" width="17.0" height="100.0"/><rect x="0.0" y="83.0" width="67.0" height="17.0"/></g><g transform="translate(930.0,0)" fill="#515FBB"><rect x="0.0" y="0.0" width="17.0" height="100.0"/></g><g transform="translate(972.0,0)" fill="#3560C6"><rect x="0.0" y="0.0" width="83.0" height="17.0"/><rect x="33.0" y="0.0" width="17.0" height="100.0"/></g><g transform="translate(1069.0,0)" fill="#1F62CE"><polygon points="0.0,0.0 17.0,0.0 46.5,33.0 76.0,0.0 93.0,0.0 55.0,44.0 55.0,100.0 38.0,100.0 38.0,44.0"/></g></g></svg><span>Laboratorio sviluppato da MetaReality per CarraroLab</span></div>
+    <span>CarraroLab · consegna ufficiale del 30 novembre 2026</span>
+  </div></footer>
+</div>
+
+</body>
+</html>
